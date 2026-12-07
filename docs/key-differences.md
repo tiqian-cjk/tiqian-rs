@@ -130,6 +130,17 @@ Rust 由此新增两项能力：
 
 ## 关键差异列表（实现差异）
 
+### en-US 断词加载
+
+上游 ADR 0029 在编译期打包 en-US TeX 模式和例外；默认引擎在首次断词请求时取得读取共享表的断词器。
+Rust 保留原始 TeX 数据，通过 `ParagraphLayoutEngineBuilder::new()` 取得默认断词器时解析，解析结果由
+进程内的 `OnceBox` 共享。两边使用相同的内置 TeX 数据和 Liang 断词规则。
+
+Rust 保留现状，让调用方在初始化引擎时承担解析开销，避免把这笔开销移到首次触发断词的排版请求。
+编译期打包本轮不移植。Rust 实现见
+[`english_hyphenation.rs`](../src/linebreak/english_hyphenation.rs) 和
+[`paragraph_layout_engine.rs`](../src/layout/paragraph_layout_engine.rs)。
+
 ### 单点交互查询统一到 interaction boundary
 
 Kotlin 的 `getCursorRect`、`getLineForOffset`、`getBoundingBox` 与
