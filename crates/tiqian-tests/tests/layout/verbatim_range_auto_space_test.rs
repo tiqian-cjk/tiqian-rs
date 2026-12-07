@@ -22,6 +22,21 @@ impl ClreqProfileResolver for AutoSpaceProfile {
     }
 }
 
+fn layout_input(text: &str, suppressed: Vec<TextRange>) -> LayoutInput {
+    LayoutInput::builder(
+        TiqianTextContent::builder(Text::from(text))
+            .auto_space_suppressed_ranges(suppressed)
+            .build(),
+        LayoutConstraints::with_defaults(640.0),
+    )
+    .paragraph_style(
+        ParagraphStyle::builder()
+            .first_line_indent(Some(Ic::ZERO))
+            .build(),
+    )
+    .build()
+}
+
 fn layout(
     text: &str,
     suppressed: Vec<TextRange>,
@@ -30,20 +45,61 @@ fn layout(
     ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
         .clreq_profile_resolver(Box::new(AutoSpaceProfile(mode)))
         .build()
-        .layout(
-            LayoutInput::builder(
-                TiqianTextContent::builder(Text::from(text))
-                    .auto_space_suppressed_ranges(suppressed)
-                    .build(),
-                LayoutConstraints::with_defaults(640.0),
-            )
-            .paragraph_style(
-                ParagraphStyle::builder()
-                    .first_line_indent(Some(Ic::ZERO))
-                    .build(),
-            )
-            .build(),
-        )
+        .layout(layout_input(text, suppressed))
+}
+
+#[test]
+fn relayout_same_text_updates_auto_space_when_suppression_changes() {
+    use tiqian::core::layout_model::AutoSpaceSide;
+
+    let text = "跑print你好print跑";
+    let plain = layout_input(text, Vec::new());
+    let suppressed = layout_input(text, vec![text_range(1, 13)]);
+    let cases = [(&plain, &[1, 6, 8, 13][..]), (&suppressed, &[1, 13][..])];
+
+    for order in [[0, 1], [1, 0]] {
+        let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(
+            DeterministicStubFontBackend::default(),
+        ))
+        .clreq_profile_resolver(Box::new(AutoSpaceProfile(AutoSpaceMode::Insert)))
+        .build();
+
+        for case in order {
+            let (input, expected) = cases[case];
+            let result = engine.layout(input.clone());
+            let mut inserted = Vec::new();
+            let mut suppressed = Vec::new();
+            for decision in &result.layout.white_space.auto_space {
+                match decision.reason {
+                    "TextAutoSpaceInsert:east-asian-spacing-W-N" => {
+                        let boundary = match decision.side {
+                            AutoSpaceSide::Leading => decision.cluster_range.start(),
+                            AutoSpaceSide::Trailing => decision.cluster_range.end(),
+                            side => panic!("预期间距位于簇的首端或尾端，实际为 {side:?}"),
+                        };
+                        inserted.push(boundary);
+                    }
+                    "VerbatimRangeAutoSpace:east-asian-spacing-W-N-suppressed" => {
+                        suppressed.push(decision.cluster_range.start());
+                    }
+                    _ => {}
+                }
+            }
+            inserted.sort_unstable();
+            suppressed.sort_unstable();
+            let expected_inserted: Vec<_> = expected
+                .iter()
+                .map(|&offset| text_range(offset, offset).start())
+                .collect();
+            let expected_suppressed = if case == 0 {
+                &[][..]
+            } else {
+                &[text_range(6, 6).start(), text_range(8, 8).start()][..]
+            };
+            assert_eq!(inserted, expected_inserted, "排版顺序 {order:?}，用例 {case}");
+            assert_eq!(suppressed, expected_suppressed, "排版顺序 {order:?}，用例 {case}");
+        }
+    }
 }
 
 #[test]
