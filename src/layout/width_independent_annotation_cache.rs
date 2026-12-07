@@ -1,8 +1,8 @@
 // 对应 Kotlin 源文件：engine/src/commonMain/kotlin/org/tiqian/layout/WidthIndependentAnnotationCache.kt
 
-#[cfg(any(feature = "shared-portable", not(target_has_atomic = "ptr")))]
 use alloc::boxed::Box;
-use alloc::{collections::BTreeMap, format, vec::Vec};
+use alloc::{collections::BTreeMap, format, string::String, vec::Vec};
+use once_cell::race::OnceBox;
 
 use crate::common::{Arc, HashMap, HashSet, floor};
 
@@ -16,7 +16,7 @@ use super::super::core::east_asian_spacing::{
 use super::super::core::geometry::{ScalarOffset, TextRange};
 use super::super::core::int_range::IntRange;
 use super::super::core::layout_model::{
-    AutoSpaceBoundaryRole, AutoSpaceDecisionInfo, AutoSpaceSide, Cluster,
+    AutoSpaceBoundaryRole, AutoSpaceDecisionInfo, AutoSpaceSide, Cluster, Glyph,
     LineLengthGridDecisionInfo,
 };
 #[cfg(feature = "debug-info")]
@@ -42,7 +42,7 @@ use super::contextual_dash_ellipsis_role_resolver::{
     ContextualDashEllipsisAwareFontRoleClassifier, ContextualDashEllipsisRoleResolver,
 };
 use super::kinsoku_rule::ClreqKinsokuRule;
-use super::line_break_planning_stage::ParagraphLayoutPrep;
+use super::line_break_planning_stage::{ParagraphLayoutPrep, ShapedPrep};
 use super::paragraph_shaping_stage::{
     ParagraphShapingStageResult, is_mandatory_break_cluster, is_zero_width_soft_break_cluster,
     shape_paragraph,
@@ -119,6 +119,15 @@ pub struct WidthIndependentParagraphAnnotation {
     /// 三份 shaping 缓存只在 `base_shaping_stage` 中保存一份，避免同一数据被拥有两次。
     pub ruby_font_geometry_by_span: HashMap<RubySpan, RubyFontGeometry>,
     pub base_shaping_stage: ParagraphShapingStageResult,
+    pub base_glyph_indexes: ShapedGlyphIndexes,
+    /// 缓存未指定任何文字不自动加间距时的准备结果。
+    pub(crate) shaped_prep_memo: OnceBox<Arc<ShapedPrep>>,
+}
+
+#[derive(Clone)]
+pub struct ShapedGlyphIndexes {
+    pub glyphs: Arc<HashMap<TextRange, Vec<Glyph>>>,
+    pub features: Arc<HashMap<TextRange, Vec<String>>>,
 }
 pub trait WidthIndependentAnnotationCache: Send + Sync {
     fn get(
@@ -579,6 +588,7 @@ pub fn prepare_width_independent_annotation(
             },
         );
     }
+    let base_glyph_indexes = build_shaped_glyph_indexes(&base);
     WidthIndependentParagraphAnnotation {
         text,
         font_size,
@@ -599,6 +609,31 @@ pub fn prepare_width_independent_annotation(
         inline_object_by_range,
         ruby_font_geometry_by_span: ruby_geometry,
         base_shaping_stage: base,
+        base_glyph_indexes,
+        shaped_prep_memo: OnceBox::new(),
+    }
+}
+
+fn build_shaped_glyph_indexes(shaping: &ParagraphShapingStageResult) -> ShapedGlyphIndexes {
+    let mut glyphs: HashMap<TextRange, Vec<Glyph>> = HashMap::new();
+    let mut features = HashMap::new();
+    for result in &shaping.shaping_results {
+        for run in &result.glyph_runs {
+            for glyph in &run.glyphs {
+                glyphs.entry(glyph.cluster_range).or_default().push(glyph.clone());
+                if let Some(previous) = features.get(&glyph.cluster_range) {
+                    if previous != &run.open_type_features {
+                        log::warn!("conflicting OpenType features for shaped cluster; keeping first features");
+                    }
+                } else {
+                    features.insert(glyph.cluster_range, run.open_type_features.clone());
+                }
+            }
+        }
+    }
+    ShapedGlyphIndexes {
+        glyphs: Arc::new(glyphs),
+        features: Arc::new(features),
     }
 }
 
@@ -615,6 +650,23 @@ pub fn build_paragraph_layout_prep(
     hyphenator: &dyn Hyphenator,
     punctuation_atom_builder: &PunctuationAtomBuilder,
     punctuation_spacing_compressor: &PunctuationSpacingCompressor,
+) -> ParagraphLayoutPrep {
+    build_layout_prep(
+        input, annotation, rejected, font_backend, hyphenator,
+        punctuation_atom_builder, punctuation_spacing_compressor, false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_layout_prep(
+    input: &LayoutInput,
+    annotation: &WidthIndependentParagraphAnnotation,
+    rejected: &HashMap<TextRange, HashSet<ProgressiveBreakTier>>,
+    font_backend: &dyn FontBackend,
+    hyphenator: &dyn Hyphenator,
+    punctuation_atom_builder: &PunctuationAtomBuilder,
+    punctuation_spacing_compressor: &PunctuationSpacingCompressor,
+    use_memo: bool,
 ) -> ParagraphLayoutPrep {
     let text = &annotation.text;
     let font_size = input.text_style.font_size;
@@ -712,37 +764,18 @@ pub fn build_paragraph_layout_prep(
     } else {
         &annotation.base_shaping_stage
     };
+    let shaped_glyph_indexes = if needs_dynamic || !use_memo {
+        build_shaped_glyph_indexes(shaping_stage)
+    } else {
+        annotation.base_glyph_indexes.clone()
+    };
+    let shaped_glyphs = &shaped_glyph_indexes.glyphs;
     let shaping_results = &shaping_stage.shaping_results;
-    let raw_natural: Vec<Cluster> = shaping_results
-        .iter()
-        .flat_map(|result| result.clusters.iter().cloned())
-        .collect();
-    let mut shaped_glyphs: HashMap<TextRange, Vec<super::super::core::layout_model::Glyph>> =
-        HashMap::new();
-    let mut features = HashMap::new();
-    for result in shaping_results {
-        for run in &result.glyph_runs {
-            for glyph in &run.glyphs {
-                shaped_glyphs
-                    .entry(glyph.cluster_range)
-                    .or_default()
-                    .push(glyph.clone());
-                if let Some(previous) = features.get(&glyph.cluster_range) {
-                    if previous != &run.open_type_features {
-                        log::warn!(
-                            "conflicting OpenType features for shaped cluster; keeping first features"
-                        );
-                    }
-                } else {
-                    features.insert(glyph.cluster_range, run.open_type_features.clone());
-                }
-            }
-        }
-    }
     let mut font_resolutions: Vec<_> = shaping_stage.segment_font_resolutions.values().collect();
     font_resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
-    for cluster in raw_natural
+    for cluster in shaping_results
         .iter()
+        .flat_map(|result| &result.clusters)
         .filter(|cluster| cluster.font_face.is_some())
     {
         let resolution_index = font_resolutions
@@ -757,6 +790,43 @@ pub fn build_paragraph_layout_prep(
             log::warn!("font backend returned a cluster without resolved font evidence");
         }
     }
+    let cache_prep =
+        use_memo && !needs_dynamic && input.content.auto_space_suppressed_ranges.is_empty();
+    let build = |cache_boundaries| {
+        Arc::new(build_shaped_prep(
+            input, annotation, shaping_stage, shaped_glyphs,
+            punctuation_atom_builder, punctuation_spacing_compressor, cache_boundaries,
+        ))
+    };
+    let shaped_prep = if cache_prep {
+        annotation
+            .shaped_prep_memo
+            .get_or_init(|| Box::new(build(true)))
+            .clone()
+    } else {
+        build(false)
+    };
+    finish_layout_prep(
+        input, annotation, rejected, shaping_stage, shaped_glyph_indexes, shaped_prep,
+        measure, measure_em, grid_body_offset, line_length_grid_decision, resolved_kinsoku, kinsoku_rule,
+    )
+}
+
+fn build_shaped_prep(
+    input: &LayoutInput,
+    annotation: &WidthIndependentParagraphAnnotation,
+    shaping_stage: &ParagraphShapingStageResult,
+    shaped_glyphs: &HashMap<TextRange, Vec<Glyph>>,
+    punctuation_atom_builder: &PunctuationAtomBuilder,
+    punctuation_spacing_compressor: &PunctuationSpacingCompressor,
+    cache_boundaries: bool,
+) -> ShapedPrep {
+    let font_size = input.text_style.font_size;
+    let text = &annotation.text;
+    let raw_natural: Vec<Cluster> = shaping_stage.shaping_results
+        .iter()
+        .flat_map(|result| result.clusters.iter().cloned())
+        .collect();
     let inline_ranges: Vec<TextRange> = annotation.inline_object_by_range.keys().copied().collect();
     let narrow_ranges: HashSet<TextRange> = input
         .inline_boxes
@@ -873,7 +943,7 @@ pub fn build_paragraph_layout_prep(
         &narrow_trailing,
     );
     let inline_box_result = apply_inline_box_spans(&auto_space.clusters, &input.inline_boxes);
-    let natural = inline_box_result.clusters.clone();
+    let natural = &inline_box_result.clusters;
     let inline_object_by_cluster_index: HashMap<i32, InlineObjectSpan> = natural
         .iter()
         .enumerate()
@@ -1037,95 +1107,6 @@ pub fn build_paragraph_layout_prep(
                 })
             })
             .collect();
-    let mut attached_marks = inline_object_attached_marks(
-        &natural,
-        &cluster_roles,
-        resolved_kinsoku.level,
-        &kinsoku_rule,
-    );
-    if matches!(
-        input.paragraph_style.white_space,
-        super::super::core::text_model::WhiteSpaceMode::Preserve
-            | super::super::core::text_model::WhiteSpaceMode::BreakSpaces
-    ) {
-        attached_marks.retain(|attachment| attachment.separator_cluster_indices.is_empty());
-    }
-    let separator_trims: HashMap<i32, f32> = attached_marks
-        .iter()
-        .flat_map(|attachment| {
-            attachment
-                .separator_cluster_indices
-                .iter()
-                .map(|index| (*index, natural[*index as usize].advance))
-        })
-        .collect();
-    let attachment_no_stretch: HashSet<i32> = attached_marks
-        .iter()
-        .flat_map(|attachment| attachment.object_cluster_index..attachment.mark_cluster_index)
-        .collect();
-    #[cfg(feature = "debug-info")]
-    let attachment_decisions: Vec<_> = attached_marks
-        .iter()
-        .filter(|attachment| !attachment.separator_cluster_indices.is_empty())
-        .map(|attachment| {
-            let first = &natural[attachment.separator_cluster_indices[0] as usize];
-            let last = &natural[*attachment.separator_cluster_indices.last().unwrap() as usize];
-            let mark = &natural[attachment.mark_cluster_index as usize];
-            InlineObjectPunctuationAttachmentDecisionInfo::new(
-                natural[attachment.object_cluster_index as usize].range,
-                TextRange::new(first.range.start(), last.range.end()),
-                mark.range,
-                mark.text.clone(),
-                TextRange::new(
-                    natural[attachment.object_cluster_index as usize]
-                        .range
-                        .start(),
-                    mark.range.end(),
-                ),
-                attachment
-                    .separator_cluster_indices
-                    .iter()
-                    .map(|index| natural[*index as usize].advance)
-                    .sum(),
-            )
-        })
-        .collect();
-    let mandatory: HashSet<i32> = natural
-        .iter()
-        .enumerate()
-        .filter(|(_, cluster)| is_mandatory_break_cluster(cluster))
-        .map(|(index, _)| index as i32)
-        .collect();
-    let zero_width: HashSet<i32> = natural
-        .iter()
-        .enumerate()
-        .filter(|(_, cluster)| is_zero_width_soft_break_cluster(cluster))
-        .map(|(index, _)| index as i32)
-        .collect();
-    #[cfg(feature = "debug-info")]
-    let mandatory_decisions: Vec<_> = natural
-        .iter()
-        .enumerate()
-        .filter(|(_, cluster)| is_mandatory_break_cluster(cluster))
-        .map(|(index, cluster)| MandatoryBreakDecisionInfo {
-            range: cluster.range,
-            source_text: cluster.text.clone(),
-            break_after_cluster_index: index as i32,
-            reason: "MandatoryBreakNoShape",
-        })
-        .collect();
-    #[cfg(feature = "debug-info")]
-    let zero_decisions: Vec<_> = {
-        let mut zero_indexes: Vec<_> = zero_width.iter().copied().collect();
-        zero_indexes.sort();
-        zero_indexes
-            .iter()
-            .map(|index| {
-                let cluster = &natural[*index as usize];
-                ZeroWidthBreakDecisionInfo::new(cluster.range, cluster.text.clone(), *index)
-            })
-            .collect()
-    };
     let atoms: Vec<_> = natural
         .iter()
         .enumerate()
@@ -1158,7 +1139,7 @@ pub fn build_paragraph_layout_prep(
         let word_space = annotation.ruby_font_size * RUBY_MIN_GAP_EM_OF_RUBY;
         let mut left = Vec::with_capacity(natural.len());
         let mut position = 0.;
-        for cluster in &natural {
+        for cluster in natural {
             left.push(position);
             position += cluster.advance
         }
@@ -1206,29 +1187,137 @@ pub fn build_paragraph_layout_prep(
         .iter()
         .map(|cluster| (annotation.style_at)(cluster.range.start()).inline_attachment)
         .collect();
-    let punctuation_base = PunctuationGeometryLedger::from(natural.clone(), &atoms, &spacing_plan)
-        .with_inline_box_advances(&inline_box_result.advance_by_cluster)
-        .with_ruby_spread(&ruby_spread)
+    ShapedPrep {
+        east_asian_spacing_edges,
+        auto_space_decisions,
+        inline_box_advances: inline_box_result.advance_by_cluster,
+        inline_box_decisions: inline_box_result.decisions,
+        natural_clusters: inline_box_result.clusters,
+        inline_object_by_cluster_index,
+        uniform_inline_object_boundary_after_clusters: uniform,
+        preferred_inline_object_boundary_after_clusters: preferred,
+        inline_object_boundary_unbreakable_ranges: unbreakable,
+        cluster_roles,
+        punctuation_atoms: atoms,
+        spacing_plan,
+        ruby_and_bopomofo_spread: ruby_spread,
+        natural_inline_attachments: natural_attachments,
+        boundary_memo: cache_boundaries.then(|| Arc::new(once_cell::race::OnceBox::new())),
+    }
+}
+
+/// 组合当次禁则、行宽、分隔空白裁剪和收缩资源。
+#[allow(clippy::too_many_arguments)]
+fn finish_layout_prep(
+    input: &LayoutInput,
+    annotation: &WidthIndependentParagraphAnnotation,
+    rejected: &HashMap<TextRange, HashSet<ProgressiveBreakTier>>,
+    shaping_stage: &ParagraphShapingStageResult,
+    shaped_glyph_indexes: ShapedGlyphIndexes,
+    shaped_prep: Arc<ShapedPrep>,
+    measure: f32,
+    measure_em: f32,
+    grid_body_offset: f32,
+    line_length_grid_decision: LineLengthGridDecisionInfo,
+    resolved_kinsoku: super::super::clreq::clreq_profile::ResolvedKinsoku,
+    kinsoku_rule: ClreqKinsokuRule,
+) -> ParagraphLayoutPrep {
+    let font_size = input.text_style.font_size;
+    let natural = &shaped_prep.natural_clusters;
+    let cluster_roles = &shaped_prep.cluster_roles;
+    let inline_object_by_cluster_index = &shaped_prep.inline_object_by_cluster_index;
+    let mut attached_marks = inline_object_attached_marks(
+        natural, cluster_roles, resolved_kinsoku.level, &kinsoku_rule,
+    );
+    if matches!(
+        input.paragraph_style.white_space,
+        super::super::core::text_model::WhiteSpaceMode::Preserve
+            | super::super::core::text_model::WhiteSpaceMode::BreakSpaces
+    ) {
+        attached_marks.retain(|attachment| attachment.separator_cluster_indices.is_empty());
+    }
+    let separator_trims: HashMap<i32, f32> = attached_marks
+        .iter()
+        .flat_map(|attachment| {
+            attachment
+                .separator_cluster_indices
+                .iter()
+                .map(|index| (*index, natural[*index as usize].advance))
+        })
+        .collect();
+    let attachment_no_stretch: HashSet<i32> = attached_marks
+        .iter()
+        .flat_map(|attachment| attachment.object_cluster_index..attachment.mark_cluster_index)
+        .collect();
+    #[cfg(feature = "debug-info")]
+    let attachment_decisions: Vec<_> = attached_marks
+        .iter()
+        .filter(|attachment| !attachment.separator_cluster_indices.is_empty())
+        .map(|attachment| {
+            let first = &natural[attachment.separator_cluster_indices[0] as usize];
+            let last = &natural[*attachment.separator_cluster_indices.last().unwrap() as usize];
+            let mark = &natural[attachment.mark_cluster_index as usize];
+            InlineObjectPunctuationAttachmentDecisionInfo::new(
+                natural[attachment.object_cluster_index as usize].range,
+                TextRange::new(first.range.start(), last.range.end()),
+                mark.range,
+                mark.text.clone(),
+                TextRange::new(
+                    natural[attachment.object_cluster_index as usize].range.start(),
+                    mark.range.end(),
+                ),
+                attachment.separator_cluster_indices.iter()
+                    .map(|index| natural[*index as usize].advance).sum(),
+            )
+        })
+        .collect();
+    let mandatory: HashSet<i32> = natural.iter().enumerate()
+        .filter(|(_, cluster)| is_mandatory_break_cluster(cluster))
+        .map(|(index, _)| index as i32).collect();
+    let zero_width: HashSet<i32> = natural.iter().enumerate()
+        .filter(|(_, cluster)| is_zero_width_soft_break_cluster(cluster))
+        .map(|(index, _)| index as i32).collect();
+    #[cfg(feature = "debug-info")]
+    let mandatory_decisions = natural.iter().enumerate()
+        .filter(|(_, cluster)| is_mandatory_break_cluster(cluster))
+        .map(|(index, cluster)| MandatoryBreakDecisionInfo {
+            range: cluster.range,
+            source_text: cluster.text.clone(),
+            break_after_cluster_index: index as i32,
+            reason: "MandatoryBreakNoShape",
+        })
+        .collect();
+    #[cfg(feature = "debug-info")]
+    let zero_decisions = natural.iter().enumerate()
+        .filter(|(_, cluster)| is_zero_width_soft_break_cluster(cluster))
+        .map(|(index, cluster)| ZeroWidthBreakDecisionInfo::new(
+            cluster.range, cluster.text.clone(), index as i32,
+        ))
+        .collect();
+    let atoms = &shaped_prep.punctuation_atoms;
+    let punctuation_base = PunctuationGeometryLedger::from(natural.clone(), atoms, &shaped_prep.spacing_plan)
+        .with_inline_box_advances(&shaped_prep.inline_box_advances)
+        .with_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread)
         .with_raw_edge_trims(&separator_trims);
     let attached_punctuation_boundary = punctuation_base
-        .resolve_attached_inline_punctuation_boundaries(&natural_attachments, &atoms, font_size);
+        .resolve_attached_inline_punctuation_boundaries(&shaped_prep.natural_inline_attachments, &shaped_prep.punctuation_atoms, font_size);
     let base_geometry = attached_punctuation_boundary.geometry.clone();
     let trailing_glue = attached_punctuation_boundary
         .trailing_glue_by_cluster
         .clone();
     let clusters = base_geometry.resolve_clusters();
     let glue_caps = base_geometry.glue_capacities();
-    let gap_ranges: HashSet<TextRange> = auto_space_decisions
+    let gap_ranges: HashSet<TextRange> = shaped_prep.auto_space_decisions
         .iter()
         .filter(|decision| decision.side == AutoSpaceSide::Gap)
         .map(|decision| decision.cluster_range)
         .collect();
     let atom_class: HashMap<TextRange, PunctuationClass> =
-        first_contained_item(&natural, &atoms, |atom| atom.range)
+        first_contained_item(&natural, &shaped_prep.punctuation_atoms, |atom| atom.range)
             .into_iter()
             .enumerate()
             .filter_map(|(index, atom)| {
-                atom.map(|atom| (natural[index].range, atoms[atom].punctuation_class))
+                atom.map(|atom| (natural[index].range, shaped_prep.punctuation_atoms[atom].punctuation_class))
             })
             .collect();
     let adjustment = annotation.clreq_profile.adjustment;
@@ -1313,7 +1402,7 @@ pub fn build_paragraph_layout_prep(
             }
         }
     }
-    for (index, object) in &inline_object_by_cluster_index {
+    for (index, object) in inline_object_by_cluster_index {
         if object.trailing_boundary.shrink_capacity > 0. {
             shrink.push(ShrinkOpportunity::new(
                 *index,
@@ -1327,7 +1416,7 @@ pub fn build_paragraph_layout_prep(
         white_space_units: annotation.white_space_units.clone(),
         input: input.clone(),
         rejected_technical_tiers_by_span: rejected.clone(),
-        text: text.clone(),
+        text: annotation.text.clone(),
         font_size,
         style_at: annotation.style_at.clone(),
         font_size_at: annotation.font_size_at.clone(),
@@ -1359,22 +1448,13 @@ pub fn build_paragraph_layout_prep(
             .emergency_tracking_eligibility_decisions
             .clone(),
         progressive_break_offsets: shaping_stage.progressive_break_offsets.clone(),
-        shaped_glyphs_by_cluster_range: shaped_glyphs,
-        open_type_features_by_cluster_range: features,
+        shaped_glyphs_by_cluster_range: shaped_glyph_indexes.glyphs,
+        open_type_features_by_cluster_range: shaped_glyph_indexes.features,
         #[cfg(feature = "debug-info")]
-        shaping_decisions: shaping_results
+        shaping_decisions: shaping_stage.shaping_results
             .iter()
             .flat_map(|result| result.decisions.iter().cloned())
             .collect(),
-        east_asian_spacing_edges,
-        auto_space_decisions,
-        inline_box_result,
-        natural_clusters: natural,
-        inline_object_by_cluster_index,
-        uniform_inline_object_boundary_after_clusters: uniform,
-        preferred_inline_object_boundary_after_clusters: preferred,
-        inline_object_boundary_unbreakable_ranges: unbreakable,
-        cluster_roles,
         resolved_kinsoku,
         kinsoku_rule,
         inline_object_attached_marks: attached_marks,
@@ -1388,11 +1468,7 @@ pub fn build_paragraph_layout_prep(
         mandatory_break_decisions: mandatory_decisions,
         #[cfg(feature = "debug-info")]
         zero_width_break_decisions: zero_decisions,
-        punctuation_atoms: atoms,
-        spacing_plan,
         ruby_font_geometry_by_span: annotation.ruby_font_geometry_by_span.clone(),
-        ruby_and_bopomofo_spread: ruby_spread,
-        natural_inline_attachments: natural_attachments,
         attached_punctuation_boundary,
         base_geometry,
         attached_punctuation_trailing_glue_by_cluster: trailing_glue,
@@ -1400,6 +1476,7 @@ pub fn build_paragraph_layout_prep(
         adjustment_style: adjustment,
         atom_class_by_range: atom_class,
         shrink_opportunities: shrink,
+        shaped_prep,
     }
 }
 const RUBY_FONT_EM: f32 = 0.5;

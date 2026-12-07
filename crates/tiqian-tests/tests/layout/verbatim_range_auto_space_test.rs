@@ -57,7 +57,7 @@ fn relayout_same_text_updates_auto_space_when_suppression_changes() {
     let suppressed = layout_input(text, vec![text_range(1, 13)]);
     let cases = [(&plain, &[1, 6, 8, 13][..]), (&suppressed, &[1, 13][..])];
 
-    for order in [[0, 1], [1, 0]] {
+    for order in [[0, 1, 0], [1, 0, 1]] {
         let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(
             DeterministicStubFontBackend::default(),
         ))

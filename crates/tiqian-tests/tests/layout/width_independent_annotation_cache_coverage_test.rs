@@ -1012,9 +1012,7 @@ fn style_at_and_emphasis_italic_at_and_dynamic_shaping_branches() {
         assert!(!prep.clusters.is_empty());
     }
 
-    annotation
-        .base_shaping_stage
-        .segment_font_resolutions
+    tiqian::common::Arc::make_mut(&mut annotation.base_shaping_stage.segment_font_resolutions)
         .clear();
     let prep_unknown_roles = build_paragraph_layout_prep(
         &input,

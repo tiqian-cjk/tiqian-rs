@@ -49,7 +49,7 @@ pub struct ParagraphShapingStageResult {
     pub emergency_tracking_eligibility_decisions: Vec<EmergencyTrackingEligibilityDecisionInfo>,
     pub progressive_break_offsets: HashMap<ScalarOffset, ProgressiveBreakOpportunity>,
     pub segment_shaping_cache: HashMap<TextRange, Arc<ShapingResult>>,
-    pub segment_font_resolutions: HashMap<TextRange, FontResolution>,
+    pub segment_font_resolutions: Arc<HashMap<TextRange, FontResolution>>,
 }
 
 /// 宽度相关的 shaping stage：先解析 display substitution 与西文 token 断点，再返回保持 source range 的 cluster/glyph evidence。
@@ -658,7 +658,7 @@ pub fn shape_paragraph(
         emergency_tracking_eligibility_decisions: emergency,
         progressive_break_offsets: progressive,
         segment_shaping_cache: added_shaping,
-        segment_font_resolutions,
+        segment_font_resolutions: Arc::new(segment_font_resolutions),
     }
 }
 fn cjk_punctuation_full_width_features(role: FontRole, text: &Text) -> Vec<String> {
@@ -1172,18 +1172,24 @@ pub fn is_inline_object_cluster(cluster: &Cluster) -> bool {
     cluster.synthetic_kind == Some(SyntheticClusterKind::InlineObject)
 }
 pub fn map_to_cluster_range(glyphs: &[Glyph], cluster: &Cluster) -> Vec<Glyph> {
+    let mut mapped = Vec::with_capacity(glyphs.len());
+    append_glyphs_with_cluster_range(&mut mapped, glyphs, cluster);
+    mapped
+}
+
+pub(crate) fn append_glyphs_with_cluster_range(
+    target: &mut Vec<Glyph>,
+    glyphs: &[Glyph],
+    cluster: &Cluster,
+) {
     let sum: f32 = glyphs.iter().map(|glyph| glyph.advance).sum();
-    glyphs
-        .iter()
-        .cloned()
-        .map(|mut glyph| {
-            if sum <= 0. {
-                glyph.advance = cluster.advance / glyphs.len().max(1) as f32;
-            }
-            glyph.cluster_range = cluster.range;
-            glyph
-        })
-        .collect()
+    target.extend(glyphs.iter().cloned().map(|mut glyph| {
+        if sum <= 0. {
+            glyph.advance = cluster.advance / glyphs.len().max(1) as f32;
+        }
+        glyph.cluster_range = cluster.range;
+        glyph
+    }));
 }
 const DASH_SUBSTITUTION_MIN_INK_COVERAGE: f32 = 0.85;
 const DASH_SUBSTITUTION_TARGET_EM: f32 = 2.;

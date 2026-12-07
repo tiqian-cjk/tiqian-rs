@@ -13,7 +13,7 @@ use super::super::core::geometry::{ScalarOffset, TextRange};
 use super::super::core::int_range::IntRange;
 use super::super::core::layout_model::{
     AutoSpaceDecisionInfo, Cluster, EmergencyTrackingEligibilityDecisionInfo,
-    EmergencyTrackingReason, FirstLineIndentSource, Glyph, LineSpacingReason,
+    EmergencyTrackingReason, FirstLineIndentSource, Glyph, InlineBoxDecisionInfo, LineSpacingReason,
 };
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::{
@@ -43,14 +43,14 @@ use super::punctuation_geometry_ledger::{
     AttachedInlinePunctuationBoundaryResult, PunctuationGeometryLedger,
 };
 use super::punctuation_geometry_stage::{
-    ContextualKinsoku, InlineBoxApplicationResult, InlineObjectAttachedMark,
+    ContextualKinsoku, InlineObjectAttachedMark,
     attached_ascii_point_mark_kinsoku, inline_object_attached_kinsoku,
     is_east_asian_spacing_boundary_at,
 };
 use super::punctuation_model::{PunctuationAtom, PunctuationSpacingCompressionResult};
 use super::quote_pair_analyzer::QuotePair;
 use super::unicode_punctuation_boundary_resolver::{
-    UnicodePunctuationBoundaries, resolve_attached_inline_inter_char_boundaries,
+    AttachedInlineInterCharBoundaries, UnicodePunctuationBoundaries, resolve_attached_inline_inter_char_boundaries,
     resolve_attached_inline_virtual_boundaries, resolve_unicode_punctuation_boundaries,
     resolve_western_bracket_cjk_inter_char_boundaries,
 };
@@ -79,7 +79,7 @@ pub struct ParagraphLayoutPrep {
     pub quote_pairs: Vec<QuotePair>,
     #[cfg(feature = "debug-info")]
     pub role_override_infos: Vec<RoleOverrideInfo>,
-    pub font_resolutions: HashMap<TextRange, FontResolution>,
+    pub font_resolutions: Arc<HashMap<TextRange, FontResolution>>,
     pub hyphen_offsets: HashSet<ScalarOffset>,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
@@ -93,19 +93,10 @@ pub struct ParagraphLayoutPrep {
     pub break_opportunity_decisions: Vec<BreakOpportunityDecisionInfo>,
     pub emergency_tracking_eligibility_decisions: Vec<EmergencyTrackingEligibilityDecisionInfo>,
     pub progressive_break_offsets: HashMap<ScalarOffset, ProgressiveBreakOpportunity>,
-    pub shaped_glyphs_by_cluster_range: HashMap<TextRange, Vec<Glyph>>,
-    pub open_type_features_by_cluster_range: HashMap<TextRange, Vec<String>>,
+    pub shaped_glyphs_by_cluster_range: Arc<HashMap<TextRange, Vec<Glyph>>>,
+    pub open_type_features_by_cluster_range: Arc<HashMap<TextRange, Vec<String>>>,
     #[cfg(feature = "debug-info")]
     pub shaping_decisions: Vec<ShapingDecisionInfo>,
-    pub east_asian_spacing_edges: Vec<EastAsianSpacingEdges>,
-    pub auto_space_decisions: Vec<AutoSpaceDecisionInfo>,
-    pub inline_box_result: InlineBoxApplicationResult,
-    pub natural_clusters: Vec<Cluster>,
-    pub inline_object_by_cluster_index: HashMap<i32, InlineObjectSpan>,
-    pub uniform_inline_object_boundary_after_clusters: HashSet<i32>,
-    pub preferred_inline_object_boundary_after_clusters: HashMap<i32, InlineObjectPreferredStretch>,
-    pub inline_object_boundary_unbreakable_ranges: Vec<super::super::core::int_range::IntRange>,
-    pub cluster_roles: Vec<FontRole>,
     pub resolved_kinsoku: ResolvedKinsoku,
     pub kinsoku_rule: ClreqKinsokuRule,
     pub inline_object_attached_marks: Vec<InlineObjectAttachedMark>,
@@ -120,11 +111,7 @@ pub struct ParagraphLayoutPrep {
     pub mandatory_break_decisions: Vec<MandatoryBreakDecisionInfo>,
     #[cfg(feature = "debug-info")]
     pub zero_width_break_decisions: Vec<ZeroWidthBreakDecisionInfo>,
-    pub punctuation_atoms: Vec<PunctuationAtom>,
-    pub spacing_plan: PunctuationSpacingCompressionResult,
     pub ruby_font_geometry_by_span: HashMap<RubySpan, RubyFontGeometry>,
-    pub ruby_and_bopomofo_spread: HashMap<i32, f32>,
-    pub natural_inline_attachments: Vec<InlineAttachment>,
     pub attached_punctuation_boundary: AttachedInlinePunctuationBoundaryResult,
     pub base_geometry: PunctuationGeometryLedger,
     pub attached_punctuation_trailing_glue_by_cluster: HashMap<i32, f32>,
@@ -132,6 +119,101 @@ pub struct ParagraphLayoutPrep {
     pub adjustment_style: AdjustmentStylePolicy,
     pub atom_class_by_range: HashMap<TextRange, PunctuationClass>,
     pub shrink_opportunities: Vec<ShrinkOpportunity>,
+    pub(crate) shaped_prep: Arc<ShapedPrep>,
+}
+
+/// 从塑造结果派生，不读取当前行宽或禁则档。
+#[derive(Clone)]
+pub struct ShapedPrep {
+    pub east_asian_spacing_edges: Vec<EastAsianSpacingEdges>,
+    pub auto_space_decisions: Vec<AutoSpaceDecisionInfo>,
+    pub inline_box_advances: HashMap<i32, f32>,
+    pub inline_box_decisions: Vec<InlineBoxDecisionInfo>,
+    pub natural_clusters: Vec<Cluster>,
+    pub inline_object_by_cluster_index: HashMap<i32, InlineObjectSpan>,
+    pub uniform_inline_object_boundary_after_clusters: HashSet<i32>,
+    pub preferred_inline_object_boundary_after_clusters:
+        HashMap<i32, InlineObjectPreferredStretch>,
+    pub inline_object_boundary_unbreakable_ranges: Vec<IntRange>,
+    pub cluster_roles: Vec<FontRole>,
+    pub punctuation_atoms: Vec<PunctuationAtom>,
+    pub spacing_plan: PunctuationSpacingCompressionResult,
+    pub ruby_and_bopomofo_spread: HashMap<i32, f32>,
+    pub natural_inline_attachments: Vec<InlineAttachment>,
+    pub(crate) boundary_memo: Option<Arc<once_cell::race::OnceBox<PlanningBoundaryData>>>,
+}
+
+pub(crate) struct PlanningBoundaryData {
+    unicode: UnicodePunctuationBoundaries,
+    attached: AttachedInlineInterCharBoundaries,
+    attached_forbidden: HashSet<i32>,
+    hyphen: HashSet<i32>,
+    progressive_offsets: HashMap<i32, ProgressiveBreakOpportunity>,
+    number_ranges: Vec<IntRange>,
+}
+
+impl core::ops::Deref for ParagraphLayoutPrep {
+    type Target = ShapedPrep;
+
+    fn deref(&self) -> &Self::Target {
+        &self.shaped_prep
+    }
+}
+
+impl core::ops::DerefMut for ParagraphLayoutPrep {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        let shaped = Arc::make_mut(&mut self.shaped_prep);
+        shaped.boundary_memo = None;
+        shaped
+    }
+}
+
+fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
+    let unicode = resolve_unicode_punctuation_boundaries(
+        &prep.text,
+        &prep.natural_clusters,
+        &prep.cluster_roles,
+        &prep.quote_pairs,
+    );
+    let western_bracket = resolve_western_bracket_cjk_inter_char_boundaries(
+        &prep.text,
+        &prep.natural_clusters,
+        &prep.cluster_roles,
+    );
+    let attached = resolve_attached_inline_inter_char_boundaries(
+        &prep.text,
+        &prep.natural_clusters,
+        &prep.cluster_roles,
+        &prep.east_asian_spacing_edges,
+        &western_bracket,
+        &prep.natural_inline_attachments,
+    );
+    let attached_forbidden = prep.natural_inline_attachments.iter().enumerate()
+        .filter_map(|(index, attachment)| (*attachment == InlineAttachment::Previous).then_some(index as i32))
+        .collect();
+    let hyphen = if prep.hyphen_offsets.is_empty() {
+        HashSet::new()
+    } else {
+        prep.natural_clusters.iter().enumerate().filter_map(|(index, cluster)| {
+            prep.hyphen_offsets.contains(&cluster.range.start()).then_some(index as i32)
+        }).collect()
+    };
+    let cluster_index_by_source_start: HashMap<_, _> = prep.natural_clusters.iter().enumerate()
+        .map(|(index, cluster)| (cluster.range.start(), index as i32)).collect();
+    let progressive_offsets = prep.progressive_break_offsets.iter().filter_map(|(offset, opportunity)| {
+        cluster_index_by_source_start.get(offset).map(|index| (
+            *index, *opportunity,
+        ))
+    }).collect();
+    let ranges: Vec<_> = prep.input.content.line_break_spans.iter()
+        .filter(|span| span.policy == LineBreakPolicy::ProgressiveTechnical)
+        .map(|span| span.range).collect();
+    let overlap = IntervalOverlapIndex::new(ranges);
+    let number_ranges = number_symbol_cohesion::unbreakable_ranges(&prep.text).into_iter()
+        .filter(|range| !overlap.overlaps(range.start(), range.end()))
+        .filter_map(|range| cluster_index_range_for_source_range(&prep.natural_clusters, range))
+        .collect();
+    PlanningBoundaryData { unicode, attached, attached_forbidden, hyphen, progressive_offsets, number_ranges }
 }
 
 #[derive(Clone, Debug)]
@@ -193,6 +275,13 @@ impl<'a> LineBreakPlanningRequest<'a> {
 
 pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakPlanningStageResult {
     let prep = request.prep;
+    let uncached_boundary_data;
+    let boundary_data = if let Some(memo) = &prep.shaped_prep.boundary_memo {
+        memo.get_or_init(|| alloc::boxed::Box::new(paragraph_boundary_data(prep)))
+    } else {
+        uncached_boundary_data = paragraph_boundary_data(prep);
+        &uncached_boundary_data
+    };
     let mut font_resolutions: Vec<_> = prep.font_resolutions.values().collect();
     font_resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
     let metric_decisions: Vec<_> = font_resolutions
@@ -377,40 +466,15 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         .extend(&ascii_point_mark_kinsoku.impossible_measure_hang_eligible_clusters);
     resolved_hangable_clusters
         .extend(&inline_object_kinsoku.impossible_measure_hang_eligible_clusters);
-    let unicode_punctuation_boundaries = resolve_unicode_punctuation_boundaries(
-        &prep.text,
-        &prep.natural_clusters,
-        &prep.cluster_roles,
-        &prep.quote_pairs,
-    );
-    let western_bracket_boundaries = resolve_western_bracket_cjk_inter_char_boundaries(
-        &prep.text,
-        &prep.natural_clusters,
-        &prep.cluster_roles,
-    );
-    let attached_inline = resolve_attached_inline_inter_char_boundaries(
-        &prep.text,
-        &prep.natural_clusters,
-        &prep.cluster_roles,
-        &prep.east_asian_spacing_edges,
-        &western_bracket_boundaries,
-        &prep.natural_inline_attachments,
-    );
-    let attached_inline_forbidden_line_start_clusters: HashSet<_> = prep
-        .natural_inline_attachments
-        .iter()
-        .enumerate()
-        .filter_map(|(index, attachment)| {
-            (*attachment == InlineAttachment::Previous).then_some(index as i32)
-        })
-        .collect();
+    let unicode_punctuation_boundaries = &boundary_data.unicode;
+    let attached_inline = &boundary_data.attached;
     let forbidden_line_start_clusters: HashSet<_> = prep
         .natural_clusters
         .iter()
         .enumerate()
         .filter_map(|(index, cluster)| {
             let index = index as i32;
-            (attached_inline_forbidden_line_start_clusters.contains(&index)
+            (boundary_data.attached_forbidden.contains(&index)
                 || prep.zero_width_break_clusters.contains(&index)
                 || (prep.cluster_roles.get(index as usize) == Some(&FontRole::CjkPunctuation)
                     && prep.kinsoku_rule.forbidden_at_line_start(cluster))
@@ -440,69 +504,29 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
             .then_some(index)
         })
         .collect();
-    let hyphen_break_clusters: HashSet<_> = if prep.hyphen_offsets.is_empty() {
-        HashSet::new()
-    } else {
-        prep.natural_clusters
-            .iter()
-            .enumerate()
-            .filter_map(|(index, cluster)| {
-                prep.hyphen_offsets
-                    .contains(&cluster.range.start())
-                    .then_some(index as i32)
-            })
-            .collect()
-    };
-    let cluster_index_by_source_start: HashMap<_, _> = prep
-        .natural_clusters
-        .iter()
-        .enumerate()
-        .map(|(index, cluster)| (cluster.range.start(), index as i32))
-        .collect();
+    let hyphen_break_clusters = &boundary_data.hyphen;
     let technical_whitespace_capacity = request
         .justifier
         .progressive_technical_whitespace_stretch_capacity(prep.font_size);
-    let progressive_break_opportunities: HashMap<_, _> = prep
-        .progressive_break_offsets
+    let progressive_break_opportunities: HashMap<_, _> = boundary_data
+        .progressive_offsets
         .iter()
-        .filter_map(|(source_offset, opportunity)| {
-            cluster_index_by_source_start
-                .get(source_offset)
-                .map(|index| {
-                    (
-                        *index,
-                        if opportunity.tier == ProgressiveBreakTier::Whitespace {
-                            ProgressiveBreakOpportunity::with_preceding_whitespace_stretch_capacity(
-                                opportunity.tier,
-                                opportunity.span_range,
-                                technical_whitespace_capacity,
-                            )
-                        } else {
-                            *opportunity
-                        },
+        .map(|(index, opportunity)| {
+            (
+                *index,
+                if opportunity.tier == ProgressiveBreakTier::Whitespace {
+                    ProgressiveBreakOpportunity::with_preceding_whitespace_stretch_capacity(
+                        opportunity.tier,
+                        opportunity.span_range,
+                        technical_whitespace_capacity,
                     )
-                })
+                } else {
+                    *opportunity
+                },
+            )
         })
         .collect();
-    let progressive_technical_ranges: Vec<_> = prep
-        .input
-        .content
-        .line_break_spans
-        .iter()
-        .filter(|span| span.policy == LineBreakPolicy::ProgressiveTechnical)
-        .map(|span| span.range)
-        .collect();
-    let progressive_technical_overlap = IntervalOverlapIndex::new(progressive_technical_ranges);
-    let number_symbol_cluster_ranges: Vec<_> =
-        number_symbol_cohesion::unbreakable_ranges(&prep.text)
-            .into_iter()
-            .filter(|source_range| {
-                !progressive_technical_overlap.overlaps(source_range.start(), source_range.end())
-            })
-            .filter_map(|source_range| {
-                cluster_index_range_for_source_range(&prep.natural_clusters, source_range)
-            })
-            .collect();
+    let number_symbol_cluster_ranges = &boundary_data.number_ranges;
     let number_symbol_unbreakable_ranges: Vec<_> = number_symbol_cluster_ranges
         .iter()
         .copied()
@@ -698,7 +722,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
             .collect();
         config.forbidden_line_start_clusters = Some(forbidden_line_start_clusters);
         config.forbidden_line_end_clusters = forbidden_line_end_clusters;
-        config.hyphen_break_clusters = hyphen_break_clusters;
+        config.hyphen_break_clusters = hyphen_break_clusters.clone();
         config.cjk_inter_char_boundaries = cjk_inter_char_boundaries;
         config.max_cjk_stretch_per_gap = HYPHEN_LAST_RESORT_CJK_STRETCH_EM * prep.font_size;
         config.sino_western_boundaries = sino_western_boundaries;
@@ -807,15 +831,19 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         kinsoku_decision,
         ascii_point_mark_kinsoku,
         inline_object_kinsoku,
-        unicode_punctuation_boundaries,
+        unicode_punctuation_boundaries: unicode_punctuation_boundaries.clone(),
         western_bracket_cjk_inter_char_boundary_after_clusters: attached_inline
-            .ordinary_western_boundary_after_clusters,
+            .ordinary_western_boundary_after_clusters
+            .clone(),
         attached_inline_physical_boundary_after_clusters: attached_inline
-            .suppressed_physical_boundary_after_clusters,
+            .suppressed_physical_boundary_after_clusters
+            .clone(),
         attached_inline_virtual_boundary_after_clusters: attached_inline
-            .virtual_boundary_after_clusters,
+            .virtual_boundary_after_clusters
+            .clone(),
         attached_inline_virtual_sino_western_boundary_after_clusters: attached_inline
-            .virtual_sino_western_boundary_after_clusters,
+            .virtual_sino_western_boundary_after_clusters
+            .clone(),
         no_stretch_boundary_clusters,
         no_stretch_boundary_after_clusters,
         technical_boundary_after_clusters,

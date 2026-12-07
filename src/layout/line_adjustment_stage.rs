@@ -619,7 +619,7 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
                 contextual_kinsoku_decisions,
                 line_length_grid_decision: prep.line_length_grid_decision.clone(),
                 first_line_indent_decision: plan.first_line_indent_decision.clone(),
-                inline_box_decisions: &prep.inline_box_result.decisions,
+                inline_box_decisions: &prep.inline_box_decisions,
                 inline_object_decisions: &[],
                 inline_object_punctuation_attachment_decisions: &prep
                     .inline_object_punctuation_attachment_decisions,

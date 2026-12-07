@@ -20,7 +20,7 @@ use super::super::font::font_policy::{LayoutFontMetrics, RawFontMetrics};
 use super::super::shaping::font_backend::FontResolution;
 use super::annotation_geometry_stage::RubyFontGeometry;
 use super::line_optimization::LineSolution;
-use super::paragraph_shaping_stage::{is_inline_object_cluster, map_to_cluster_range};
+use super::paragraph_shaping_stage::{append_glyphs_with_cluster_range, is_inline_object_cluster};
 use super::punctuation_geometry_ledger::cluster_index_range_for;
 
 const EMPTY_PARAGRAPH_BASELINE_RATIO: f32 = 0.75;
@@ -527,27 +527,22 @@ pub fn build_glyph_runs(
                 .get(&clusters[0].range)
                 .cloned()
                 .unwrap_or_default();
-            let glyphs = clusters
-                .iter()
-                .enumerate()
-                .flat_map(|(fallback_id, cluster)| {
-                    shaped_glyphs_by_cluster_range
-                        .get(&cluster.range)
-                        .map(|glyphs| {
-                            center_dash_ink(
-                                map_to_cluster_range(glyphs, cluster),
-                                cluster,
-                                atom_class_by_range.get(&cluster.range),
-                            )
-                        })
-                        .unwrap_or_else(|| {
-                            vec![
-                                Glyph::builder(fallback_id as u32, cluster.range, cluster.advance)
-                                    .build(),
-                            ]
-                        })
-                })
-                .collect();
+            let mut glyphs = Vec::new();
+            for (fallback_id, cluster) in clusters.iter().enumerate() {
+                if let Some(shaped) = shaped_glyphs_by_cluster_range.get(&cluster.range) {
+                    let start = glyphs.len();
+                    append_glyphs_with_cluster_range(&mut glyphs, shaped, cluster);
+                    if let [glyph] = &mut glyphs[start..]
+                        && atom_class_by_range.get(&cluster.range) == Some(&PunctuationClass::Dash)
+                    {
+                        center_dash_ink(glyph, cluster);
+                    }
+                } else {
+                    glyphs.push(
+                        Glyph::builder(fallback_id as u32, cluster.range, cluster.advance).build(),
+                    );
+                }
+            }
             Some(GlyphRun::with_open_type_features(
                 TextRange::new(
                     clusters.first().unwrap().range.start(),
@@ -563,21 +558,12 @@ pub fn build_glyph_runs(
 }
 
 /// 破折号只有一个字形时，把墨迹居中到 cluster 的 advance 内。
-fn center_dash_ink(
-    glyphs: Vec<Glyph>,
-    cluster: &Cluster,
-    punctuation_class: Option<&PunctuationClass>,
-) -> Vec<Glyph> {
-    if punctuation_class != Some(&PunctuationClass::Dash) || glyphs.len() != 1 {
-        return glyphs;
-    }
-    let mut glyph = glyphs.into_iter().next().unwrap();
+fn center_dash_ink(glyph: &mut Glyph, cluster: &Cluster) {
     let Some(ink) = glyph.bounds else {
-        return vec![glyph];
+        return;
     };
     let inset = (cluster.advance - (ink.right - ink.left)) / 2.0 - ink.left;
     if inset > 0.5 {
         glyph.x += inset;
     }
-    vec![glyph]
 }

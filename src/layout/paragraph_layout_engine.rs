@@ -23,7 +23,7 @@ use super::punctuation_model::{PunctuationAtomBuilder, PunctuationSpacingCompres
 use super::quote_pair_analyzer::QuotePairAnalyzer;
 use super::width_independent_annotation_cache::{
     LruWidthIndependentAnnotationCache, WidthIndependentAnnotationCache,
-    build_paragraph_layout_prep, prepare_width_independent_annotation,
+    build_layout_prep, prepare_width_independent_annotation,
     to_width_independent_annotation_key,
 };
 
@@ -129,7 +129,7 @@ impl ParagraphLayoutEngine {
             self.annotation_cache.put(cache_key, annotation.clone());
             annotation
         });
-        let prep = build_paragraph_layout_prep(
+        let prep = build_layout_prep(
             &input,
             annotation.as_ref(),
             &rejected_technical_tiers_by_span,
@@ -137,6 +137,7 @@ impl ParagraphLayoutEngine {
             self.hyphenator,
             &self.punctuation_atom_builder,
             &self.punctuation_spacing_compressor,
+            true,
         );
         let plan = plan_paragraph_lines(LineBreakPlanningRequest::new(
             &prep,

@@ -100,7 +100,7 @@ fn test_font_resolution_metrics_use_resolved_face() {
     );
     prep.natural_clusters = vec![bad_cluster.clone()];
     prep.clusters = vec![bad_cluster];
-    prep.font_resolutions = HashMap::from([(bad_resolution.range, bad_resolution)]);
+    prep.font_resolutions = HashMap::from([(bad_resolution.range, bad_resolution)]).into();
 
     let result = plan(&prep);
     assert_eq!(1, result.metric_decisions.len());
@@ -133,7 +133,7 @@ fn test_font_decision_with_no_matching_clusters_uses_text_substring() {
     );
     prep.natural_clusters = vec![cluster.clone()];
     prep.clusters = vec![cluster];
-    prep.font_resolutions = HashMap::from([(resolution.range, resolution)]);
+    prep.font_resolutions = HashMap::from([(resolution.range, resolution)]).into();
 
     let result = plan(&prep);
     assert_eq!(1, result.metric_decisions.len());

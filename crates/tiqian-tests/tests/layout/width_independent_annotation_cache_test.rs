@@ -279,6 +279,27 @@ fn cached_and_uncached_layouts_match_at_narrow_normal_and_wide_widths() {
     }
 }
 
+#[test]
+fn narrow_reshaping_does_not_replace_cached_wide_preparation() {
+    let text = "中文abc12def34ghi56jkl78中文";
+    let wide = input(text, 640.0);
+    let narrow = input(text, 40.0);
+    let mut cached =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
+    let mut uncached =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .annotation_cache(Box::new(DisabledCache))
+            .build();
+
+    let wide_result = cached.layout(wide.clone());
+    let narrow_result = cached.layout(narrow.clone());
+    assert!(narrow_result.clusters.len() > wide_result.clusters.len());
+    assert_eq!(uncached.layout(narrow), narrow_result);
+    assert_eq!(uncached.layout(wide.clone()), wide_result);
+    assert_eq!(wide_result, cached.layout(wide));
+}
+
 fn body_input(text: &str, width: f32) -> LayoutInput {
     LayoutInput::builder(
         TiqianTextContent::new(Text::from(text)),
