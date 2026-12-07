@@ -502,7 +502,8 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
                     .copied()
                     .unwrap_or(0.0))
             .max(0.0);
-            if let Some(&index) = plan.metric_decision_index_by_range.get(&cluster.range) {
+            // 几何账本按自然簇顺序产出最终簇。
+            if let Some(index) = plan.metric_decision_index_by_cluster[cluster_index] {
                 let metric = &plan.metric_decisions[index];
                 let metric_shift = if metric.layout_metrics.baseline_class == BaselineClass::Roman {
                     0.0

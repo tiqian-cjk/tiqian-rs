@@ -1,7 +1,8 @@
 // 对应 Kotlin 源文件：engine/src/commonMain/kotlin/org/tiqian/layout/AnnotationGeometryStage.kt
 
 use crate::common::HashMap;
-use alloc::{borrow::ToOwned, vec, vec::Vec};
+use alloc::{borrow::ToOwned, boxed::Box, vec, vec::Vec};
+use once_cell::race::OnceBox;
 
 use super::super::clreq::bopomofo_reading::{BopomofoTone, bopomofo_parser};
 use super::super::clreq::clreq_profile::ClreqProfile;
@@ -71,6 +72,15 @@ pub struct AnnotationGeometryRequest<'a> {
 
 pub fn resolve_annotation_geometry(
     request: AnnotationGeometryRequest<'_>,
+) -> AnnotationGeometryStageResult {
+    resolve_annotation_geometry_with_bopomofo_cache(request, None)
+}
+
+pub(crate) type BopomofoShapeCache = Vec<OnceBox<Vec<BopomofoShape>>>;
+
+pub(crate) fn resolve_annotation_geometry_with_bopomofo_cache(
+    request: AnnotationGeometryRequest<'_>,
+    bopomofo_shapes: Option<&BopomofoShapeCache>,
 ) -> AnnotationGeometryStageResult {
     let mut object_entries: Vec<_> = request.inline_object_by_cluster_index.iter().collect();
     object_entries.sort_by_key(|(index, _)| **index);
@@ -210,14 +220,8 @@ pub fn resolve_annotation_geometry(
         request.ruby_font_weight,
         &request.input.text_style.locale,
     );
-    let bopomofo_spans: Vec<_> = request
-        .input
-        .ruby_spans
-        .iter()
-        .filter(|ruby| ruby.kind == RubyKind::Bopomofo)
-        .collect();
     let bopomofo_decisions = compute_bopomofo_decisions(
-        &bopomofo_spans,
+        &request.input.ruby_spans,
         request.visible_line_ranges,
         request.lines,
         request.final_clusters,
@@ -228,6 +232,7 @@ pub fn resolve_annotation_geometry(
         request.bopomofo_font_weight_at,
         &request.input.text_style,
         request.font_backend,
+        bopomofo_shapes,
     );
     AnnotationGeometryStageResult {
         inline_object_decisions,
@@ -534,7 +539,7 @@ fn compute_ruby_decisions(
 
 #[allow(clippy::too_many_arguments)]
 fn compute_bopomofo_decisions(
-    ruby_spans: &[&RubySpan],
+    ruby_spans: &[RubySpan],
     line_ranges: &[IntRange],
     lines: &[LineBox],
     final_clusters: &[Cluster],
@@ -545,11 +550,16 @@ fn compute_bopomofo_decisions(
     bopomofo_font_weight_at: &dyn Fn(ScalarOffset) -> i32,
     base_text_style: &TextStyle,
     font_backend: &dyn FontBackend,
+    bopomofo_shapes: Option<&BopomofoShapeCache>,
 ) -> Vec<BopomofoGeometry> {
     let h_unit = font_size / 30.0;
     let v_unit = (base_ascent + base_descent) / 30.0;
     let mut decisions = Vec::new();
-    for ruby in ruby_spans {
+    for (ruby_index, ruby) in ruby_spans
+        .iter()
+        .filter(|ruby| ruby.kind == RubyKind::Bopomofo)
+        .enumerate()
+    {
         let locale = ruby
             .locale
             .clone()
@@ -645,18 +655,21 @@ fn compute_bopomofo_decisions(
                 continue;
             }
             let weight = bopomofo_font_weight_at(ruby.base_range.start());
+            let shape = |placement: &BopomofoGlyphPlacement| {
+                shape_bopomofo_placement(
+                    placement, ruby, &locale, weight, font_size, base_text_style, font_backend,
+                )
+            };
+            // 同一注音片段各行的符号顺序与字号相同；仅在首次可见时塑造。
+            let cached = bopomofo_shapes.map(|cache| {
+                cache[ruby_index].get_or_init(|| Box::new(placements.iter().map(shape).collect()))
+            });
             let replay = placements
                 .into_iter()
-                .map(|placement| {
-                    replay_bopomofo_placement(
-                        placement,
-                        ruby,
-                        &locale,
-                        weight,
-                        font_size,
-                        base_text_style,
-                        font_backend,
-                    )
+                .enumerate()
+                .map(|(index, placement)| {
+                    let shaped = cached.map_or_else(|| shape(&placement), |shapes| shapes[index].clone());
+                    replay_bopomofo_placement(placement, shaped)
                 })
                 .collect();
             decisions.push(
@@ -676,15 +689,23 @@ fn compute_bopomofo_decisions(
     decisions
 }
 
-fn replay_bopomofo_placement(
-    placement: BopomofoGlyphPlacement,
+#[derive(Clone)]
+pub(crate) struct BopomofoShape {
+    font_size: f32,
+    glyphs: Vec<Glyph>,
+    advance: f32,
+    ink: Option<Rect>,
+}
+
+fn shape_bopomofo_placement(
+    placement: &BopomofoGlyphPlacement,
     ruby: &RubySpan,
     locale: &str,
     weight: i32,
     font_size: f32,
     base_text_style: &TextStyle,
     font_backend: &dyn FontBackend,
-) -> BopomofoGlyphPlacement {
+) -> BopomofoShape {
     let replay_size = if placement.role == BopomofoGlyphRole::Neutral {
         placement.width
     } else {
@@ -716,6 +737,14 @@ fn replay_bopomofo_placement(
         .map(|cluster| cluster.advance)
         .sum();
     let ink = union_ink_bounds(&glyphs);
+    BopomofoShape { font_size: replay_size, glyphs, advance, ink }
+}
+
+fn replay_bopomofo_placement(
+    placement: BopomofoGlyphPlacement,
+    shape: BopomofoShape,
+) -> BopomofoGlyphPlacement {
+    let BopomofoShape { font_size, glyphs, advance, ink } = shape;
     let draw_x = match placement.role {
         BopomofoGlyphRole::Symbol | BopomofoGlyphRole::Neutral => {
             placement.left + (placement.width - advance) / 2.0
@@ -748,7 +777,7 @@ fn replay_bopomofo_placement(
     .glyphs(glyphs)
     .draw_x(draw_x)
     .baseline_y(baseline_y)
-    .font_size(replay_size)
+    .font_size(font_size)
     .build()
 }
 

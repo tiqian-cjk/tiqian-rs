@@ -179,3 +179,104 @@ fn bopomofo_annotation_locale_does_not_replace_simplified_base_locale() {
     assert_eq!("zh-Hans", neutral.input.text_style.locale);
     assert_eq!("zh-TW", decision.locale);
 }
+
+#[test]
+fn relayout_reuses_visible_bopomofo_shapes_and_refreshes_metrics() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering::Relaxed},
+    };
+    use tiqian::core::font_face::FontFaceId;
+    use tiqian::font::{font_metrics::FontMetricsRequest, font_policy::RawFontMetrics};
+    use tiqian::shaping::font_backend::{FontBackend, FontBackendRequest, FontBackendShapingResult};
+    use tiqian::shaping::replayable_font_backend::{
+        FontBackendCapabilityReport, ReplayableFontCatalog, ReplayableFontFaceDescriptor,
+    };
+
+    #[derive(Clone, Default)]
+    struct CountingBackend {
+        stub: DeterministicStubFontBackend,
+        bopomofo_calls: Arc<AtomicUsize>,
+        added_ascent: Arc<AtomicUsize>,
+    }
+
+    impl ReplayableFontCatalog for CountingBackend {
+        fn faces(&self) -> &[ReplayableFontFaceDescriptor] {
+            self.stub.faces()
+        }
+
+        fn capability_report(&self) -> &FontBackendCapabilityReport {
+            self.stub.capability_report()
+        }
+
+        fn face(&self, id: &FontFaceId) -> Option<&ReplayableFontFaceDescriptor> {
+            self.stub.face(id)
+        }
+    }
+
+    impl FontBackend for CountingBackend {
+        fn shape(&self, request: &FontBackendRequest) -> FontBackendShapingResult {
+            if request.open_type_features.iter().any(|feature| feature == "vert=1") {
+                self.bopomofo_calls.fetch_add(1, Relaxed);
+            }
+            self.stub.shape(request)
+        }
+
+        fn metrics(&self, request: &FontMetricsRequest) -> RawFontMetrics {
+            let mut metrics = self.stub.metrics(request);
+            metrics.ascent += self.added_ascent.load(Relaxed) as f32;
+            metrics
+        }
+    }
+
+    let backend = CountingBackend::default();
+    let new_engine = || ParagraphLayoutEngineBuilder::new(Box::new(backend.clone())).build();
+    let input = |constraints, weight| {
+        LayoutInput::builder(
+            TiqianTextContent::builder(Text::from("甲乙中，丁。")).build(),
+            constraints,
+        )
+        .text_style(TextStyle::builder().font_weight(weight).build())
+        .paragraph_style(ParagraphStyle::builder().first_line_indent(Some(Ic::ZERO)).build())
+        .ruby_spans(vec![RubySpan::with_kind(
+            text_range(2, 3), Text::from("ㄓㄨㄥˋ"), RubyKind::Bopomofo,
+        )])
+        .build()
+    };
+
+    let mut engine = new_engine();
+    let hidden = engine.layout(input(LayoutConstraints::with_max_lines(45.0, 1), 400));
+    assert!(hidden.layout.annotations.bopomofo.is_empty());
+    assert_eq!(0, backend.bopomofo_calls.load(Relaxed));
+
+    let narrow_input = input(LayoutConstraints::with_defaults(45.0), 400);
+    let narrow = engine.layout(narrow_input.clone());
+    assert_eq!(4, backend.bopomofo_calls.swap(0, Relaxed));
+
+    backend.added_ascent.store(5, Relaxed);
+    let wide_input = input(LayoutConstraints::with_defaults(300.0), 400);
+    let wide = engine.layout(wide_input.clone());
+    assert_eq!(0, backend.bopomofo_calls.load(Relaxed));
+    assert_ne!(narrow.lines.len(), wide.lines.len());
+    assert_ne!(
+        narrow.layout.annotations.bopomofo[0].line_index,
+        wide.layout.annotations.bopomofo[0].line_index,
+    );
+    assert_eq!(
+        narrow.debug.metric_decisions[0].raw_ascent + 5.0,
+        wide.debug.metric_decisions[0].raw_ascent,
+    );
+    assert_eq!(new_engine().layout(wide_input), wide);
+    assert_eq!(4, backend.bopomofo_calls.swap(0, Relaxed));
+
+    let weighted_input = input(LayoutConstraints::with_defaults(45.0), 500);
+    let weighted = engine.layout(weighted_input.clone());
+    assert_eq!(4, backend.bopomofo_calls.swap(0, Relaxed));
+    assert_eq!(800, weighted.layout.annotations.bopomofo[0].font_weight);
+    assert_eq!(new_engine().layout(weighted_input), weighted);
+
+    backend.bopomofo_calls.store(0, Relaxed);
+    backend.added_ascent.store(0, Relaxed);
+    assert_eq!(narrow, engine.layout(narrow_input));
+    assert_eq!(0, backend.bopomofo_calls.load(Relaxed));
+}

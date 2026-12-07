@@ -18,7 +18,8 @@ use super::super::core::layout_model::{
 };
 use super::super::shaping::font_backend::FontBackend;
 use super::annotation_geometry_stage::{
-    AnnotationGeometryRequest, AnnotationGeometryStageResult, resolve_annotation_geometry,
+    AnnotationGeometryRequest, AnnotationGeometryStageResult,
+    resolve_annotation_geometry_with_bopomofo_cache,
 };
 #[cfg(feature = "debug-info")]
 use super::layout_debug_assembly::{LayoutDebugStageInput, build_layout_debug_info};
@@ -118,7 +119,7 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         &|index| line_hyphen_advance_at(index as usize),
         &prep.hyphen_glyphs,
     );
-    let annotation = resolve_annotation_geometry(AnnotationGeometryRequest {
+    let annotation_request = AnnotationGeometryRequest {
         input: &prep.input,
         font_size: prep.font_size,
         inline_object_by_cluster_index: &prep.inline_object_by_cluster_index,
@@ -143,7 +144,11 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         base_descent: plan.base_descent,
         bopomofo_font_weight_at: prep.bopomofo_font_weight_at.as_ref(),
         font_backend,
-    });
+    };
+    let annotation = resolve_annotation_geometry_with_bopomofo_cache(
+        annotation_request,
+        prep.bopomofo_shapes.as_deref(),
+    );
     let widest_line = line_boxes
         .visible_lines
         .iter()

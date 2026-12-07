@@ -31,7 +31,7 @@ use super::super::font::font_metrics::{
 };
 use super::super::font::font_policy::FontRole;
 use super::super::shaping::font_backend::{FontBackend, FontResolution};
-use super::annotation_geometry_stage::RubyFontGeometry;
+use super::annotation_geometry_stage::{BopomofoShapeCache, RubyFontGeometry};
 use super::kinsoku_rule::ClreqKinsokuRule;
 use super::kinsoku_rule::KinsokuRule;
 use super::line_breaker::{LineBreaker, LineBreakerConfig};
@@ -112,6 +112,7 @@ pub struct ParagraphLayoutPrep {
     #[cfg(feature = "debug-info")]
     pub zero_width_break_decisions: Vec<ZeroWidthBreakDecisionInfo>,
     pub ruby_font_geometry_by_span: HashMap<RubySpan, RubyFontGeometry>,
+    pub(crate) bopomofo_shapes: Option<Arc<BopomofoShapeCache>>,
     pub attached_punctuation_boundary: AttachedInlinePunctuationBoundaryResult,
     pub base_geometry: PunctuationGeometryLedger,
     pub attached_punctuation_trailing_glue_by_cluster: HashMap<i32, f32>,
@@ -219,7 +220,8 @@ fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
 #[derive(Clone, Debug)]
 pub struct LineBreakPlanningStageResult {
     pub metric_decisions: Vec<ClusterMetricDecision>,
-    pub metric_decision_index_by_range: HashMap<TextRange, usize>,
+    /// 按自然簇顺序指向本次布局的度量决策。
+    pub metric_decision_index_by_cluster: Vec<Option<usize>>,
     pub base_ascent: f32,
     pub base_descent: f32,
     pub base_box_descent: f32,
@@ -362,16 +364,8 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         default_body_line_height,
         interlinear_spacing_floor,
     );
-    let metric_decision_index_by_range = prep
-        .natural_clusters
-        .iter()
-        .zip(containing_items(
-            &prep.natural_clusters,
-            &metric_decisions,
-            |decision| decision.range,
-        ))
-        .filter_map(|(cluster, decision)| decision.map(|index| (cluster.range, index)))
-        .collect();
+    let metric_decision_index_by_cluster =
+        containing_items(&prep.natural_clusters, &metric_decisions, |decision| decision.range);
     let base_face_height = base_ascent + base_descent;
     let existing_interline_space = (base_line_metrics.height - base_face_height).max(0.0);
     let line_spacing_decision = (base_line_metrics.height > 0.0).then(|| {
@@ -816,7 +810,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     };
     LineBreakPlanningStageResult {
         metric_decisions,
-        metric_decision_index_by_range,
+        metric_decision_index_by_cluster,
         base_ascent,
         base_descent,
         base_box_descent,

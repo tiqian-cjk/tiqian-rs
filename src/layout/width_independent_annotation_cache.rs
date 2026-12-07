@@ -34,7 +34,7 @@ use super::super::font::font_metrics::FontMetricsRequest;
 use super::super::font::font_policy::{FontRole, FontRoleClassifier, FontRoleContext};
 use super::super::linebreak::hyphenation::Hyphenator;
 use super::super::shaping::font_backend::{FontBackend, FontBackendRequest};
-use super::annotation_geometry_stage::RubyFontGeometry;
+use super::annotation_geometry_stage::{BopomofoShapeCache, RubyFontGeometry};
 use super::cluster_role_resolution::{
     ClusterRoleRangeOptions, ResolvedClusterRange, cluster_role_ranges_with_options,
 };
@@ -120,6 +120,7 @@ pub struct WidthIndependentParagraphAnnotation {
     pub ruby_font_geometry_by_span: HashMap<RubySpan, RubyFontGeometry>,
     pub base_shaping_stage: ParagraphShapingStageResult,
     pub base_glyph_indexes: ShapedGlyphIndexes,
+    pub(crate) bopomofo_shapes: Option<Arc<BopomofoShapeCache>>,
     /// 缓存未指定任何文字不自动加间距时的准备结果。
     pub(crate) shaped_prep_memo: OnceBox<Arc<ShapedPrep>>,
 }
@@ -589,6 +590,12 @@ pub fn prepare_width_independent_annotation(
         );
     }
     let base_glyph_indexes = build_shaped_glyph_indexes(&base);
+    let bopomofo_shapes: BopomofoShapeCache = input
+        .ruby_spans
+        .iter()
+        .filter(|ruby| ruby.kind == RubyKind::Bopomofo)
+        .map(|_| OnceBox::new())
+        .collect();
     WidthIndependentParagraphAnnotation {
         text,
         font_size,
@@ -610,6 +617,7 @@ pub fn prepare_width_independent_annotation(
         ruby_font_geometry_by_span: ruby_geometry,
         base_shaping_stage: base,
         base_glyph_indexes,
+        bopomofo_shapes: (!bopomofo_shapes.is_empty()).then(|| Arc::new(bopomofo_shapes)),
         shaped_prep_memo: OnceBox::new(),
     }
 }
@@ -808,6 +816,7 @@ pub(crate) fn build_layout_prep(
     };
     finish_layout_prep(
         input, annotation, rejected, shaping_stage, shaped_glyph_indexes, shaped_prep,
+        if use_memo { annotation.bopomofo_shapes.clone() } else { None },
         measure, measure_em, grid_body_offset, line_length_grid_decision, resolved_kinsoku, kinsoku_rule,
     )
 }
@@ -1215,6 +1224,7 @@ fn finish_layout_prep(
     shaping_stage: &ParagraphShapingStageResult,
     shaped_glyph_indexes: ShapedGlyphIndexes,
     shaped_prep: Arc<ShapedPrep>,
+    bopomofo_shapes: Option<Arc<BopomofoShapeCache>>,
     measure: f32,
     measure_em: f32,
     grid_body_offset: f32,
@@ -1469,6 +1479,7 @@ fn finish_layout_prep(
         #[cfg(feature = "debug-info")]
         zero_width_break_decisions: zero_decisions,
         ruby_font_geometry_by_span: annotation.ruby_font_geometry_by_span.clone(),
+        bopomofo_shapes,
         attached_punctuation_boundary,
         base_geometry,
         attached_punctuation_trailing_glue_by_cluster: trailing_glue,
