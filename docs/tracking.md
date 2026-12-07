@@ -1,25 +1,25 @@
-# Kotlin 上游同步状态
+# tiqian 上游同步状态
 
-本文件是 Rust 跟进 Kotlin 上游的长期入口，记录跟进策略、当前状态和日期归档索引。每次
+本文件是 tiqian-rs 跟进 tiqian 上游的长期入口，记录跟进策略、当前状态和日期归档索引。每次
 完成一轮同步时更新本页；完整调研、对照表、决策、实施记录和验证证据存入
 `docs/tracking/<日期>-<起始短commit>-<结束短commit>.md`。
 
-Kotlin 仓库的 ADR 是同步 Kotlin 算法与架构取舍的重要来源。Rust 的有意架构差异使用 Rust ADR
+上游 ADR 是跟进排版算法和架构取舍的入口。Rust 的有意架构差异使用 Rust ADR
 记录，并同步更新 `docs/key-differences.md`。
 
 ## 跟进目标与边界
 
-目标是让 Rust 排版核心与 Kotlin 的算法和结构化 decision 保持一致，同时保留语言实现差异，
-例如所有权模型、缓存 API 或以固定版本 ICU4X 属性数据替代 Kotlin 仓库内的标准 Unicode 属性表。
+目标是让 Rust 排版核心与上游的算法和结构化 decision 保持一致，同时保留语言实现差异，
+例如所有权模型、缓存 API 或以固定版本 ICU4X 属性数据替代上游仓库内的标准 Unicode 属性表。
 已接受的 Rust 架构差异记录在 `docs/key-differences.md` 与对应 ADR。
 
 每次对照前，必须先阅读 `docs/key-differences.md`，了解已知的关键差异、分类和处理策略。
 
 每次对照默认关注：
 
-- `docs/` 中与 engine 取舍直接相关的 ADR、规则审计和路线记录；
-- `engine/src/` 中 `commonMain` 的排版核心与 `commonTest` 的行为测试；
-- Compose 平台相关变更与我们内置的 lowering 层（`src/api`）；
+- 上游 `docs/adr/` 中新增的 ADR 和已有 ADR 的修订，以及相关规则审计和路线记录；
+- 对应的上游排版实现（`engine-haxe/src/`）和行为测试（`engine-haxe/tests/`）；
+- 影响 Rust lowering 层（`src/api`）的上游输入或平台约定变更；
 - 对应的 Rust `crates/tiqian-tests/tests/fixture_layout/` 与 `tools/`。
 
 默认不把前端、demo、平台 adapter、发布脚本和无关文档带入 Rust 核心同步。上游变动如果影响
@@ -29,15 +29,15 @@ Kotlin 仓库的 ADR 是同步 Kotlin 算法与架构取舍的重要来源。Rus
 
 ### 建立审计范围
 
-对新的 Kotlin 上游终点 `UPSTREAM_HEAD`，先运行：
+从“已跟进终点”到本轮选定的 `UPSTREAM_HEAD`，先查看上游 ADR 的文件清单和正文差异：
 
 ```shell
-git -C <tiqian-kotlin-repository> diff --stat <已审计终点> UPSTREAM_HEAD -- docs engine/src
-git -C <tiqian-kotlin-repository> diff --name-status <已审计终点> UPSTREAM_HEAD -- docs engine/src
+git diff --name-status "$BASE" "$UPSTREAM_HEAD" -- docs/adr
+git diff "$BASE" "$UPSTREAM_HEAD" -- docs/adr
 ```
 
-按功能、测试、fixture/wire 工具和文档决策归类变更。改变既有取舍前阅读相关 Kotlin ADR，
-不得仅按文件名或代码相似度判断同步范围。
+在 tiqian 仓库运行，`BASE` 为已跟进终点。按 ADR 中涉及的决定查对应的 Haxe 实现和测试，
+必要时再查看相关规则审计与路线记录。Kotlin 到 Haxe 的纯移植按原有行为延续处理，无须逐文件复审。
 
 ### 映射 Rust 对应物
 
@@ -49,10 +49,9 @@ git -C <tiqian-kotlin-repository> diff --name-status <已审计终点> UPSTREAM_
 | 有意差异 | Rust 有已接受的不同决策 | 写明 ADR、原因和验证方式 |
 | 待补测试 | 运行语义已存在，缺少上游新增的回归范围 | 由用户决定是否补测 |
 | 待同步 | Rust 缺实现、测试或必要的工具能力 | 形成小范围实施计划 |
-| 不适用 | Kotlin 改动属于 Rust 当前边界之外 | 写明边界 |
+| 不适用 | 上游改动属于 Rust 当前边界之外 | 写明边界 |
 
-代码结构不同不等于不一致。Unicode 数据源、Kotlin `Any` 缓存与 Rust `Arc` 缓存、测试目录
-布局不同，都按实际行为、输入输出和 debug decision 判断。
+Unicode 数据源、缓存 API 和测试目录布局等实现差异，按实际行为、输入输出和 debug decision 判断。
 
 ### 实施与验证
 
@@ -75,8 +74,8 @@ git diff --check
 
 ### 处理大跨度同步
 
-1. 当发现 commit 之间跨度很大，如包含上百个 commit 或有大量文件变更时。不试图一次性了解全部，而是先获得文件 diff stat，将变更的文件分成多个批次来检查，期间可以多次编辑日志文档。
-2. 应当在第一次查询 diff 后就把完整的变更文件列表写入文档，之后再对其分组。
+1. 提交跨度大或改动文件多时，先按 ADR 划分审计批次，再检查各批次涉及的实现和测试。
+2. 在日期归档中记录纳入审计的文件清单，按批次分组。
 3. 所有的要点必须经常更新到文档中，不要使用上下文或记忆维持。
 4. 避免一次性读取太多代码导致上下文压缩死循环。
 5. 不要使用 subagent 进行调研，但可以用其做复核。而 subagent 所说并非一定正确，需要对其进行验证。
@@ -85,23 +84,23 @@ git diff --check
 
 每轮审计创建
 `docs/tracking/<日期>-<起始短commit>-<结束短commit>.md`，其中起始与结束短 commit 是本轮
-Kotlin 审计区间的两端。文件记录审计范围、上游依据、映射表、用户选择、实现变动、验证结果
+上游审计区间的两端。文件记录审计范围、上游依据、映射表、用户选择、实现变动、验证结果
 和未解决差异。同一天的多次同步使用各自的起止短 commit 创建独立文件。
 
-仅在完成一轮同步后更新本页：更新“当前状态”，并在“日志摘要”顶部新增一行链接和结果概述。
-日期归档中的详细记录不复制到本页。只有已实施并通过目标验证的上游 commit 才能推进
-“已跟进终点”；只有审计不能推进该终点。
+完成一轮同步后更新“当前状态”，并在“日志摘要”顶部新增一行链接和结果概述。只有已实施并通过
+目标验证的上游改动才能推进“已跟进终点”。上游改写历史时，可以把终点替换为文件快照相同的提交，
+保留历史审计区间，不新增同步归档。
 
 日期归档使用以下模板：
 
 ```markdown
-# YYYY-MM-DD <起始短commit>..<结束短commit> Kotlin 上游跟进
+# YYYY-MM-DD <起始短commit>..<结束短commit> 上游跟进
 
 ## 审计范围
 
 | 项目 | 值 |
 | --- | --- |
-| Kotlin 审计区间 | `<from>..<to>` |
+| 上游审计区间 | `<from>..<to>` |
 | Rust 基线 | `<commit>` |
 
 ## 审计结论
@@ -117,12 +116,15 @@ Kotlin 审计区间的两端。文件记录审计范围、上游依据、映射�
 
 | 项目 | 值 |
 | --- | --- |
-| 上游仓库 | `<tiqian-kotlin-repository>` |
+| 上游仓库 | `tiqian` |
 | Rust 仓库 | 本仓库 |
 | 最近审计区间 | `59fca3597a072362c49ce1bade6401efc2d6063d..f8ba83d1eba5f31ae881122a3663703e1dcb2b41` |
 | Rust 基线 | `b8ed5d75c646053f7aad0fdf3ca2af4c96586736` |
 | 同步状态 | 同步完成 |
-| 已跟进终点 | `f8ba83d1eba5f31ae881122a3663703e1dcb2b41` |
+| 已跟进终点 | `246f36d581b6aed825884751be15e19bbd58fef5` |
+
+上游历史清洗后，PR #29 的合并提交由 `f8ba83d1` 对应到 `246f36d5`，两者的全仓文件快照相同。
+新终点是 `origin/main` 的祖先，但不在第一父提交链上；按提交查看同步范围时使用完整历史。
 
 ## 日志摘要
 
