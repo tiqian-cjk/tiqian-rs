@@ -144,23 +144,35 @@ pub fn resolve_annotation_geometry(
             .build()
         })
         .collect();
-    let geometry_by_range: HashMap<_, _> = request
-        .geometry_decisions
-        .iter()
-        .map(|decision| (decision.range, decision))
-        .collect();
-    let leading_gap_ranges: Vec<_> = request
-        .auto_space_decisions
-        .iter()
-        .filter(|decision| decision.side == AutoSpaceSide::Leading)
-        .map(|decision| decision.cluster_range)
-        .collect();
-    let trailing_gap_ranges: Vec<_> = request
-        .auto_space_decisions
-        .iter()
-        .filter(|decision| decision.side == AutoSpaceSide::Trailing)
-        .map(|decision| decision.cluster_range)
-        .collect();
+    let has_line_decorations = request.input.decorations.iter().any(|span| {
+        matches!(
+            span.kind,
+            DecorationKind::Mourning | DecorationKind::ProperNoun | DecorationKind::BookTitle
+        )
+    });
+    let (geometry_by_range, leading_gap_ranges, trailing_gap_ranges) = if has_line_decorations {
+        (
+            request
+                .geometry_decisions
+                .iter()
+                .map(|decision| (decision.range, decision))
+                .collect(),
+            request
+                .auto_space_decisions
+                .iter()
+                .filter(|decision| decision.side == AutoSpaceSide::Leading)
+                .map(|decision| decision.cluster_range)
+                .collect(),
+            request
+                .auto_space_decisions
+                .iter()
+                .filter(|decision| decision.side == AutoSpaceSide::Trailing)
+                .map(|decision| decision.cluster_range)
+                .collect(),
+        )
+    } else {
+        (HashMap::new(), Vec::new(), Vec::new())
+    };
     let decoration_decisions = compute_decoration_decisions(
         request.input,
         request.visible_line_ranges,
