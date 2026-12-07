@@ -657,7 +657,13 @@ fn compute_bopomofo_decisions(
             let weight = bopomofo_font_weight_at(ruby.base_range.start());
             let shape = |placement: &BopomofoGlyphPlacement| {
                 shape_bopomofo_placement(
-                    placement, ruby, &locale, weight, font_size, base_text_style, font_backend,
+                    placement,
+                    ruby,
+                    &locale,
+                    weight,
+                    font_size,
+                    base_text_style,
+                    font_backend,
                 )
             };
             // 同一注音片段各行的符号顺序与字号相同；仅在首次可见时塑造。
@@ -668,7 +674,8 @@ fn compute_bopomofo_decisions(
                 .into_iter()
                 .enumerate()
                 .map(|(index, placement)| {
-                    let shaped = cached.map_or_else(|| shape(&placement), |shapes| shapes[index].clone());
+                    let shaped =
+                        cached.map_or_else(|| shape(&placement), |shapes| shapes[index].clone());
                     replay_bopomofo_placement(placement, shaped)
                 })
                 .collect();
@@ -737,14 +744,24 @@ fn shape_bopomofo_placement(
         .map(|cluster| cluster.advance)
         .sum();
     let ink = union_ink_bounds(&glyphs);
-    BopomofoShape { font_size: replay_size, glyphs, advance, ink }
+    BopomofoShape {
+        font_size: replay_size,
+        glyphs,
+        advance,
+        ink,
+    }
 }
 
 fn replay_bopomofo_placement(
     placement: BopomofoGlyphPlacement,
     shape: BopomofoShape,
 ) -> BopomofoGlyphPlacement {
-    let BopomofoShape { font_size, glyphs, advance, ink } = shape;
+    let BopomofoShape {
+        font_size,
+        glyphs,
+        advance,
+        ink,
+    } = shape;
     let draw_x = match placement.role {
         BopomofoGlyphRole::Symbol | BopomofoGlyphRole::Neutral => {
             placement.left + (placement.width - advance) / 2.0

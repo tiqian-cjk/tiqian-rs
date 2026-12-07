@@ -188,7 +188,9 @@ fn relayout_reuses_visible_bopomofo_shapes_and_refreshes_metrics() {
     };
     use tiqian::core::font_face::FontFaceId;
     use tiqian::font::{font_metrics::FontMetricsRequest, font_policy::RawFontMetrics};
-    use tiqian::shaping::font_backend::{FontBackend, FontBackendRequest, FontBackendShapingResult};
+    use tiqian::shaping::font_backend::{
+        FontBackend, FontBackendRequest, FontBackendShapingResult,
+    };
     use tiqian::shaping::replayable_font_backend::{
         FontBackendCapabilityReport, ReplayableFontCatalog, ReplayableFontFaceDescriptor,
     };
@@ -216,7 +218,11 @@ fn relayout_reuses_visible_bopomofo_shapes_and_refreshes_metrics() {
 
     impl FontBackend for CountingBackend {
         fn shape(&self, request: &FontBackendRequest) -> FontBackendShapingResult {
-            if request.open_type_features.iter().any(|feature| feature == "vert=1") {
+            if request
+                .open_type_features
+                .iter()
+                .any(|feature| feature == "vert=1")
+            {
                 self.bopomofo_calls.fetch_add(1, Relaxed);
             }
             self.stub.shape(request)
@@ -237,9 +243,15 @@ fn relayout_reuses_visible_bopomofo_shapes_and_refreshes_metrics() {
             constraints,
         )
         .text_style(TextStyle::builder().font_weight(weight).build())
-        .paragraph_style(ParagraphStyle::builder().first_line_indent(Some(Ic::ZERO)).build())
+        .paragraph_style(
+            ParagraphStyle::builder()
+                .first_line_indent(Some(Ic::ZERO))
+                .build(),
+        )
         .ruby_spans(vec![RubySpan::with_kind(
-            text_range(2, 3), Text::from("ㄓㄨㄥˋ"), RubyKind::Bopomofo,
+            text_range(2, 3),
+            Text::from("ㄓㄨㄥˋ"),
+            RubyKind::Bopomofo,
         )])
         .build()
     };

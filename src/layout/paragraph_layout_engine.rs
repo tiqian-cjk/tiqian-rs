@@ -22,9 +22,8 @@ use super::progressive_break_decisions::ProgressiveBreakTier;
 use super::punctuation_model::{PunctuationAtomBuilder, PunctuationSpacingCompressor};
 use super::quote_pair_analyzer::QuotePairAnalyzer;
 use super::width_independent_annotation_cache::{
-    LruWidthIndependentAnnotationCache, WidthIndependentAnnotationCache,
-    build_layout_prep, prepare_width_independent_annotation,
-    to_width_independent_annotation_key,
+    LruWidthIndependentAnnotationCache, WidthIndependentAnnotationCache, build_layout_prep,
+    prepare_width_independent_annotation, to_width_independent_annotation_key,
 };
 
 pub struct ParagraphLayoutEngine {

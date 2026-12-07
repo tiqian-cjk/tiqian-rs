@@ -13,7 +13,8 @@ use super::super::core::geometry::{ScalarOffset, TextRange};
 use super::super::core::int_range::IntRange;
 use super::super::core::layout_model::{
     AutoSpaceDecisionInfo, Cluster, EmergencyTrackingEligibilityDecisionInfo,
-    EmergencyTrackingReason, FirstLineIndentSource, Glyph, InlineBoxDecisionInfo, LineSpacingReason,
+    EmergencyTrackingReason, FirstLineIndentSource, Glyph, InlineBoxDecisionInfo,
+    LineSpacingReason,
 };
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::{
@@ -43,16 +44,15 @@ use super::punctuation_geometry_ledger::{
     AttachedInlinePunctuationBoundaryResult, PunctuationGeometryLedger,
 };
 use super::punctuation_geometry_stage::{
-    ContextualKinsoku, InlineObjectAttachedMark,
-    attached_ascii_point_mark_kinsoku, inline_object_attached_kinsoku,
-    is_east_asian_spacing_boundary_at,
+    ContextualKinsoku, InlineObjectAttachedMark, attached_ascii_point_mark_kinsoku,
+    inline_object_attached_kinsoku, is_east_asian_spacing_boundary_at,
 };
 use super::punctuation_model::{PunctuationAtom, PunctuationSpacingCompressionResult};
 use super::quote_pair_analyzer::QuotePair;
 use super::unicode_punctuation_boundary_resolver::{
-    AttachedInlineInterCharBoundaries, UnicodePunctuationBoundaries, resolve_attached_inline_inter_char_boundaries,
-    resolve_attached_inline_virtual_boundaries, resolve_unicode_punctuation_boundaries,
-    resolve_western_bracket_cjk_inter_char_boundaries,
+    AttachedInlineInterCharBoundaries, UnicodePunctuationBoundaries,
+    resolve_attached_inline_inter_char_boundaries, resolve_attached_inline_virtual_boundaries,
+    resolve_unicode_punctuation_boundaries, resolve_western_bracket_cjk_inter_char_boundaries,
 };
 use super::width_independent_annotation_cache::containing_items;
 
@@ -133,8 +133,7 @@ pub struct ShapedPrep {
     pub natural_clusters: Vec<Cluster>,
     pub inline_object_by_cluster_index: HashMap<i32, InlineObjectSpan>,
     pub uniform_inline_object_boundary_after_clusters: HashSet<i32>,
-    pub preferred_inline_object_boundary_after_clusters:
-        HashMap<i32, InlineObjectPreferredStretch>,
+    pub preferred_inline_object_boundary_after_clusters: HashMap<i32, InlineObjectPreferredStretch>,
     pub inline_object_boundary_unbreakable_ranges: Vec<IntRange>,
     pub cluster_roles: Vec<FontRole>,
     pub punctuation_atoms: Vec<PunctuationAtom>,
@@ -189,32 +188,64 @@ fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
         &western_bracket,
         &prep.natural_inline_attachments,
     );
-    let attached_forbidden = prep.natural_inline_attachments.iter().enumerate()
-        .filter_map(|(index, attachment)| (*attachment == InlineAttachment::Previous).then_some(index as i32))
+    let attached_forbidden = prep
+        .natural_inline_attachments
+        .iter()
+        .enumerate()
+        .filter_map(|(index, attachment)| {
+            (*attachment == InlineAttachment::Previous).then_some(index as i32)
+        })
         .collect();
     let hyphen = if prep.hyphen_offsets.is_empty() {
         HashSet::new()
     } else {
-        prep.natural_clusters.iter().enumerate().filter_map(|(index, cluster)| {
-            prep.hyphen_offsets.contains(&cluster.range.start()).then_some(index as i32)
-        }).collect()
+        prep.natural_clusters
+            .iter()
+            .enumerate()
+            .filter_map(|(index, cluster)| {
+                prep.hyphen_offsets
+                    .contains(&cluster.range.start())
+                    .then_some(index as i32)
+            })
+            .collect()
     };
-    let cluster_index_by_source_start: HashMap<_, _> = prep.natural_clusters.iter().enumerate()
-        .map(|(index, cluster)| (cluster.range.start(), index as i32)).collect();
-    let progressive_offsets = prep.progressive_break_offsets.iter().filter_map(|(offset, opportunity)| {
-        cluster_index_by_source_start.get(offset).map(|index| (
-            *index, *opportunity,
-        ))
-    }).collect();
-    let ranges: Vec<_> = prep.input.content.line_break_spans.iter()
+    let cluster_index_by_source_start: HashMap<_, _> = prep
+        .natural_clusters
+        .iter()
+        .enumerate()
+        .map(|(index, cluster)| (cluster.range.start(), index as i32))
+        .collect();
+    let progressive_offsets = prep
+        .progressive_break_offsets
+        .iter()
+        .filter_map(|(offset, opportunity)| {
+            cluster_index_by_source_start
+                .get(offset)
+                .map(|index| (*index, *opportunity))
+        })
+        .collect();
+    let ranges: Vec<_> = prep
+        .input
+        .content
+        .line_break_spans
+        .iter()
         .filter(|span| span.policy == LineBreakPolicy::ProgressiveTechnical)
-        .map(|span| span.range).collect();
+        .map(|span| span.range)
+        .collect();
     let overlap = IntervalOverlapIndex::new(ranges);
-    let number_ranges = number_symbol_cohesion::unbreakable_ranges(&prep.text).into_iter()
+    let number_ranges = number_symbol_cohesion::unbreakable_ranges(&prep.text)
+        .into_iter()
         .filter(|range| !overlap.overlaps(range.start(), range.end()))
         .filter_map(|range| cluster_index_range_for_source_range(&prep.natural_clusters, range))
         .collect();
-    PlanningBoundaryData { unicode, attached, attached_forbidden, hyphen, progressive_offsets, number_ranges }
+    PlanningBoundaryData {
+        unicode,
+        attached,
+        attached_forbidden,
+        hyphen,
+        progressive_offsets,
+        number_ranges,
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -365,7 +396,9 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         interlinear_spacing_floor,
     );
     let metric_decision_index_by_cluster =
-        containing_items(&prep.natural_clusters, &metric_decisions, |decision| decision.range);
+        containing_items(&prep.natural_clusters, &metric_decisions, |decision| {
+            decision.range
+        });
     let base_face_height = base_ascent + base_descent;
     let existing_interline_space = (base_line_metrics.height - base_face_height).max(0.0);
     let line_spacing_decision = (base_line_metrics.height > 0.0).then(|| {

@@ -58,11 +58,10 @@ fn relayout_same_text_updates_auto_space_when_suppression_changes() {
     let cases = [(&plain, &[1, 6, 8, 13][..]), (&suppressed, &[1, 13][..])];
 
     for order in [[0, 1, 0], [1, 0, 1]] {
-        let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(
-            DeterministicStubFontBackend::default(),
-        ))
-        .clreq_profile_resolver(Box::new(AutoSpaceProfile(AutoSpaceMode::Insert)))
-        .build();
+        let mut engine =
+            ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+                .clreq_profile_resolver(Box::new(AutoSpaceProfile(AutoSpaceMode::Insert)))
+                .build();
 
         for case in order {
             let (input, expected) = cases[case];
@@ -96,8 +95,14 @@ fn relayout_same_text_updates_auto_space_when_suppression_changes() {
             } else {
                 &[text_range(6, 6).start(), text_range(8, 8).start()][..]
             };
-            assert_eq!(inserted, expected_inserted, "排版顺序 {order:?}，用例 {case}");
-            assert_eq!(suppressed, expected_suppressed, "排版顺序 {order:?}，用例 {case}");
+            assert_eq!(
+                inserted, expected_inserted,
+                "排版顺序 {order:?}，用例 {case}"
+            );
+            assert_eq!(
+                suppressed, expected_suppressed,
+                "排版顺序 {order:?}，用例 {case}"
+            );
         }
     }
 }
