@@ -139,7 +139,14 @@ Rust 保留原始 TeX 数据，通过 `ParagraphLayoutEngineBuilder::new()` 取�
 Rust 保留现状，让调用方在初始化引擎时承担解析开销，避免把这笔开销移到首次触发断词的排版请求。
 编译期打包本轮不移植。Rust 实现见
 [`english_hyphenation.rs`](../src/linebreak/english_hyphenation.rs) 和
-[`paragraph_layout_engine.rs`](../src/layout/paragraph_layout_engine.rs)。
+[`paragraph_layout_engine.rs`](../src/layout/paragraph_layout_engine.rs)。上游变更见
+[同步记录](tracking/2026-12-07-246f36d5-bb2c6974.md#保留-rust-实现)。
+
+### 字体度量的逐次查询
+
+上游在跨重排缓存中复用字体度量与逐簇索引。Rust 的 `FontBackend::metrics` 每次布局重新查询，接口不约定度量结果跨调用稳定，因此上游的度量缓存与逐簇度量索引不能直接移植。若将来为该接口补充稳定性约定，可重新评估这两项优化。
+
+其余跨重排、标点几何与绘制查询的上游优化，Rust 的实现选择与测量结果记录在[同步记录](tracking/2026-12-07-246f36d5-bb2c6974.md)，不作为长期差异条目。
 
 ### 单点交互查询统一到 interaction boundary
 
