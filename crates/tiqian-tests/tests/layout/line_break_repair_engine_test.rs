@@ -115,7 +115,6 @@ fn layout_with_breaker_mode(
     }
 
     let line_breaker = breaker;
-    let hyphenator = hyphenator;
     ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
         .line_breaker(line_breaker)
         .hyphenator(hyphenator)
@@ -144,7 +143,6 @@ fn layout_with_default_grid_breaker(
     hyphenator: &'static dyn Hyphenator,
 ) -> tiqian::core::layout_model::LayoutResult {
     let line_breaker = Box::new(LookaheadLineBreaker::default());
-    let hyphenator = hyphenator;
     ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
         .line_breaker(line_breaker)
         .hyphenator(hyphenator)

@@ -179,6 +179,7 @@ impl DemoFontCatalog {
         self.face_for_key(id.resource_id())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn paint_glyph(
         &self,
         scene: &mut Scene,

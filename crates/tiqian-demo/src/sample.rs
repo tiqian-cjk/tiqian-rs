@@ -23,8 +23,8 @@ pub enum DemoDocumentDemoBlock {
         max_width: f32,
     },
     ListItem {
-        marker: DemoDocument,
-        body: DemoDocument,
+        marker: Box<DemoDocument>,
+        body: Box<DemoDocument>,
     },
     Section {
         height: f32,
@@ -527,13 +527,18 @@ fn list_item(
         .first_line_indent(Some(Ic::ZERO))
         .build();
     DemoDocumentDemoBlock::ListItem {
-        marker: plain_paragraph(
+        marker: Box::new(plain_paragraph(
             physical_content_width,
             text_style.clone(),
             paragraph_style.clone(),
             marker,
-        ),
-        body: paragraph(physical_content_width, text_style, paragraph_style, content),
+        )),
+        body: Box::new(paragraph(
+            physical_content_width,
+            text_style,
+            paragraph_style,
+            content,
+        )),
     }
 }
 

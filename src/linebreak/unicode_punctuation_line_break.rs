@@ -25,6 +25,7 @@ pub enum UnicodePunctuationLineBreakClass {
 }
 
 /// layout layer 使用的 Unicode 17.0.0 标点属性，使可裁剪的 UAX #14 标点边界独立于字体选择。
+#[allow(clippy::module_inception)]
 pub mod unicode_punctuation_line_break {
     use super::*;
 

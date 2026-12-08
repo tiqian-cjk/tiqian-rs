@@ -90,8 +90,10 @@ fn test_lookahead_candidate_filtering_with_non_rendering_control_clusters() {
         cluster(1, "A", 20.0),
         cluster(2, "B", 20.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.non_rendering_control_clusters = HashSet::from([0]);
+    let config = LineBreakerConfig {
+        non_rendering_control_clusters: HashSet::from([0]),
+        ..Default::default()
+    };
     let solution = LookaheadLineBreaker::new(
         Box::new(tiqian::layout::kinsoku_rule::ClreqKinsokuRule::default()),
         2,
@@ -110,8 +112,10 @@ fn test_lookahead_candidate_filtering_with_non_rendering_control_clusters() {
 #[test]
 fn test_lookahead_hard_break_at_end_and_middle() {
     let end_clusters = han_clusters(2, 16.0);
-    let mut end_config = LineBreakerConfig::default();
-    end_config.hard_break_after_clusters = HashSet::from([1]);
+    let end_config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([1]),
+        ..Default::default()
+    };
     let end_solution = LookaheadLineBreaker::default().break_lines(
         &end_clusters,
         &end_clusters,
@@ -131,8 +135,10 @@ fn test_lookahead_hard_break_at_end_and_middle() {
     );
 
     let middle_clusters = han_clusters(3, 16.0);
-    let mut middle_config = LineBreakerConfig::default();
-    middle_config.hard_break_after_clusters = HashSet::from([0]);
+    let middle_config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([0]),
+        ..Default::default()
+    };
     let middle_solution = LookaheadLineBreaker::default().break_lines(
         &middle_clusters,
         &middle_clusters,
@@ -147,8 +153,10 @@ fn test_lookahead_hard_break_at_end_and_middle() {
     );
 
     let oversized = vec![cluster(0, "A", 50.0), cluster(1, "B", 10.0)];
-    let mut oversized_config = LineBreakerConfig::default();
-    oversized_config.hard_break_after_clusters = HashSet::from([0]);
+    let oversized_config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([0]),
+        ..Default::default()
+    };
     assert_eq!(
         2,
         LookaheadLineBreaker::default()
@@ -214,8 +222,10 @@ fn test_find_greedy_end_default_args() {
 #[test]
 fn test_lookahead_orphan_and_synthetic_hyphen_runs() {
     let clusters = han_clusters(4, 20.0);
-    let mut config = LineBreakerConfig::default();
-    config.hyphen_break_clusters = HashSet::from([1, 2, 3]);
+    let config = LineBreakerConfig {
+        hyphen_break_clusters: HashSet::from([1, 2, 3]),
+        ..Default::default()
+    };
     let solution = LookaheadLineBreaker::new(
         Box::new(tiqian::layout::kinsoku_rule::ClreqKinsokuRule::default()),
         2,

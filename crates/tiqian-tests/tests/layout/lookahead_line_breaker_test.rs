@@ -161,13 +161,15 @@ fn lookahead_keeps_greedy_break_when_push_in_glue_covers_repair() {
         cluster(2, "中", 16.0),
         cluster(3, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::new(
-        3,
-        6,
-        4.0,
-        ShrinkChannel::TrailingGlue,
-    )];
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::new(
+            3,
+            6,
+            4.0,
+            ShrinkChannel::TrailingGlue,
+        )],
+        ..Default::default()
+    };
     let solution = break_lines(&LookaheadLineBreaker::default(), &clusters, 60.0, config);
 
     assert_eq!(1, solution.lines.len());
@@ -189,13 +191,15 @@ fn lookahead_scores_future_push_in_before_choosing_earlier_break() {
         cluster(5, "文", 16.0),
         cluster(6, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::new(
-        6,
-        6,
-        4.0,
-        ShrinkChannel::TrailingGlue,
-    )];
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::new(
+            6,
+            6,
+            4.0,
+            ShrinkChannel::TrailingGlue,
+        )],
+        ..Default::default()
+    };
     let solution = break_lines(&LookaheadLineBreaker::default(), &clusters, 60.0, config);
 
     assert_eq!(
@@ -233,8 +237,10 @@ fn lookahead_falls_back_to_greedy_when_alternatives_are_worse() {
 #[test]
 fn lookahead_avoids_consecutive_synthetic_hyphen_breaks() {
     let clusters: Vec<_> = (0..8).map(|index| cluster(index, "x", 10.0)).collect();
-    let mut config = LineBreakerConfig::default();
-    config.hyphen_break_clusters = HashSet::from([3, 6]);
+    let config = LineBreakerConfig {
+        hyphen_break_clusters: HashSet::from([3, 6]),
+        ..Default::default()
+    };
     let no_penalty = LookaheadLineBreaker::new(
         Box::new(tiqian::layout::kinsoku_rule::ClreqKinsokuRule::default()),
         2,
@@ -279,9 +285,11 @@ fn lookahead_avoids_consecutive_synthetic_hyphen_breaks() {
 fn lookahead_scores_kinsoku_repairs_with_unbreakable_ranges() {
     let mut clusters: Vec<_> = (0..8).map(|index| cluster(index, "中", 16.0)).collect();
     clusters.push(cluster(8, "。", 16.0));
-    let mut config = LineBreakerConfig::default();
-    config.unbreakable_ranges = UnbreakableRanges::new(vec![IntRange::new(6, 7)]);
-    config.forbidden_line_start_clusters = Some(HashSet::from([8]));
+    let config = LineBreakerConfig {
+        unbreakable_ranges: UnbreakableRanges::new(vec![IntRange::new(6, 7)]),
+        forbidden_line_start_clusters: Some(HashSet::from([8])),
+        ..Default::default()
+    };
     let breaker = LookaheadLineBreaker::new(
         Box::new(tiqian::layout::kinsoku_rule::ClreqKinsokuRule::default()),
         2,

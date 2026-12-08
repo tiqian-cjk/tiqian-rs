@@ -911,7 +911,7 @@ fn latin_separator_cuts(
             || (opaque_separator_mode
                 && match *character {
                     '/' => {
-                        !(advance <= measure)
+                        advance > measure
                             || chars
                                 .get(index.wrapping_sub(1))
                                 .map(|(_, character)| character)

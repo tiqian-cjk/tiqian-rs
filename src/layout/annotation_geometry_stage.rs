@@ -243,6 +243,7 @@ pub(crate) fn resolve_annotation_geometry_with_bopomofo_cache(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compute_decoration_decisions(
     input: &LayoutInput,
     line_ranges: &[IntRange],
@@ -321,6 +322,7 @@ fn compute_decoration_decisions(
     decisions
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compute_decoration_segments(
     decorations: &[DecorationSpan],
     line_ranges: &[IntRange],
@@ -468,6 +470,7 @@ fn shorten_adjacent_interlinear_lines(
     segments
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compute_ruby_decisions(
     ruby_spans: &[RubySpan],
     line_ranges: &[IntRange],

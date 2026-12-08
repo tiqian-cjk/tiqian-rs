@@ -603,6 +603,7 @@ pub trait ClreqProfileResolver: Send + Sync {
 pub struct BuiltInClreqProfileResolver;
 
 impl ClreqProfileResolver for BuiltInClreqProfileResolver {
+    #[allow(clippy::if_same_then_else)]
     fn resolve(&self, profile_id: &LayoutProfileId) -> ClreqProfile {
         let clreq_horizontal = built_in_layout_profiles::clreq_horizontal();
         if profile_id.value == clreq_horizontal.value
@@ -805,6 +806,7 @@ pub mod clreq_punctuation_policies {
         }
     }
 
+    #[allow(clippy::if_same_then_else)]
     fn default_punctuation_advance_em(character: char, punctuation_class: PunctuationClass) -> f32 {
         if character == '⸺' {
             2.0

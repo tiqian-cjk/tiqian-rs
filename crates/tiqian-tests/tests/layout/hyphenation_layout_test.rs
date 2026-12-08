@@ -24,7 +24,6 @@ fn layout_with(
     text: &str,
     max_width: f32,
 ) -> tiqian::core::layout_model::LayoutResult {
-    let hyphenator = hyphenator;
     ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
         .hyphenator(hyphenator)
         .build()

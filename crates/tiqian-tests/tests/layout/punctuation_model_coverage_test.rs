@@ -200,7 +200,7 @@ fn adjacent_punctuation_skips_non_adjacent_zero_glue_and_zero_em() {
     );
     assert!(
         PunctuationSpacingCompressor
-            .compress(&[stop.clone()], EM)
+            .compress(std::slice::from_ref(&stop), EM)
             .adjustments
             .is_empty()
     );
@@ -217,7 +217,7 @@ fn cjk_closing_before_ascii_point_mark_collapses_trailing_glue() {
     let closing = atom('」', 0, None);
     let adjustment = PunctuationSpacingCompressor
         .compress_cjk_closing_before_ascii_point_mark(
-            &[closing.clone()],
+            std::slice::from_ref(&closing),
             &Text::from("」, rest"),
             EM,
         )
@@ -250,7 +250,7 @@ fn cjk_closing_compression_rejects_non_matching_neighbours() {
         assert!(
             PunctuationSpacingCompressor
                 .compress_cjk_closing_before_ascii_point_mark(
-                    &[closing.clone()],
+                    std::slice::from_ref(&closing),
                     &Text::from(text),
                     EM
                 )

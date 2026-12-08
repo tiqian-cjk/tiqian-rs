@@ -196,7 +196,18 @@ impl PunctuationGeometryLedger {
             let next_char =
                 next.and_then(|n| self.natural_clusters[n as usize].text.chars().next());
             let natural = left + right;
-            let adjusted=if next.is_none(){0.}else if left_atom.is_some()&&right_atom.is_some(){(natural-em/2.).max(0.)}else if left_atom.is_some_and(|a|a.punctuation_class==PunctuationClass::Closing)&&next_char.is_some_and(super::super::clreq::clreq_profile::clreq_punctuation_policies::is_ascii_point_mark){(natural-em/2.).max(0.)}else{natural};
+            let adjusted = if next.is_none() {
+                0.
+            } else if (left_atom.is_some() && right_atom.is_some())
+                || (left_atom.is_some_and(|a| a.punctuation_class == PunctuationClass::Closing)
+                    && next_char.is_some_and(
+                        super::super::clreq::clreq_profile::clreq_punctuation_policies::is_ascii_point_mark,
+                    ))
+            {
+                (natural - em / 2.).max(0.)
+            } else {
+                natural
+            };
             if let Some(mut p) = previous_budget {
                 p.trailing_consumed = p.trailing_natural;
                 budgets.insert(prev, p);

@@ -22,7 +22,7 @@ fn cjk_text_uses_font_declared_typo_box_instead_of_synthesized_square() {
     let raw = DeterministicStubFontBackend::default().metrics(&request);
     let layout = ScriptAwareFontMetricsNormalizer.normalize(&FontMetricsNormalizationInput {
         request,
-        raw_metrics: raw.clone(),
+        raw_metrics: raw,
     });
 
     assert_eq!(Some(14.08), raw.typo_ascent);
@@ -54,7 +54,7 @@ fn latin_text_keeps_roman_raw_metrics() {
     let raw = DeterministicStubFontBackend::default().metrics(&request);
     let layout = ScriptAwareFontMetricsNormalizer.normalize(&FontMetricsNormalizationInput {
         request,
-        raw_metrics: raw.clone(),
+        raw_metrics: raw,
     });
 
     assert_eq!(raw.ascent, layout.ascent);

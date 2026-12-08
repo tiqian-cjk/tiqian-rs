@@ -576,6 +576,7 @@ impl PunctuationAtomBuilder {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn compression_geometry(
         &self,
         advance: f32,

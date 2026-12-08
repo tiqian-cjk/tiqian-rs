@@ -365,6 +365,7 @@ impl<'a> DemoRenderer<'a> {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn stroke_fitted_dashed_rich_line(
         &self,
         scene: &mut Scene,
@@ -432,6 +433,7 @@ impl<'a> DemoRenderer<'a> {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn stroke_book_title_path(
         &self,
         scene: &mut Scene,

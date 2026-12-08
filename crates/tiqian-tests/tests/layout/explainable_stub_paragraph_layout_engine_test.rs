@@ -673,7 +673,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         let mut engine =
             ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
                 .build();
-        let result = engine.layout(input(&text));
+        let result = engine.layout(input(text));
         let actual = result
             .debug
             .font_decisions

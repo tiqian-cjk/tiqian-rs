@@ -35,7 +35,7 @@ pub fn dump_fixture(fixture: &Fixture) -> String {
     let mut output = format!(
         "fixture: {}\ntext: {}\nmaxWidth: {}\n",
         fixture.id,
-        escape(&input.content.text.to_string()),
+        escape(input.content.text.as_str()),
         fmt(input.constraints.max_width())
     );
     for label in ["greedy", "lookahead", "paragraph-dp"] {
@@ -78,12 +78,12 @@ fn dump_result(label: &str, result: LayoutResult) -> String {
         && grid.slack > 0.0
     {
         output.push_str(&format!(
-            "grid container={} measure={}({}字) slack={} body={}@{}\n",
+            "grid container={} measure={}({}字) slack={} body={:?}@{}\n",
             fmt(grid.container_width),
             fmt(grid.measure),
             grid.cells,
             fmt(grid.slack),
-            format!("{:?}", grid.body_alignment),
+            grid.body_alignment,
             fmt(grid.body_offset)
         ));
     }
@@ -282,18 +282,18 @@ fn dump_result(label: &str, result: LayoutResult) -> String {
     }
     for role in &result.debug.role_overrides {
         output.push_str(&format!(
-            "role-override {}-{} source='{}' {}->{} policy={} reason={}\n",
+            "role-override {}-{} source='{}' {:?}->{:?} policy={} reason={}\n",
             role.range.start(),
             role.range.end(),
             escape(role.source_text.as_str()),
-            format!("{:?}", role.original_role),
-            format!("{:?}", role.overridden_role),
+            role.original_role,
+            role.overridden_role,
             role.source,
             role.reason
         ));
     }
     for punctuation in &result.debug.punctuation_decisions {
-        output.push_str(&format!("punct {}-{} '{}' class={} adv={} body={} lead={} trail={} {}anchor={} source={}{}{}{}{}{}{}\n", punctuation.range.start(), punctuation.range.end(), punctuation.ch, format!("{:?}", punctuation.punctuation_class), fmt(punctuation.advance), fmt(punctuation.body_width), fmt(punctuation.leading_glue_natural), fmt(punctuation.trailing_glue_natural), if punctuation.leading_glue_initially_consumed != 0.0 || punctuation.trailing_glue_initially_consumed != 0.0 { format!("initial={}/{} ", fmt(punctuation.leading_glue_initially_consumed), fmt(punctuation.trailing_glue_initially_consumed)) } else { String::new() }, format!("{:?}", punctuation.anchor), punctuation.geometry_source.name(), if punctuation.advance_expansion != 0.0 { format!(" expand={}", fmt(punctuation.advance_expansion)) } else { String::new() }, if punctuation.glyph_inline_shift != 0.0 { format!(" glyphShift={}", fmt(punctuation.glyph_inline_shift)) } else { String::new() }, punctuation.glyph_placement_reason.as_ref().map(|value| format!(" placement={value}")).unwrap_or_default(), punctuation.halt_advance.map(|value| format!(" halt={}", fmt(value))).unwrap_or_default(), punctuation.ink_bounds_fallback.as_ref().map(|value| format!(" fallback={value}")).unwrap_or_default(), punctuation.halt_validation.as_ref().map(|value| format!(" haltWarn={value}")).unwrap_or_default()));
+        output.push_str(&format!("punct {}-{} '{}' class={:?} adv={} body={} lead={} trail={} {}anchor={:?} source={}{}{}{}{}{}{}\n", punctuation.range.start(), punctuation.range.end(), punctuation.ch, punctuation.punctuation_class, fmt(punctuation.advance), fmt(punctuation.body_width), fmt(punctuation.leading_glue_natural), fmt(punctuation.trailing_glue_natural), if punctuation.leading_glue_initially_consumed != 0.0 || punctuation.trailing_glue_initially_consumed != 0.0 { format!("initial={}/{} ", fmt(punctuation.leading_glue_initially_consumed), fmt(punctuation.trailing_glue_initially_consumed)) } else { String::new() }, punctuation.anchor, punctuation.geometry_source.name(), if punctuation.advance_expansion != 0.0 { format!(" expand={}", fmt(punctuation.advance_expansion)) } else { String::new() }, if punctuation.glyph_inline_shift != 0.0 { format!(" glyphShift={}", fmt(punctuation.glyph_inline_shift)) } else { String::new() }, punctuation.glyph_placement_reason.as_ref().map(|value| format!(" placement={value}")).unwrap_or_default(), punctuation.halt_advance.map(|value| format!(" halt={}", fmt(value))).unwrap_or_default(), punctuation.ink_bounds_fallback.as_ref().map(|value| format!(" fallback={value}")).unwrap_or_default(), punctuation.halt_validation.as_ref().map(|value| format!(" haltWarn={value}")).unwrap_or_default()));
     }
     for geometry in &result.debug.geometry_decisions {
         output.push_str(&format!(
@@ -327,12 +327,12 @@ fn dump_result(label: &str, result: LayoutResult) -> String {
     }
     for decision in &result.debug.inline_box_decisions {
         output.push_str(&format!(
-            "inline-box {}-{} start={} end={} outer={} clusters={}-{} reason={}\n",
+            "inline-box {}-{} start={} end={} outer={:?} clusters={}-{} reason={}\n",
             decision.range.start(),
             decision.range.end(),
             fmt(decision.inline_start),
             fmt(decision.inline_end),
-            format!("{:?}", decision.outer_spacing),
+            decision.outer_spacing,
             decision.first_cluster_index,
             decision.last_cluster_index,
             decision.reason

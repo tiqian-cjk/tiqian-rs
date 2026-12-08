@@ -60,8 +60,6 @@ struct DemoPage {
     height: f32,
     left_overhang: f32,
     top_overhang: f32,
-    right_overhang: f32,
-    bottom_overhang: f32,
 }
 
 enum DemoPageBlock {
@@ -76,8 +74,8 @@ enum DemoPageBlock {
         marker_layout: LayoutResult,
         marker_replay_index: LayoutResultReplayIndex,
         marker_y: f32,
-        body_layout: LayoutResult,
-        body_replay_index: LayoutResultReplayIndex,
+        body_layout: Box<LayoutResult>,
+        body_replay_index: Box<LayoutResultReplayIndex>,
         gutter: f32,
         y: f32,
         paint_top: f32,
@@ -209,18 +207,14 @@ impl DesktopParagraphDemo {
         let mut y = 0.0;
         let mut left_overhang = 0.0_f32;
         let mut top_overhang = 0.0_f32;
-        let mut right_overhang = 0.0_f32;
-        let mut bottom_overhang = 0.0_f32;
         for (index, block) in document.blocks.into_iter().enumerate() {
             match block {
                 DemoDocumentDemoBlock::Paragraph(document) => {
                     let layout = self.layout_document(document, physical_content_width as f32);
                     let replay_index = to_replay_index(&layout);
-                    let (left, top, right, bottom) = layout_paint_overhang(&layout, &replay_index);
+                    let (left, top, _right, bottom) = layout_paint_overhang(&layout, &replay_index);
                     left_overhang = left_overhang.max(left);
                     top_overhang = top_overhang.max(top - y);
-                    right_overhang = right_overhang.max(right);
-                    bottom_overhang = bottom_overhang.max(y + layout.size.height + bottom);
                     let block_y = y;
                     let paint_top = block_y - top;
                     let paint_bottom = block_y + layout.size.height + bottom;
@@ -242,11 +236,9 @@ impl DesktopParagraphDemo {
                 } => {
                     let layout = self.layout_document(document, max_width);
                     let replay_index = to_replay_index(&layout);
-                    let (left, top, right, bottom) = layout_paint_overhang(&layout, &replay_index);
+                    let (left, top, _right, bottom) = layout_paint_overhang(&layout, &replay_index);
                     left_overhang = left_overhang.max(left);
                     top_overhang = top_overhang.max(top - y);
-                    right_overhang = right_overhang.max(right);
-                    bottom_overhang = bottom_overhang.max(y + layout.size.height + bottom);
                     let block_y = y;
                     let paint_top = block_y - top;
                     let paint_bottom = block_y + layout.size.height + bottom;
@@ -260,6 +252,8 @@ impl DesktopParagraphDemo {
                     });
                 }
                 DemoDocumentDemoBlock::ListItem { marker, body } => {
+                    let marker = *marker;
+                    let body = *body;
                     let font_size = body.input.text_style.font_size;
                     let mut marker_measurement = marker.clone();
                     marker_measurement.input.paragraph_style.line_length_grid =
@@ -280,20 +274,14 @@ impl DesktopParagraphDemo {
                         .first()
                         .zip(marker_layout.lines.first())
                         .map_or(0.0, |(body, marker)| body.baseline - marker.baseline);
-                    let (marker_left, marker_top, marker_right, marker_bottom) =
+                    let (marker_left, marker_top, _marker_right, marker_bottom) =
                         layout_paint_overhang(&marker_layout, &marker_replay_index);
-                    let (body_left, body_top, body_right, body_bottom) =
+                    let (body_left, body_top, _body_right, body_bottom) =
                         layout_paint_overhang(&body_layout, &body_replay_index);
                     left_overhang = left_overhang.max(marker_left);
                     left_overhang = left_overhang.max(body_left - gutter);
                     top_overhang = top_overhang.max(marker_top - (y + marker_y));
                     top_overhang = top_overhang.max(body_top - y);
-                    right_overhang = right_overhang.max(marker_right);
-                    right_overhang = right_overhang.max(body_right);
-                    bottom_overhang = bottom_overhang
-                        .max(y + marker_y + marker_layout.size.height + marker_bottom);
-                    bottom_overhang =
-                        bottom_overhang.max(y + body_layout.size.height + body_bottom);
                     let height = body_layout
                         .size
                         .height
@@ -305,8 +293,8 @@ impl DesktopParagraphDemo {
                         marker_layout,
                         marker_replay_index,
                         marker_y,
-                        body_layout,
-                        body_replay_index,
+                        body_layout: Box::new(body_layout),
+                        body_replay_index: Box::new(body_replay_index),
                         gutter,
                         y,
                         paint_top,
@@ -329,8 +317,6 @@ impl DesktopParagraphDemo {
             height: y,
             left_overhang: left_overhang.max(0.0).ceil(),
             top_overhang: top_overhang.max(0.0).ceil(),
-            right_overhang: right_overhang.max(0.0).ceil(),
-            bottom_overhang: (bottom_overhang - y).max(0.0).ceil(),
         });
         self.layout_key = Some(key);
         self.clamp_scroll(physical_size.height, padding);
@@ -794,7 +780,7 @@ mod tests {
             let documents = match block {
                 DemoDocumentDemoBlock::Paragraph(document) => vec![document],
                 DemoDocumentDemoBlock::NarrowParagraph { document, .. } => vec![document],
-                DemoDocumentDemoBlock::ListItem { marker, body } => vec![marker, body],
+                DemoDocumentDemoBlock::ListItem { marker, body } => vec![*marker, *body],
                 DemoDocumentDemoBlock::Section { .. } => Vec::new(),
             };
             for document in documents {

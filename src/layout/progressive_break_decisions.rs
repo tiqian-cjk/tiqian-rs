@@ -59,6 +59,7 @@ impl ProgressiveBreakOpportunity {
 }
 
 /** `ProgressiveTechnicalBreakSelection`：overflow 位于一个技术 span 内时，选择最佳可用 tier 中最靠右的 fitting boundary。 */
+#[allow(clippy::too_many_arguments)]
 pub fn decide_progressive_break(
     line_start: i32,
     overflow_at: i32,
@@ -92,6 +93,7 @@ pub fn decide_progressive_break(
 
 pub const PROGRESSIVE_TECHNICAL_VISIBLE_STRETCH_FRACTION: f32 = 0.0;
 
+#[allow(clippy::too_many_arguments)]
 pub fn progressive_candidate_allowed(
     line_start: i32,
     raw_greedy: i32,
@@ -141,6 +143,7 @@ pub fn progressive_candidate_allowed(
         )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn progressive_break_selection_for_line(
     line_start: i32,
     overflow_at: i32,
@@ -242,6 +245,7 @@ fn progressive_break_selection_for_line(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn progressive_candidate_stretch_density(
     line_start: i32,
     boundary: i32,
@@ -314,27 +318,13 @@ fn progressive_candidate_stretch_density(
     if terminal_technical_gap_count > 0 {
         return cjk_deficit / terminal_technical_gap_count as f32;
     }
-    let cjk_gap_count = if measurement.is_some() {
+    let cjk_gap_count = if let Some(measurement) = measurement {
         measurement
-            .unwrap()
             .progressive_stats(IntRange::new(line_start, boundary - 1), active_span)
             .2 as usize
     } else {
         ((line_start + 1)..boundary)
-            .filter(|candidate| {
-                cjk_inter_char_boundaries.contains(candidate)
-                    && measurement.is_none_or(|measurement| {
-                        measurement.shrink_is_effective(
-                            IntRange::new(line_start, boundary - 1),
-                            LineEndReason::AutoWrap,
-                            *candidate - 1,
-                        ) && measurement.shrink_is_effective(
-                            IntRange::new(line_start, boundary - 1),
-                            LineEndReason::AutoWrap,
-                            *candidate,
-                        )
-                    })
-            })
+            .filter(|candidate| cjk_inter_char_boundaries.contains(candidate))
             .count()
     };
     if cjk_gap_count == 0 {
@@ -344,6 +334,7 @@ fn progressive_candidate_stretch_density(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn decide_hyphen_break(
     line_start: i32,
     overflow_at: i32,

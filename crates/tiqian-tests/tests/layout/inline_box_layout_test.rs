@@ -80,7 +80,7 @@ fn narrow_outer_spacing_inserts_gap_but_source_mode_does_not() {
         .debug
         .auto_space_decisions
         .iter()
-        .map(|decision| decision.reason.clone())
+        .map(|decision| decision.reason)
         .collect::<std::collections::HashSet<_>>();
     assert_eq!(
         std::collections::HashSet::from([

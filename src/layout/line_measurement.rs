@@ -414,12 +414,13 @@ impl LineMeasurement {
         let end = range.last() as usize + 1;
         let mut tab = self.tab_prefix[start];
         let mut pen = self.indent(start);
-        for index in start..end {
+        for (offset, cluster) in clusters[start..end].iter_mut().enumerate() {
+            let index = start + offset;
             if tab < self.tab_prefix[end] && self.tabs[tab].0 == index {
-                clusters[index].advance = self.tab_advance(pen, self.tabs[tab].1);
+                cluster.advance = self.tab_advance(pen, self.tabs[tab].1);
                 tab += 1;
             }
-            pen += clusters[index].advance;
+            pen += cluster.advance;
         }
     }
 

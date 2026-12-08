@@ -339,6 +339,7 @@ pub fn resolve_line_white_space(
 ///
 /// 所有引用共用同一个生命周期，回填的字段都与 `stage` 同寿命。
 #[cfg(feature = "debug-info")]
+#[allow(clippy::too_many_arguments)]
 fn build_paragraph_debug<'a>(
     mut stage: LayoutDebugStageInput<'a>,
     prep: &'a ParagraphLayoutPrep,

@@ -304,6 +304,7 @@ pub struct LineBox {
     pub hyphen_glyphs: Vec<Glyph>,
 }
 impl LineBox {
+    #[allow(clippy::too_many_arguments)]
     pub fn builder(
         range: TextRange,
         cluster_range: IntRange,
@@ -2211,6 +2212,7 @@ pub struct PunctuationDecisionInfo {
     pub trailing_glue_initially_consumed: f32,
 }
 impl PunctuationDecisionInfo {
+    #[allow(clippy::too_many_arguments)]
     pub fn builder(
         range: TextRange,
         ch: char,
@@ -2358,6 +2360,7 @@ pub struct ClusterGeometryDecisionInfo {
     pub debug: ClusterGeometryDebugInfo,
 }
 impl ClusterGeometryDecisionInfo {
+    #[allow(clippy::too_many_arguments)]
     pub fn builder(
         range: TextRange,
         base_advance: f32,

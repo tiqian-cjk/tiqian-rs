@@ -65,6 +65,7 @@ fn input(text: &str) -> LayoutInput {
     .build()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn layout_with(
     text: &str,
     max_width: f32,

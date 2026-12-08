@@ -386,7 +386,6 @@ fn last_significant(s: &Text) -> Option<(ScalarOffset, char)> {
     s.scalar_indices()
         .filter(|(_, character)| !character.is_whitespace())
         .last()
-        .map(|(offset, character)| (offset, character))
 }
 fn follows_authored_boundary(text: &Text, offset: ScalarOffset) -> bool {
     let Some(end) = text.utf8_byte_index_at(offset) else {

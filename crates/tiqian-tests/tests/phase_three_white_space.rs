@@ -62,29 +62,31 @@ fn prepared(
             }
         })
         .collect();
-    let mut config = LineBreakerConfig::default();
-    config.first_line_indent = indent;
-    config.hard_break_after_clusters = text
-        .chars()
-        .enumerate()
-        .filter_map(|(i, c)| (c == '\n').then_some(i as i32))
-        .collect();
-    config.measurement = Some(Arc::new(LineMeasurement::new(
-        &clusters,
-        &clusters,
-        &units,
-        &[],
-        mode,
-        wrap,
-        interval,
-        &text
+    let config = LineBreakerConfig {
+        first_line_indent: indent,
+        hard_break_after_clusters: text
             .chars()
             .enumerate()
-            .filter_map(|(i, c)| (c == '\t').then_some((i as i32, 0.5)))
+            .filter_map(|(i, c)| (c == '\n').then_some(i as i32))
             .collect(),
-        0.0,
-        indent,
-    )));
+        measurement: Some(Arc::new(LineMeasurement::new(
+            &clusters,
+            &clusters,
+            &units,
+            &[],
+            mode,
+            wrap,
+            interval,
+            &text
+                .chars()
+                .enumerate()
+                .filter_map(|(i, c)| (c == '\t').then_some((i as i32, 0.5)))
+                .collect(),
+            0.0,
+            indent,
+        ))),
+        ..Default::default()
+    };
     (clusters, config)
 }
 
@@ -929,19 +931,21 @@ fn phase_three_tab_threshold_is_strict_and_block_indent_keeps_grid_origin() {
     .collect();
     for (pen, minimum, expected) in [(7.5, 0.5, 9.0), (7.75, 0.5, 17.0), (7.75, 0.0, 9.0)] {
         clusters[0].advance = pen;
-        let mut config = LineBreakerConfig::default();
-        config.measurement = Some(Arc::new(LineMeasurement::new(
-            &clusters,
-            &clusters,
-            &units,
-            &[],
-            WhiteSpaceMode::BreakSpaces,
-            TextWrapMode::NoWrap,
-            8.0,
-            &HashMap::from([(1, minimum)]),
-            0.0,
-            0.0,
-        )));
+        let config = LineBreakerConfig {
+            measurement: Some(Arc::new(LineMeasurement::new(
+                &clusters,
+                &clusters,
+                &units,
+                &[],
+                WhiteSpaceMode::BreakSpaces,
+                TextWrapMode::NoWrap,
+                8.0,
+                &HashMap::from([(1, minimum)]),
+                0.0,
+                0.0,
+            ))),
+            ..Default::default()
+        };
         for breaker in breakers() {
             let solution = breaker.break_lines(&clusters, &clusters, 30.0, &config);
             assert_eq!(

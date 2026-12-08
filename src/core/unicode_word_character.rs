@@ -3,6 +3,7 @@
 use icu_properties::{CodePointMapData, props::GeneralCategory};
 
 /// 为词法边界提供稳定的 Unicode 17 Letter/Mark/Number 成员判断。
+#[allow(clippy::module_inception)]
 pub mod unicode_word_character {
     use super::*;
 

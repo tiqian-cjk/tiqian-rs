@@ -114,7 +114,7 @@ fn paragraph_configuration_updates_after_source_text_are_ignored() {
     builder.text_style(text_style.clone());
     builder.paragraph_style(paragraph_style.clone());
     builder.profile_id(profile_id.clone());
-    builder.paints(&[paint.clone()]);
+    builder.paints(std::slice::from_ref(&paint));
     builder.push("正文");
     builder.text_style(TextStyle::builder().font_size(24.0).build());
     builder.paragraph_style(ParagraphStyle::default());
@@ -717,7 +717,7 @@ fn manual_and_fallible_scopes_lower_each_supported_presentation_contract() {
         .horizontal_padding(3.0)
         .build();
     let mut builder = ParagraphBuilder::new(LayoutConstraints::with_defaults(320.0));
-    builder.paints(&[paint.clone()]);
+    builder.paints(std::slice::from_ref(&paint));
 
     builder.push_decoration(DecorationKind::Emphasis).unwrap();
     builder.push("饰");
@@ -725,14 +725,14 @@ fn manual_and_fallible_scopes_lower_each_supported_presentation_contract() {
     builder.push_color(0xFF2563EB_u32 as i32).unwrap();
     builder.push("色");
     builder.pop().unwrap();
-    builder.push_paints(&[paint.clone()]).unwrap();
+    builder.push_paints(std::slice::from_ref(&paint)).unwrap();
     builder.push("画");
     builder.pop().unwrap();
     builder.push_rich_text(&[underline_layer()]).unwrap();
     builder.push("层");
     builder.pop().unwrap();
     builder
-        .push_background(background.clone(), &[paint.clone()])
+        .push_background(background.clone(), std::slice::from_ref(&paint))
         .unwrap();
     builder.push("背");
     builder.pop().unwrap();
@@ -784,7 +784,7 @@ fn manual_and_fallible_scopes_lower_each_supported_presentation_contract() {
         })
         .unwrap();
     builder
-        .try_with_paints(&[paint.clone()], |builder| {
+        .try_with_paints(std::slice::from_ref(&paint), |builder| {
             builder.push("笔");
             Ok(())
         })
@@ -798,7 +798,7 @@ fn manual_and_fallible_scopes_lower_each_supported_presentation_contract() {
     builder
         .try_with_background(
             RichTextBackgroundPaint::default(),
-            &[paint.clone()],
+            std::slice::from_ref(&paint),
             |builder| {
                 builder.push("景");
                 Ok(())

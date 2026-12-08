@@ -79,11 +79,13 @@ impl Fixture {
                 )
             })
             .collect();
-        let mut config = LineBreakerConfig::default();
-        config.cjk_inter_char_boundaries = (1..length as i32).collect();
-        config.sino_western_boundaries = (1..length as i32).step_by(3).collect();
-        config.max_cjk_stretch_per_gap = 8.0;
-        config.sino_western_stretch_cap = 1.0;
+        let config = LineBreakerConfig {
+            cjk_inter_char_boundaries: (1..length as i32).collect(),
+            sino_western_boundaries: (1..length as i32).step_by(3).collect(),
+            max_cjk_stretch_per_gap: 8.0,
+            sino_western_stretch_cap: 1.0,
+            ..Default::default()
+        };
         Self { clusters, config }
     }
 

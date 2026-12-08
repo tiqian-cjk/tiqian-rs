@@ -847,6 +847,7 @@ impl LookaheadLineBreaker {
         score
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn badness(
         &self,
         line: &LineCandidate,

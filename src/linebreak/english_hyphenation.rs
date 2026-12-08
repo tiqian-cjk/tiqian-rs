@@ -8,6 +8,7 @@
  * 这是 Tiqian 在需要确定性、可枚举 English hyphenation opportunity 的平台上共享的内置 pattern
  * hyphenator。
  */
+#[allow(clippy::module_inception)]
 pub mod english_hyphenation {
     use alloc::boxed::Box;
     use once_cell::race::OnceBox;

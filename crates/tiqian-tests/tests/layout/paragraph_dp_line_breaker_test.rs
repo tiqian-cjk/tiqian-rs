@@ -82,8 +82,10 @@ fn mandatory_break_binds_control_to_previous_line() {
         cluster(3, "中", 16.0),
         cluster(4, "中", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.hard_break_after_clusters = HashSet::from([2]);
+    let config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([2]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 200.0, config);
 
     assert_tiles(&solution, 5);
@@ -96,8 +98,10 @@ fn mandatory_break_binds_control_to_previous_line() {
 #[test]
 fn trailing_mandatory_break_emits_paragraph_end_line() {
     let clusters = vec![cluster(0, "中", 16.0), cluster(1, "\n", 0.0)];
-    let mut config = LineBreakerConfig::default();
-    config.hard_break_after_clusters = HashSet::from([1]);
+    let config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([1]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 200.0, config);
 
     assert_eq!(LineEndReason::MandatoryBreak, solution.lines[0].end_reason);
@@ -108,8 +112,10 @@ fn trailing_mandatory_break_emits_paragraph_end_line() {
 #[test]
 fn never_breaks_inside_unbreakable_range() {
     let clusters = han_clusters(10);
-    let mut config = LineBreakerConfig::default();
-    config.unbreakable_ranges = UnbreakableRanges::new(vec![IntRange::new(3, 6)]);
+    let config = LineBreakerConfig {
+        unbreakable_ranges: UnbreakableRanges::new(vec![IntRange::new(3, 6)]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 64.0, config);
 
     assert_tiles(&solution, 10);
@@ -126,8 +132,10 @@ fn never_breaks_inside_unbreakable_range() {
 fn kinsoku_avoidance_routes_around_forbidden_line_start() {
     let mut clusters = han_clusters(7);
     clusters[6] = cluster(6, "。", 16.0);
-    let mut config = LineBreakerConfig::default();
-    config.forbidden_line_start_clusters = Some(HashSet::from([6]));
+    let config = LineBreakerConfig {
+        forbidden_line_start_clusters: Some(HashSet::from([6])),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 48.0, config);
 
     assert_tiles(&solution, 7);
@@ -142,12 +150,16 @@ fn kinsoku_avoidance_routes_around_forbidden_line_start() {
 #[test]
 fn consecutive_synthetic_hyphen_penalty_avoids_second_hyphenated_line() {
     let clusters: Vec<_> = (0..8).map(|index| cluster(index, "x", 10.0)).collect();
-    let mut config = LineBreakerConfig::default();
-    config.hyphen_break_clusters = HashSet::from([3, 6]);
+    let config = LineBreakerConfig {
+        hyphen_break_clusters: HashSet::from([3, 6]),
+        ..Default::default()
+    };
 
-    let mut no_consecutive_penalty = ParagraphDpLineBreaker::default();
-    no_consecutive_penalty.synthetic_hyphen_break_penalty = 0.0;
-    no_consecutive_penalty.consecutive_synthetic_hyphen_penalty = 0.0;
+    let no_consecutive_penalty = ParagraphDpLineBreaker {
+        synthetic_hyphen_break_penalty: 0.0,
+        consecutive_synthetic_hyphen_penalty: 0.0,
+        ..Default::default()
+    };
     let without_penalty = no_consecutive_penalty.break_lines(&clusters, &clusters, 30.0, &config);
     let with_penalty =
         ParagraphDpLineBreaker::default().break_lines(&clusters, &clusters, 30.0, &config);
@@ -188,20 +200,22 @@ fn compressed_same_tier_boundary_is_not_reported_as_promotion() {
         cluster(4, "d", 30.0),
     ];
     let span = text_range(0, clusters.len() as i32);
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities =
-        vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)];
-    config.line_adjustment_push_in = true;
-    config.progressive_break_opportunities = tiqian::common::HashMap::from([
-        (
-            2,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, span),
-        ),
-        (
-            3,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, span),
-        ),
-    ]);
+    let config = LineBreakerConfig {
+        shrink_opportunities: 
+            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        line_adjustment_push_in: true,
+        progressive_break_opportunities: tiqian::common::HashMap::from([
+            (
+                2,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, span),
+            ),
+            (
+                3,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, span),
+            ),
+        ]),
+        ..Default::default()
+    };
     let solution =
         ParagraphDpLineBreaker::default().break_lines(&clusters, &clusters, 80.0, &config);
 
@@ -228,9 +242,11 @@ fn compression_edge_records_push_in_repair() {
         cluster(6, "中", 16.0),
     ];
     let opportunity = ShrinkOpportunity::new(3, 5, 8.0, ShrinkChannel::TrailingGlue);
-    let mut enabled = LineBreakerConfig::default();
-    enabled.shrink_opportunities = vec![opportunity];
-    enabled.line_adjustment_push_in = true;
+    let enabled = LineBreakerConfig {
+        shrink_opportunities: vec![opportunity],
+        line_adjustment_push_in: true,
+        ..Default::default()
+    };
     let compressed = break_lines(&clusters, 56.0, enabled);
     assert_tiles(&compressed, 7);
     let line = compressed
@@ -260,8 +276,10 @@ fn compression_disabled_without_push_in_flag() {
         cluster(4, "中", 16.0),
     ];
     let opportunity = ShrinkOpportunity::new(3, 5, 8.0, ShrinkChannel::TrailingGlue);
-    let mut disabled = LineBreakerConfig::default();
-    disabled.shrink_opportunities = vec![opportunity];
+    let disabled = LineBreakerConfig {
+        shrink_opportunities: vec![opportunity],
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 56.0, disabled);
 
     assert_tiles(&solution, 5);

@@ -47,6 +47,7 @@ pub struct PositionedCluster {
 }
 
 impl PositionedCluster {
+    #[allow(clippy::too_many_arguments)]
     pub fn builder(
         line_index: i32,
         cluster_index: i32,
@@ -129,6 +130,7 @@ pub struct RichTextLineSegment {
 }
 
 impl RichTextLineSegment {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         span: Arc<RichTextSpan>,
         line_index: i32,

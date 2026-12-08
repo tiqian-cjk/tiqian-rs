@@ -166,9 +166,11 @@ fn feature_boundary_backend() -> impl tiqian::shaping::font_backend::FontBackend
                 .iter()
                 .enumerate()
                 .map(|(glyph_id, cluster)| {
-                    let features = (cluster.text == "’")
-                        .then(|| vec!["pwid".to_owned(), "palt".to_owned()])
-                        .unwrap_or_default();
+                    let features = if cluster.text == "’" {
+                        vec!["pwid".to_owned(), "palt".to_owned()]
+                    } else {
+                        Vec::new()
+                    };
                     GlyphRun::with_open_type_features(
                         cluster.range,
                         cluster

@@ -62,7 +62,7 @@ fn emergency_boundary_eligibility_skips_zero_width_and_mandatory_controls() {
     let zwsp_text = "ab\u{200b}cd";
     let zwsp_length = Text::from(zwsp_text).scalar_len();
     let zwsp = layout(
-        &zwsp_text,
+        zwsp_text,
         200.0,
         None,
         vec![LineBreakSpan {

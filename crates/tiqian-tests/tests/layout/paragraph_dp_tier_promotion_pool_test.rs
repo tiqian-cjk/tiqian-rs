@@ -37,24 +37,26 @@ fn latin_clusters() -> Vec<Cluster> {
 fn foreign_span_candidate_survives_the_promotion_pool_purge() {
     let clusters = latin_clusters();
     let span = text_range(0, clusters.len() as i32);
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities =
-        vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)];
-    config.line_adjustment_push_in = true;
-    config.progressive_break_opportunities = tiqian::common::HashMap::from([
-        (
-            1,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, text_range(0, 1)),
-        ),
-        (
-            2,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, span),
-        ),
-        (
-            3,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Whitespace, span),
-        ),
-    ]);
+    let config = LineBreakerConfig {
+        shrink_opportunities: 
+            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        line_adjustment_push_in: true,
+        progressive_break_opportunities: tiqian::common::HashMap::from([
+            (
+                1,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, text_range(0, 1)),
+            ),
+            (
+                2,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, span),
+            ),
+            (
+                3,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Whitespace, span),
+            ),
+        ]),
+        ..Default::default()
+    };
 
     let solution =
         ParagraphDpLineBreaker::default().break_lines(&clusters, &clusters, 80.0, &config);
@@ -74,26 +76,28 @@ fn foreign_span_candidate_survives_the_promotion_pool_purge() {
 #[test]
 fn committed_compressed_line_with_foreign_span_opportunities_keeps_plain_push_in_reason() {
     let clusters = han_clusters(4);
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::with_line_end_only(
-        2,
-        1,
-        4.0,
-        ShrinkChannel::TrailingGlue,
-        true,
-    )];
-    config.cjk_inter_char_boundaries = tiqian::common::HashSet::from([1]);
-    config.line_adjustment_push_in = true;
-    config.progressive_break_opportunities = tiqian::common::HashMap::from([
-        (
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::with_line_end_only(
             2,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, text_range(0, 2)),
-        ),
-        (
-            3,
-            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Whitespace, text_range(2, 4)),
-        ),
-    ]);
+            1,
+            4.0,
+            ShrinkChannel::TrailingGlue,
+            true,
+        )],
+        cjk_inter_char_boundaries: tiqian::common::HashSet::from([1]),
+        line_adjustment_push_in: true,
+        progressive_break_opportunities: tiqian::common::HashMap::from([
+            (
+                2,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, text_range(0, 2)),
+            ),
+            (
+                3,
+                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Whitespace, text_range(2, 4)),
+            ),
+        ]),
+        ..Default::default()
+    };
 
     let solution =
         ParagraphDpLineBreaker::default().break_lines(&clusters, &clusters, 44.0, &config);
@@ -121,20 +125,22 @@ fn committed_compressed_line_with_foreign_span_opportunities_keeps_plain_push_in
 #[test]
 fn committed_compressed_end_without_opportunity_keeps_plain_push_in_reason() {
     let clusters = han_clusters(4);
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::with_line_end_only(
-        2,
-        1,
-        4.0,
-        ShrinkChannel::TrailingGlue,
-        true,
-    )];
-    config.cjk_inter_char_boundaries = tiqian::common::HashSet::from([1]);
-    config.line_adjustment_push_in = true;
-    config.progressive_break_opportunities = tiqian::common::HashMap::from([(
-        2,
-        ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, text_range(0, 2)),
-    )]);
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::with_line_end_only(
+            2,
+            1,
+            4.0,
+            ShrinkChannel::TrailingGlue,
+            true,
+        )],
+        cjk_inter_char_boundaries: tiqian::common::HashSet::from([1]),
+        line_adjustment_push_in: true,
+        progressive_break_opportunities: tiqian::common::HashMap::from([(
+            2,
+            ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Emergency, text_range(0, 2)),
+        )]),
+        ..Default::default()
+    };
 
     let solution =
         ParagraphDpLineBreaker::default().break_lines(&clusters, &clusters, 44.0, &config);

@@ -34,8 +34,10 @@ fn break_lines(
     opportunities: Vec<ShrinkOpportunity>,
     max_width: f32,
 ) -> tiqian::layout::line_optimization::LineSolution {
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = opportunities;
+    let config = LineBreakerConfig {
+        shrink_opportunities: opportunities,
+        ..Default::default()
+    };
     GreedyLineBreaker::default().break_lines(clusters, clusters, max_width, &config)
 }
 
@@ -216,14 +218,16 @@ fn carry_previous_refuses_to_split_an_unbreakable_span() {
         cluster(4, "明"),
         cluster(5, "。"),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::new(
-        5,
-        6,
-        8.0,
-        ShrinkChannel::TrailingGlue,
-    )];
-    config.unbreakable_ranges = UnbreakableRanges::new(vec![IntRange::new(2, 4)]);
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::new(
+            5,
+            6,
+            8.0,
+            ShrinkChannel::TrailingGlue,
+        )],
+        unbreakable_ranges: UnbreakableRanges::new(vec![IntRange::new(2, 4)]),
+        ..Default::default()
+    };
     let solution = GreedyLineBreaker::default().break_lines(&clusters, &clusters, 80.0, &config);
 
     assert_eq!(2, solution.lines.len());

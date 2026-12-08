@@ -55,6 +55,7 @@ pub struct ResolvedLineMetrics {
     pub extra_leading: f32,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_line_boxes(
     input: &LayoutInput,
     line_solution: &LineSolution,

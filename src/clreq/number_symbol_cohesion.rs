@@ -18,6 +18,7 @@ use super::super::core::text::Text;
  * 单个 cluster 的情形（如 `-3`、`100`、`100km`）会产生没有内部断点的区间，并无副作用；
  * 此规则实际保护的是会拆成多个 cluster 的情形（如 `50%`、`¥100`、`+5`、`37℃`、`±2`）。
  */
+#[allow(clippy::module_inception)]
 pub mod number_symbol_cohesion {
     use alloc::vec::Vec;
 
@@ -42,10 +43,7 @@ pub mod number_symbol_cohesion {
             // 最大数字串。仅当内部 `.` / `,` 位于两个数字之间时才吸收它们，亦即小数点或
             // 千分位，而不是句末句号或列表逗号。
             let mut end = offset + 1;
-            loop {
-                let Some((next_offset, next_character)) = scalars.peek().copied() else {
-                    break;
-                };
+            while let Some((next_offset, next_character)) = scalars.peek().copied() {
                 if is_digit(next_character) {
                     let Some((_, character)) = scalars.next() else {
                         break;

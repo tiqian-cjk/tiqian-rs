@@ -94,13 +94,15 @@ fn kinsoku_carries_previous_when_push_in_capacity_cannot_cover_overflow() {
         cluster(2, 3, "c", 16.0),
         cluster(3, 4, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::new(
-        3,
-        6,
-        4.0,
-        ShrinkChannel::TrailingGlue,
-    )];
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::new(
+            3,
+            6,
+            4.0,
+            ShrinkChannel::TrailingGlue,
+        )],
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 59.0, config);
 
     assert_eq!(2, solution.lines.len());
@@ -135,13 +137,15 @@ fn kinsoku_pushes_forbidden_punctuation_into_previous_line_when_glue_covers_over
         cluster(2, 3, "c", 16.0),
         cluster(3, 4, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::new(
-        3,
-        6,
-        4.0,
-        ShrinkChannel::TrailingGlue,
-    )];
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::new(
+            3,
+            6,
+            4.0,
+            ShrinkChannel::TrailingGlue,
+        )],
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 60.0, config);
 
     assert_eq!(1, solution.lines.len());
@@ -263,8 +267,10 @@ fn hangs_pause_stop_past_measure_when_enabled_and_push_in_cannot_fit() {
         cluster(3, 4, "d", 16.0),
         cluster(4, 5, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.hangable_clusters = HashSet::from([4]);
+    let config = LineBreakerConfig {
+        hangable_clusters: HashSet::from([4]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 64.0, config);
 
     assert_eq!(1, solution.lines.len());
@@ -304,14 +310,16 @@ fn push_in_still_preferred_over_hang_when_glue_covers() {
         cluster(2, 3, "c", 16.0),
         cluster(3, 4, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![ShrinkOpportunity::new(
-        3,
-        6,
-        8.0,
-        ShrinkChannel::TrailingGlue,
-    )];
-    config.hangable_clusters = HashSet::from([3]);
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![ShrinkOpportunity::new(
+            3,
+            6,
+            8.0,
+            ShrinkChannel::TrailingGlue,
+        )],
+        hangable_clusters: HashSet::from([3]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 60.0, config);
 
     assert_eq!(1, solution.lines.len());
@@ -331,8 +339,10 @@ fn retreats_break_so_line_does_not_end_on_opening_mark() {
         cluster(3, 4, "中", 16.0),
         cluster(4, 5, "中", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.forbidden_line_end_clusters = HashSet::from([2]);
+    let config = LineBreakerConfig {
+        forbidden_line_end_clusters: HashSet::from([2]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 48.0, config);
 
     assert_eq!(IntRange::new(0, 1), solution.lines[0].cluster_range);
@@ -353,8 +363,10 @@ fn keeps_opener_at_line_end_when_it_is_the_line_sole_cluster() {
         cluster(1, 2, "中", 16.0),
         cluster(2, 3, "中", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.forbidden_line_end_clusters = HashSet::from([0]);
+    let config = LineBreakerConfig {
+        forbidden_line_end_clusters: HashSet::from([0]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 16.0, config);
 
     assert_eq!(IntRange::new(0, 0), solution.lines[0].cluster_range);
@@ -371,12 +383,14 @@ fn push_in_consumes_word_space_before_mid_line_punct_glue() {
         cluster(4, 5, "中", 16.0),
         cluster(5, 6, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.shrink_opportunities = vec![
-        ShrinkOpportunity::new(1, 2, 12.0, ShrinkChannel::RawAdvance),
-        ShrinkOpportunity::new(3, 6, 8.0, ShrinkChannel::TrailingGlue),
-        ShrinkOpportunity::new(5, 4, 8.0, ShrinkChannel::TrailingGlue),
-    ];
+    let config = LineBreakerConfig {
+        shrink_opportunities: vec![
+            ShrinkOpportunity::new(1, 2, 12.0, ShrinkChannel::RawAdvance),
+            ShrinkOpportunity::new(3, 6, 8.0, ShrinkChannel::TrailingGlue),
+            ShrinkOpportunity::new(5, 4, 8.0, ShrinkChannel::TrailingGlue),
+        ],
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 112.0, config);
 
     assert_eq!(1, solution.lines.len());
@@ -418,8 +432,10 @@ fn mandatory_break_closes_line_and_preserves_trailing_empty_line() {
             0.0,
         ),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.hard_break_after_clusters = HashSet::from([1]);
+    let config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([1]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 160.0, config);
 
     assert_eq!(2, solution.lines.len());
@@ -442,8 +458,10 @@ fn mandatory_break_blocks_kinsoku_repair_across_boundary() {
         ),
         cluster(2, 3, "。", 16.0),
     ];
-    let mut config = LineBreakerConfig::default();
-    config.hard_break_after_clusters = HashSet::from([1]);
+    let config = LineBreakerConfig {
+        hard_break_after_clusters: HashSet::from([1]),
+        ..Default::default()
+    };
     let solution = break_lines(&clusters, 160.0, config);
 
     assert_eq!(2, solution.lines.len());

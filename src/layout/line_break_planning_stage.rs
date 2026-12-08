@@ -736,34 +736,38 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     let line_solution = if prep.text.is_empty() {
         super::line_optimization::LineSolution::new(Vec::new())
     } else {
-        let mut config = LineBreakerConfig::default();
-        config.shrink_opportunities = prep.shrink_opportunities.clone();
-        config.unbreakable_ranges = UnbreakableRanges::new(unbreakable_ranges);
-        config.first_line_indent = first_line_indent - block_indent;
-        config.hangable_clusters = resolved_hangable_clusters;
-        config.extendable_hang_ranges = ascii_point_mark_kinsoku
-            .extendable_hang_ranges
-            .iter()
-            .chain(&inline_object_kinsoku.extendable_hang_ranges)
-            .map(|&(first, last)| IntRange::new(first, last))
-            .collect();
-        config.forbidden_line_start_clusters = Some(forbidden_line_start_clusters);
-        config.forbidden_line_end_clusters = forbidden_line_end_clusters;
-        config.hyphen_break_clusters = hyphen_break_clusters.clone();
-        config.cjk_inter_char_boundaries = cjk_inter_char_boundaries;
-        config.max_cjk_stretch_per_gap = HYPHEN_LAST_RESORT_CJK_STRETCH_EM * prep.font_size;
-        config.sino_western_boundaries = sino_western_boundaries;
-        config.sino_western_stretch_cap = HYPHEN_SINO_WESTERN_STRETCH_CAP_EM * prep.font_size;
-        config.line_adjustment_push_in = prep.adjustment_style.line_adjustment
-            != super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushOutOnly;
-        config.line_adjustment_compress_bias = match prep.adjustment_style.line_adjustment {
-            super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushInFirst => 1_000_000.0,
-            super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushOutFirst => 0.5,
-            super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushOutOnly => 0.0,
+        let mut config = LineBreakerConfig {
+            shrink_opportunities: prep.shrink_opportunities.clone(),
+            unbreakable_ranges: UnbreakableRanges::new(unbreakable_ranges),
+            first_line_indent: first_line_indent - block_indent,
+            hangable_clusters: resolved_hangable_clusters,
+            extendable_hang_ranges: ascii_point_mark_kinsoku
+                .extendable_hang_ranges
+                .iter()
+                .chain(&inline_object_kinsoku.extendable_hang_ranges)
+                .map(|&(first, last)| IntRange::new(first, last))
+                .collect(),
+            forbidden_line_start_clusters: Some(forbidden_line_start_clusters),
+            forbidden_line_end_clusters,
+            hyphen_break_clusters: hyphen_break_clusters.clone(),
+            cjk_inter_char_boundaries,
+            max_cjk_stretch_per_gap: HYPHEN_LAST_RESORT_CJK_STRETCH_EM * prep.font_size,
+            sino_western_boundaries,
+            sino_western_stretch_cap: HYPHEN_SINO_WESTERN_STRETCH_CAP_EM * prep.font_size,
+            line_adjustment_push_in: prep.adjustment_style.line_adjustment
+                != super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushOutOnly,
+            line_adjustment_compress_bias: match prep.adjustment_style.line_adjustment {
+                super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushInFirst => {
+                    1_000_000.0
+                }
+                super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushOutFirst => 0.5,
+                super::super::clreq::clreq_profile::LineAdjustmentStrategy::PushOutOnly => 0.0,
+            },
+            hard_break_after_clusters: prep.mandatory_break_clusters.clone(),
+            non_rendering_control_clusters: prep.zero_width_break_clusters.clone(),
+            progressive_break_opportunities: progressive_break_opportunities.clone(),
+            ..Default::default()
         };
-        config.hard_break_after_clusters = prep.mandatory_break_clusters.clone();
-        config.non_rendering_control_clusters = prep.zero_width_break_clusters.clone();
-        config.progressive_break_opportunities = progressive_break_opportunities.clone();
         let tab_indices: Vec<_> = prep
             .clusters
             .iter()

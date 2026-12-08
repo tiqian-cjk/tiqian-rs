@@ -332,6 +332,7 @@ pub fn apply_kinsoku_repairs(
     LineSolution::with_badness(lines, total)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn try_push_in(
     previous: &LineCandidate,
     current: &LineCandidate,
@@ -725,6 +726,7 @@ pub fn apply_fill_push_in(
     }
     out
 }
+#[allow(clippy::too_many_arguments)]
 pub fn with_fill_push_in(
     solution: LineSolution,
     enabled: bool,
