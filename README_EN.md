@@ -28,6 +28,15 @@ The current focus is simplified Chinese horizontal writing.
 - Layout result: glyph replay, ruby and decoration geometry, structured layout decisions, plus range geometry, caret, selection, copy, and hit testing
 - Runtime: `std` by default, with a `no_std + alloc` configuration
 
+## Performance
+
+Measured on the `tiqian-bench` full-page desktop sample (47 paragraphs, 82 lines, 2,057 clusters, 2,579 glyphs, 672px width, `release` with `debug-info` off, `x86_64` Windows, HarfRust font backend, AMD Ryzen 9900X):
+
+| Path | Page time (min / median) | Avg per paragraph | Heap allocs | Total allocated | Retained (result / cache) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Warm path (cache hit / reflow) | **0.34 ms** / 0.35 ms | ~7 µs | 4,549 | 1.33 MB | ~538 KB |
+| Cold path (initial layout + shaping) | **2.81 ms** / 2.86 ms | ~60 µs | 53,910 | 6.37 MB | ~3.17 MB |
+
 ## Platform support
 
 | target | `std` | `no-std` | Verified by |
