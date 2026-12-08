@@ -247,6 +247,14 @@ pub fn shape_paragraph(
     let mut progressive: HashMap<ScalarOffset, ProgressiveBreakOpportunity> = HashMap::new();
     let mut progressive_span_advance_cache: HashMap<TextRange, f32> = HashMap::new();
     let mut cuts_by_segment: HashMap<TextRange, Vec<ScalarOffset>> = HashMap::new();
+    let in_progressive_span = |range: TextRange| -> bool {
+        !input.content.line_break_spans.is_empty()
+            && input.content.line_break_spans.iter().any(|span| {
+                span.policy == LineBreakPolicy::ProgressiveTechnical
+                    && range.start() >= span.range.start()
+                    && range.end() <= span.range.end()
+            })
+    };
     for resolved in cluster_ranges {
         if let Some(object) = inline_object_by_range.get(&resolved.range) {
             #[cfg(feature = "debug-info")]
@@ -261,6 +269,13 @@ pub fn shape_paragraph(
             continue;
         }
         let role = resolved.role;
+        // 连续单标量 CjkText（不在渐进技术断行范围内）不涉及拉丁断词/连字符逻辑，留待汇总循环批量 shaping。
+        if role == FontRole::CjkText
+            && resolved.range.length() == 1
+            && !in_progressive_span(resolved.range)
+        {
+            continue;
+        }
         for segment in shaping_segments(role, resolved.range, text) {
             let shaped = shape_segment(role, segment);
             let word = text.slice_text(segment);
@@ -620,9 +635,16 @@ pub fn shape_paragraph(
         }
     }
     let mut shaping_results = Vec::with_capacity(cluster_ranges.len());
-    for resolved in cluster_ranges {
+    let mut batched_resolutions: Vec<(TextRange, FontResolution)> = Vec::new();
+    let mut batched_shaping: Vec<(TextRange, Arc<ShapingResult>)> = Vec::new();
+    // 若当前 FontBackend 对多字 CjkText 请求未按字拆分 cluster，本段内直接关闭后续批量尝试。
+    let mut batch_cjk_supported = true;
+    let mut range_index = 0;
+    while range_index < cluster_ranges.len() {
+        let resolved = &cluster_ranges[range_index];
         if let Some(object) = inline_object_by_range.get(&resolved.range) {
             shaping_results.push(Arc::new(inline_object_shaping_result(text, object)));
+            range_index += 1;
             continue;
         }
         if resolved.mandatory_break {
@@ -630,6 +652,7 @@ pub fn shape_paragraph(
                 text,
                 resolved.range,
             )));
+            range_index += 1;
             continue;
         }
         if resolved.zero_width_soft_break {
@@ -637,11 +660,97 @@ pub fn shape_paragraph(
                 text,
                 resolved.range,
             )));
+            range_index += 1;
             continue;
         }
         if white_space_units.contains_key(&resolved.range) {
             shaping_results.push(shape_segment(resolved.role, resolved.range));
+            range_index += 1;
             continue;
+        }
+        // R0009：将连续、同样式的单标量 CjkText 合并为一个 run 批量 shaping；
+        // 仅在首选字体完整覆盖（无缺字且无备选回退）且 backend 按字拆分 cluster 时采纳，
+        // 否则直接消费整段退回逐字 shaping（保持 O(n) 与单字 fallback 语义）。
+        if batch_cjk_supported
+            && resolved.role == FontRole::CjkText
+            && resolved.range.length() == 1
+            && !in_progressive_span(resolved.range)
+            && !cached_segment_shaping.contains_key(&resolved.range)
+        {
+            let run_style = style_at(resolved.range.start());
+            let mut end_index = range_index + 1;
+            let mut prev_end = resolved.range.end();
+            while end_index < cluster_ranges.len() {
+                let next = &cluster_ranges[end_index];
+                if next.role != FontRole::CjkText
+                    || next.mandatory_break
+                    || next.zero_width_soft_break
+                    || next.range.length() != 1
+                    || next.range.start() != prev_end
+                    || in_progressive_span(next.range)
+                    || inline_object_by_range.contains_key(&next.range)
+                    || white_space_units.contains_key(&next.range)
+                    || cached_segment_shaping.contains_key(&next.range)
+                    || (!input.content.spans.is_empty() && style_at(next.range.start()) != run_style)
+                {
+                    break;
+                }
+                prev_end = next.range.end();
+                end_index += 1;
+            }
+            let run_count = end_index - range_index;
+            if run_count >= 2 {
+                let run_range = TextRange::new(resolved.range.start(), prev_end);
+                if let Some(cached) = cached_segment_shaping.get(&run_range)
+                    && cached_segment_font_resolutions.contains_key(&run_range)
+                {
+                    shaping_results.push(cached.clone());
+                    range_index = end_index;
+                    continue;
+                }
+                let run_source = text.slice_text(run_range);
+                let shaped = font_backend.shape(
+                    &FontBackendRequest::builder(
+                        text.clone(),
+                        run_range,
+                        run_style,
+                        FontRole::CjkText,
+                    )
+                    .display_text(run_source)
+                    .build(),
+                );
+                let clusters_split = shaped.shaping.clusters.len() == run_count
+                    && shaped.shaping.clusters.iter().enumerate().all(|(i, cluster)| {
+                        let expected = TextRange::new(
+                            run_range.start() + i as i32,
+                            run_range.start() + i as i32 + 1,
+                        );
+                        cluster.range == expected
+                    });
+                if !clusters_split {
+                    batch_cjk_supported = false;
+                }
+                let valid_batch = clusters_split
+                    && shaped.attempts.len() <= 1
+                    && shaped
+                        .shaping
+                        .decisions
+                        .iter()
+                        .all(|d| d.missing_glyphs == 0);
+                if valid_batch {
+                    let resolution = shaped.resolution(run_range, FontRole::CjkText);
+                    batched_resolutions.push((run_range, resolution));
+                    let shape = Arc::new(shaped.shaping);
+                    batched_shaping.push((run_range, shape.clone()));
+                    shaping_results.push(shape);
+                } else {
+                    for item in &cluster_ranges[range_index..end_index] {
+                        shaping_results.push(shape_segment(FontRole::CjkText, item.range));
+                    }
+                }
+                range_index = end_index;
+                continue;
+            }
         }
         let role = resolved.role;
         for segment in shaping_segments(role, resolved.range, text) {
@@ -664,7 +773,11 @@ pub fn shape_paragraph(
                 shaping_results.push(shape_segment(role, segment));
             }
         }
+        range_index += 1;
     }
+    drop(shape_segment);
+    segment_font_resolutions.extend(batched_resolutions);
+    added_shaping.extend(batched_shaping);
     let mut sorted_font_resolutions: Vec<FontResolution> =
         segment_font_resolutions.values().cloned().collect();
     sorted_font_resolutions
@@ -1479,5 +1592,235 @@ mod tests {
             assert_eq!(substitution.source_text, Text::from("——"));
             assert_eq!(substitution.display_text, Text::from("⸺"));
         }
+    }
+
+    struct CjkBatchTestBackend {
+        split_clusters: bool,
+        fallback_char: Option<char>,
+        shape_calls: core::sync::atomic::AtomicUsize,
+        report: FontBackendCapabilityReport,
+    }
+
+    impl CjkBatchTestBackend {
+        fn new(split_clusters: bool, fallback_char: Option<char>) -> Self {
+            let primary = ReplayableFontFaceDescriptor::new(
+                FontFaceId::with_resource_id("primary-cjk"),
+                HashSet::from(["Primary".to_owned()]),
+                HashSet::from([FontRole::CjkText]),
+                "primary-cjk".to_owned(),
+            );
+            let secondary = ReplayableFontFaceDescriptor::new(
+                FontFaceId::with_resource_id("fallback-cjk"),
+                HashSet::from(["Fallback".to_owned()]),
+                HashSet::from([FontRole::CjkText]),
+                "fallback-cjk".to_owned(),
+            );
+            Self {
+                split_clusters,
+                fallback_char,
+                shape_calls: core::sync::atomic::AtomicUsize::new(0),
+                report: FontBackendCapabilityReport::new(
+                    "CjkBatchTestBackend".to_owned(),
+                    "test".to_owned(),
+                    vec![primary, secondary],
+                ),
+            }
+        }
+
+        fn calls(&self) -> usize {
+            self.shape_calls.load(core::sync::atomic::Ordering::Relaxed)
+        }
+    }
+
+    impl ReplayableFontCatalog for CjkBatchTestBackend {
+        fn faces(&self) -> &[ReplayableFontFaceDescriptor] {
+            &self.report.faces
+        }
+
+        fn capability_report(&self) -> &FontBackendCapabilityReport {
+            &self.report
+        }
+
+        fn face(&self, id: &FontFaceId) -> Option<&ReplayableFontFaceDescriptor> {
+            self.report.faces.iter().find(|face| &face.id == id)
+        }
+    }
+
+    impl FontBackend for CjkBatchTestBackend {
+        fn shape(&self, request: &FontBackendRequest) -> FontBackendShapingResult {
+            self.shape_calls
+                .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            let primary = self.report.faces[0].id.clone();
+            let secondary = self.report.faces[1].id.clone();
+            let has_fallback_char = self
+                .fallback_char
+                .is_some_and(|ch| request.display_text.chars().any(|c| c == ch));
+            let (face, attempts) = if has_fallback_char {
+                (
+                    secondary.clone(),
+                    vec![
+                        FontCandidateAttempt::new("primary".to_owned(), primary, 1),
+                        FontCandidateAttempt::new("secondary".to_owned(), secondary, 0),
+                    ],
+                )
+            } else {
+                (
+                    primary.clone(),
+                    vec![FontCandidateAttempt::new("primary".to_owned(), primary, 0)],
+                )
+            };
+            let clusters: Vec<Cluster> = if self.split_clusters {
+                (0..request.range.length())
+                    .map(|i| {
+                        let range = TextRange::new(
+                            request.range.start() + i,
+                            request.range.start() + i + 1,
+                        );
+                        let slice = request.text.slice_text(range);
+                        Cluster::with_display_text(
+                            range,
+                            slice.clone(),
+                            slice,
+                            face.clone(),
+                            request.style.font_size,
+                        )
+                    })
+                    .collect()
+            } else {
+                let slice = request.text.slice_text(request.range);
+                vec![Cluster::with_display_text(
+                    request.range,
+                    slice.clone(),
+                    slice,
+                    face.clone(),
+                    request.range.length() as f32 * request.style.font_size,
+                )]
+            };
+            let glyphs: Vec<Glyph> = request
+                .display_text
+                .chars()
+                .enumerate()
+                .map(|(i, ch)| {
+                    let cluster_range = if self.split_clusters {
+                        TextRange::new(
+                            request.range.start() + i as i32,
+                            request.range.start() + i as i32 + 1,
+                        )
+                    } else {
+                        request.range
+                    };
+                    Glyph::builder(ch as u32, cluster_range, request.style.font_size)
+                        .render_font_face(Some(face.clone()))
+                        .build()
+                })
+                .collect();
+            let advance = glyphs.len() as f32 * request.style.font_size;
+            let decision = ShapingDecisionInfo::builder(request.range)
+                .missing_glyphs(0)
+                .build();
+            FontBackendShapingResult::new(
+                face.clone(),
+                ShapingResult::with_decisions(
+                    clusters,
+                    vec![GlyphRun::new(request.range, face, glyphs, advance)],
+                    vec![decision],
+                ),
+                attempts,
+            )
+        }
+
+        fn metrics(&self, request: &crate::font::font_metrics::FontMetricsRequest) -> RawFontMetrics {
+            RawFontMetrics::new(request.font_size * 0.8, request.font_size * 0.2)
+        }
+    }
+
+    fn run_cjk_batch_shape(backend: &CjkBatchTestBackend, raw: &str) -> ParagraphShapingStageResult {
+        let text = Text::from(raw);
+        let input = LayoutInput::builder(
+            TiqianTextContent::new(text.clone()),
+            LayoutConstraints::with_defaults(400.),
+        )
+        .build();
+        let ranges: Vec<ResolvedClusterRange> = (0..text.scalar_len().value())
+            .map(|i| ResolvedClusterRange::new(text_range(i, i + 1), FontRole::CjkText))
+            .collect();
+        let substitutor = ClreqPunctuationGlyphSubstitutor::default();
+        let style = input.text_style.clone();
+        shape_paragraph(
+            backend,
+            &NoHyphenator,
+            &input,
+            &text,
+            style.font_size,
+            f32::INFINITY,
+            &ranges,
+            &HashMap::new(),
+            &HashMap::new(),
+            &substitutor,
+            &|_| style.clone(),
+            &|_| false,
+            &HashMap::new(),
+            &HashMap::new(),
+            &HashMap::new(),
+            #[cfg(feature = "debug-info")]
+            &HashMap::new(),
+        )
+    }
+
+    #[test]
+    fn batched_cjk_run_shapes_in_one_request_when_primary_face_splits_clusters() {
+        let backend = CjkBatchTestBackend::new(true, None);
+        let result = run_cjk_batch_shape(&backend, "提椠排");
+        assert_eq!(backend.calls(), 1);
+        assert_eq!(result.shaping_results.len(), 1);
+        assert_eq!(result.shaping_results[0].clusters.len(), 3);
+        assert_eq!(result.shaping_results[0].clusters[0].range, text_range(0, 1));
+        assert_eq!(result.shaping_results[0].clusters[1].range, text_range(1, 2));
+        assert_eq!(result.shaping_results[0].clusters[2].range, text_range(2, 3));
+    }
+
+    #[test]
+    fn batched_cjk_run_falls_back_to_per_cluster_on_fallback_attempt() {
+        let backend = CjkBatchTestBackend::new(true, Some('椠'));
+        let result = run_cjk_batch_shape(&backend, "提椠排");
+        // 1 次批量尝试触发备选字体后退回 3 次逐字 shaping，仅缺字走备选字体。
+        assert_eq!(backend.calls(), 4);
+        assert_eq!(result.shaping_results.len(), 3);
+        assert_eq!(
+            result.shaping_results[0].clusters[0]
+                .font_face
+                .as_ref()
+                .expect("cluster 应有字体面")
+                .resource_id(),
+            "primary-cjk"
+        );
+        assert_eq!(
+            result.shaping_results[1].clusters[0]
+                .font_face
+                .as_ref()
+                .expect("cluster 应有字体面")
+                .resource_id(),
+            "fallback-cjk"
+        );
+        assert_eq!(
+            result.shaping_results[2].clusters[0]
+                .font_face
+                .as_ref()
+                .expect("cluster 应有字体面")
+                .resource_id(),
+            "primary-cjk"
+        );
+    }
+
+    #[test]
+    fn batched_cjk_run_falls_back_to_per_cluster_when_backend_does_not_split_clusters() {
+        let backend = CjkBatchTestBackend::new(false, None);
+        let result = run_cjk_batch_shape(&backend, "提椠排");
+        // 1 次批量尝试返回聚合单 cluster，自动退回 3 次逐字 shaping。
+        assert_eq!(backend.calls(), 4);
+        assert_eq!(result.shaping_results.len(), 3);
+        assert_eq!(result.shaping_results[0].clusters[0].range, text_range(0, 1));
+        assert_eq!(result.shaping_results[1].clusters[0].range, text_range(1, 2));
+        assert_eq!(result.shaping_results[2].clusters[0].range, text_range(2, 3));
     }
 }

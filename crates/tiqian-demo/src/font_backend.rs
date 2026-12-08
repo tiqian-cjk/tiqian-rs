@@ -514,6 +514,8 @@ impl DemoFontFace {
                     }),
                 advance,
                 x,
+                pen_x,
+                x_offset: position.x_offset,
                 y,
                 bounds: self.glyph_bounds(info.glyph_id, weight, scale),
             });
@@ -522,6 +524,7 @@ impl DemoFontFace {
         RawShaping {
             glyphs,
             advance: pen_x as f32 * scale,
+            scale,
         }
     }
 
@@ -610,15 +613,73 @@ impl DemoFontCatalog {
             .as_ref()
             .filter(|candidate| candidate.glyphs.len() == shaped.glyphs.len());
         let display_length = input.display_text.scalar_len();
-        let clusters = [clustered_glyph_group(
-            input.range,
-            ScalarOffset::ZERO,
-            display_length,
-            &shaped.glyphs,
-            halt_matches.map(|candidate| candidate.glyphs.as_slice()),
-            0.0,
-            &font_face,
-        )];
+        let clusters: Vec<ClusteredGlyphs> = if input.role == FontRole::CjkText
+            && input.range.length() > 1
+            && display_length.value() == input.range.length()
+        {
+            let mut grouped = Vec::with_capacity(input.range.length() as usize);
+            let mut index = 0;
+            while index < shaped.glyphs.len() {
+                let cluster_start = shaped.glyphs[index].cluster;
+                let mut end_index = index + 1;
+                while end_index < shaped.glyphs.len()
+                    && shaped.glyphs[end_index].cluster == cluster_start
+                {
+                    end_index += 1;
+                }
+                let cluster_end = if end_index < shaped.glyphs.len() {
+                    shaped.glyphs[end_index].cluster
+                } else {
+                    display_length
+                };
+                if cluster_end <= cluster_start {
+                    grouped.clear();
+                    break;
+                }
+                let range = TextRange::new(
+                    input.range.start() + cluster_start.value(),
+                    input.range.start() + cluster_end.value(),
+                );
+                let origin_pen_x = shaped.glyphs[index].pen_x;
+                let group = clustered_glyph_group(
+                    range,
+                    cluster_start,
+                    cluster_end,
+                    &shaped.glyphs[index..end_index],
+                    halt_matches.map(|candidate| candidate.glyphs.as_slice()),
+                    origin_pen_x,
+                    shaped.scale,
+                    &font_face,
+                );
+                grouped.push(group);
+                index = end_index;
+            }
+            if grouped.is_empty() {
+                vec![clustered_glyph_group(
+                    input.range,
+                    ScalarOffset::ZERO,
+                    display_length,
+                    &shaped.glyphs,
+                    halt_matches.map(|candidate| candidate.glyphs.as_slice()),
+                    0,
+                    shaped.scale,
+                    &font_face,
+                )]
+            } else {
+                grouped
+            }
+        } else {
+            vec![clustered_glyph_group(
+                input.range,
+                ScalarOffset::ZERO,
+                display_length,
+                &shaped.glyphs,
+                halt_matches.map(|candidate| candidate.glyphs.as_slice()),
+                0,
+                shaped.scale,
+                &font_face,
+            )]
+        };
         let glyphs: Vec<_> = clusters
             .iter()
             .flat_map(|cluster| cluster.glyphs.iter().cloned())
@@ -746,6 +807,7 @@ impl FontBackend for DemoFontCatalog {
 struct RawShaping {
     glyphs: Vec<RawGlyph>,
     advance: f32,
+    scale: f32,
 }
 
 #[derive(Clone)]
@@ -754,6 +816,9 @@ struct RawGlyph {
     cluster: ScalarOffset,
     advance: f32,
     x: f32,
+    /// 该字形绘制前的整数笔触横坐标，用于多 cluster 拆分时避免浮点累加误差。
+    pen_x: i64,
+    x_offset: i32,
     y: f32,
     bounds: Option<Rect>,
 }
@@ -766,13 +831,15 @@ struct ClusteredGlyphs {
     glyphs: Vec<Glyph>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn clustered_glyph_group(
     range: TextRange,
     display_start: ScalarOffset,
     display_end: ScalarOffset,
     glyphs: &[RawGlyph],
     halt: Option<&[RawGlyph]>,
-    pen_x: f32,
+    origin_pen_x: i64,
+    scale: f32,
     render_font_face: &FontFaceId,
 ) -> ClusteredGlyphs {
     let advance = glyphs.iter().map(|glyph| glyph.advance).sum();
@@ -784,8 +851,9 @@ fn clustered_glyph_group(
                     .iter()
                     .find(|value| value.cluster == glyph.cluster && value.id == glyph.id)
             });
+            let local_x = (glyph.pen_x - origin_pen_x + i64::from(glyph.x_offset)) as f32 * scale;
             Glyph::builder(glyph.id, range, glyph.advance)
-                .x(glyph.x - pen_x)
+                .x(local_x)
                 .y(glyph.y)
                 .render_font_face(Some(render_font_face.clone()))
                 .bounds(glyph.bounds)

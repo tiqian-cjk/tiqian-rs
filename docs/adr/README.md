@@ -17,3 +17,4 @@ Alternatives considered 和 Verification 说明当时的取舍与验证证据；
 - [R0006 字体合成策略与最终字体实例身份](R0006-font-synthesis-final-face-identity.md)
 - [R0007 CSS 风格自动间距与显式空格（待实施）](R0007-css-autospace-and-explicit-spaces.md)
 - [R0008 空白处理策略与独立换行控制（待实施）](R0008-white-space-policy-and-wrapping.md)
+- [R0009 连续同样式 CJK 文本批量 Shaping](R0009-batched-cjk-text-shaping.md)

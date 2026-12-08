@@ -61,6 +61,20 @@ Kotlin 上游在普通布局路径中分别使用 fallback、文本 shaping 与�
 验证要求见 [`R0003-unified-font-backend.md`](adr/R0003-unified-font-backend.md) 与
 [`2026-09-15-feat-unified-font-backend.md`](iteration/2026-09-15-feat-unified-font-backend.md)。
 
+### 连续同样式 CJK 文本批量 Shaping（已实现）
+
+Kotlin 上游对 `CjkText` 按单字粒度逐一调用文本 shaping。Rust 已接受并实现 R0009：在 `shape_paragraph` 中，
+将连续、相邻、同样式且不在渐进技术断行范围内的单标量 `CjkText` 合并为一个 `run_range` 发起单次
+`FontBackend::shape` 调用。
+
+仅当首选字体完整覆盖整段 run（`attempts.len() <= 1` 且无缺失字形）且 backend 将结果按字拆分为逐字
+`Cluster` 时采纳批量结果；否则在当前循环内直接退回逐字 shaping（保持 `O(n)`、严守 R0003 单字 fallback
+语义，并对不拆分的旧式 backend 自动降级）。该差异属于性能优化架构决策：布局几何与断行结果保持一致，
+仅在开启 `debug-info` 时将连续同样式汉字合并为 `run_range` 级别的 `ShapingDecisionInfo` 与 `FontResolution`，
+且字体若存在跨汉字上下文 OpenType 规则时会按连续上下文生效。详细决策见
+[`R0009-batched-cjk-text-shaping.md`](adr/R0009-batched-cjk-text-shaping.md) 与
+[`2026-12-08-perf-batched-cjk-shaping.md`](iteration/2026-12-08-perf-batched-cjk-shaping.md)。
+
 ### 显式字体后端的段落引擎构造
 
 Kotlin 保留 `ExplainableStubParagraphLayoutEngine` 的历史名称。Rust 已接受 R0004：普通段落引擎必须通过
