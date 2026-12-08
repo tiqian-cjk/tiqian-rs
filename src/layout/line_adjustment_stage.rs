@@ -537,18 +537,46 @@ pub fn finish_paragraph_layout(mut request: LineAdjustmentRequest<'_>) -> LineAd
             measurement.resolve_final_tabs(line.cluster_range, &mut final_clusters);
         }
     }
+    // 关闭 debug-info 时，geometry_decisions 仅在存在行级装饰线（专名号/书名号/哀悼线）时被注音装饰阶段读取。
+    #[cfg(feature = "debug-info")]
     let mut geometry_decisions = final_geometry.to_decision_info();
+    #[cfg(not(feature = "debug-info"))]
+    let mut geometry_decisions = if prep.input.decorations.iter().any(|span| {
+        matches!(
+            span.kind,
+            super::super::core::text_model::DecorationKind::Mourning
+                | super::super::core::text_model::DecorationKind::ProperNoun
+                | super::super::core::text_model::DecorationKind::BookTitle
+        )
+    }) {
+        final_geometry.to_decision_info()
+    } else {
+        Vec::new()
+    };
     let mut resolved_clusters = final_geometry.to_resolved_geometry();
     let mut geometry_cursor = 0;
-    for cluster in &final_clusters {
-        if let Some(decision) = geometry_decisions.get_mut(geometry_cursor)
-            && decision.range == cluster.range
-        {
-            decision.resolved_advance = cluster.advance;
-            if let Some(resolved) = resolved_clusters.get_mut(geometry_cursor) {
-                resolved.resolved_advance = cluster.advance;
+    let has_decisions = !geometry_decisions.is_empty();
+    let has_resolved = !resolved_clusters.is_empty();
+    if has_decisions || has_resolved {
+        for cluster in &final_clusters {
+            let matched = if has_resolved {
+                resolved_clusters
+                    .get(geometry_cursor)
+                    .is_some_and(|resolved| resolved.range == cluster.range)
+            } else {
+                geometry_decisions
+                    .get(geometry_cursor)
+                    .is_some_and(|decision| decision.range == cluster.range)
+            };
+            if matched {
+                if let Some(decision) = geometry_decisions.get_mut(geometry_cursor) {
+                    decision.resolved_advance = cluster.advance;
+                }
+                if let Some(resolved) = resolved_clusters.get_mut(geometry_cursor) {
+                    resolved.resolved_advance = cluster.advance;
+                }
+                geometry_cursor += 1;
             }
-            geometry_cursor += 1;
         }
     }
     for (index, (line, justification)) in line_solution

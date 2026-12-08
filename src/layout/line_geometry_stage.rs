@@ -10,6 +10,7 @@ use super::super::core::layout_model::{
     Cluster, Glyph, GlyphRun, InlineObjectLineHeightDecisionInfo, InlineObjectLineHeightReason,
     LineBox, LineEndReason, MaxLinesDecisionInfo, RubyLineHeightDecisionInfo, RubyLineHeightReason,
 };
+#[cfg(feature = "debug-info")]
 use super::super::core::text::Text;
 use super::super::core::text_model::{
     DEFAULT_INLINE_OBJECT_MINIMUM_CLEARANCE_EM, InlineObjectSpan, LastLineAlignment, LayoutInput,
@@ -43,6 +44,7 @@ pub struct LineVerticalGeometryStageResult {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClusterMetricDecision {
     pub range: super::super::core::geometry::TextRange,
+    #[cfg(feature = "debug-info")]
     pub source_text: Text,
     pub request: FontMetricsRequest,
     pub raw_metrics: RawFontMetrics,
@@ -457,23 +459,27 @@ pub fn line_metrics(
             extra_leading: 0.0,
         };
     }
-    let ideographic: Vec<_> = decisions
-        .iter()
-        .filter(|decision| decision.layout_metrics.metric_box == MetricBox::IdeographicEmBox)
-        .collect();
-    let source: Vec<_> = if ideographic.is_empty() {
-        decisions.iter().collect()
+    let mut has_ideographic = false;
+    let mut ideo_ascent = f32::NEG_INFINITY;
+    let mut ideo_descent = f32::NEG_INFINITY;
+    let mut all_ascent = f32::NEG_INFINITY;
+    let mut all_descent = f32::NEG_INFINITY;
+    for decision in decisions {
+        let a = decision.layout_metrics.ascent;
+        let d = decision.layout_metrics.descent;
+        all_ascent = all_ascent.max(a);
+        all_descent = all_descent.max(d);
+        if decision.layout_metrics.metric_box == MetricBox::IdeographicEmBox {
+            has_ideographic = true;
+            ideo_ascent = ideo_ascent.max(a);
+            ideo_descent = ideo_descent.max(d);
+        }
+    }
+    let (ascent, descent) = if has_ideographic {
+        (ideo_ascent, ideo_descent)
     } else {
-        ideographic
+        (all_ascent, all_descent)
     };
-    let ascent = source
-        .iter()
-        .map(|decision| decision.layout_metrics.ascent)
-        .fold(f32::NEG_INFINITY, f32::max);
-    let descent = source
-        .iter()
-        .map(|decision| decision.layout_metrics.descent)
-        .fold(f32::NEG_INFINITY, f32::max);
     let natural_height = ascent + descent;
     let height = explicit_line_height
         .unwrap_or(default_line_height)

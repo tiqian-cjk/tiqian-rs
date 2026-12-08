@@ -14,6 +14,50 @@ use crate::core::layout_model::{AutoSpaceDecisionInfo, AutoSpaceSide, Cluster, L
 use crate::core::text_model::{TextWrapMode, WhiteSpaceMode};
 use alloc::{vec, vec::Vec};
 
+const FLAG_SPACE: u8 = 1 << 0;
+const FLAG_HIDDEN: u8 = 1 << 1;
+const FLAG_HARD: u8 = 1 << 2;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ClusterMeasureEntry {
+    leading_gap: f32,
+    trailing_gap: f32,
+    source_start: crate::core::geometry::ScalarOffset,
+    source_end: crate::core::geometry::ScalarOffset,
+    flags: u8,
+}
+
+impl ClusterMeasureEntry {
+    #[inline]
+    fn is_space(self) -> bool {
+        (self.flags & FLAG_SPACE) != 0
+    }
+    #[inline]
+    fn is_hidden(self) -> bool {
+        (self.flags & FLAG_HIDDEN) != 0
+    }
+    #[inline]
+    fn is_hard(self) -> bool {
+        (self.flags & FLAG_HARD) != 0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PrefixMeasureEntry {
+    natural: f32,
+    adjusted: f32,
+    run_start: usize,
+    run_end: usize,
+    next_visible: usize,
+    previous_visible: usize,
+    tab_prefix: usize,
+    technical_capacity: f32,
+    sino_count: i32,
+    cjk_count: i32,
+    gap_count: i32,
+    source_units: i32,
+}
+
 /// 段落共享的候选测量索引。普通区间用前缀差，位置相关区间只访问其中的 Tab。
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineMeasurement {
@@ -22,26 +66,9 @@ pub struct LineMeasurement {
     pub block_indent: f32,
     pub first_line_indent: f32,
     pub interval: f32,
-    natural: Vec<f32>,
-    adjusted: Vec<f32>,
-    spaces: Vec<bool>,
-    hidden: Vec<bool>,
-    hard: Vec<bool>,
-    run_start: Vec<usize>,
-    run_end: Vec<usize>,
+    clusters: Vec<ClusterMeasureEntry>,
+    prefixes: Vec<PrefixMeasureEntry>,
     tabs: Vec<(usize, f32)>,
-    leading_gap: Vec<f32>,
-    trailing_gap: Vec<f32>,
-    next_visible: Vec<usize>,
-    previous_visible: Vec<usize>,
-    tab_prefix: Vec<usize>,
-    technical_capacity: Vec<f32>,
-    sino_count: Vec<i32>,
-    cjk_count: Vec<i32>,
-    gap_count: Vec<i32>,
-    source_units: Vec<i32>,
-    source_starts: Vec<crate::core::geometry::ScalarOffset>,
-    source_ends: Vec<crate::core::geometry::ScalarOffset>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -65,106 +92,130 @@ impl LineMeasurement {
         first_line_indent: f32,
     ) -> Self {
         let count = adjusted.len();
-        let mut result = Self {
-            mode,
-            wrap,
-            block_indent,
-            first_line_indent,
-            interval,
-            natural: vec![0.0; count + 1],
-            adjusted: vec![0.0; count + 1],
-            spaces: vec![false; count],
-            hidden: vec![false; count],
-            hard: vec![false; count],
-            run_start: vec![0; count + 1],
-            run_end: vec![count; count + 1],
-            tabs: Vec::new(),
-            leading_gap: vec![0.0; count],
-            trailing_gap: vec![0.0; count],
-            next_visible: vec![count; count + 1],
-            previous_visible: vec![count; count + 1],
-            tab_prefix: vec![0; count + 1],
-            technical_capacity: vec![0.0; count + 1],
-            sino_count: vec![0; count + 1],
-            cjk_count: vec![0; count + 1],
-            gap_count: vec![0; count + 1],
-            source_units: vec![0; count + 1],
-            source_starts: adjusted
-                .iter()
-                .map(|cluster| cluster.range.start())
-                .collect(),
-            source_ends: adjusted.iter().map(|cluster| cluster.range.end()).collect(),
-        };
-        if !decisions.is_empty() {
-            let by_range: HashMap<_, _> = adjusted
-                .iter()
-                .enumerate()
-                .map(|(i, c)| (c.range, i))
-                .collect();
+        let mut clusters: Vec<ClusterMeasureEntry> = adjusted
+            .iter()
+            .map(|cluster| ClusterMeasureEntry {
+                leading_gap: 0.0,
+                trailing_gap: 0.0,
+                source_start: cluster.range.start(),
+                source_end: cluster.range.end(),
+                flags: 0,
+            })
+            .collect();
+        let mut prefixes = vec![
+            PrefixMeasureEntry {
+                natural: 0.0,
+                adjusted: 0.0,
+                run_start: 0,
+                run_end: count,
+                next_visible: count,
+                previous_visible: count,
+                tab_prefix: 0,
+                technical_capacity: 0.0,
+                sino_count: 0,
+                cjk_count: 0,
+                gap_count: 0,
+                source_units: 0,
+            };
+            count + 1
+        ];
+        let mut tabs = Vec::new();
+        if !decisions.is_empty() && count > 0 {
             for decision in decisions {
-                if let Some(&i) = by_range.get(&decision.cluster_range) {
+                let target = decision.cluster_range;
+                let pos = adjusted.partition_point(|c| c.range.start() < target.start());
+                let mut matched = None;
+                let mut cursor = pos;
+                while cursor < count && adjusted[cursor].range.start() == target.start() {
+                    if adjusted[cursor].range == target {
+                        matched = Some(cursor);
+                    }
+                    cursor += 1;
+                }
+                if let Some(i) = matched {
                     match decision.side {
                         AutoSpaceSide::Leading => {
-                            result.leading_gap[i] += (-decision.total_reduction).max(0.0)
+                            clusters[i].leading_gap += (-decision.total_reduction).max(0.0)
                         }
                         AutoSpaceSide::Trailing => {
-                            result.trailing_gap[i] += (-decision.total_reduction).max(0.0)
+                            clusters[i].trailing_gap += (-decision.total_reduction).max(0.0)
                         }
                         AutoSpaceSide::Gap => {
-                            result.leading_gap[i] = adjusted[i].advance;
-                            result.trailing_gap[i] = adjusted[i].advance;
+                            clusters[i].leading_gap = adjusted[i].advance;
+                            clusters[i].trailing_gap = adjusted[i].advance;
                         }
                     }
                 }
             }
         }
+        let has_units = !units.is_empty();
         for (i, cluster) in adjusted.iter().enumerate() {
-            result.natural[i + 1] = result.natural[i] + natural[i].advance;
-            result.adjusted[i + 1] = result.adjusted[i] + cluster.advance;
-            if let Some(unit) = units.get(&cluster.range) {
-                result.hidden[i] = matches!(
+            prefixes[i + 1].natural = prefixes[i].natural + natural[i].advance;
+            prefixes[i + 1].adjusted = prefixes[i].adjusted + cluster.advance;
+            let mut flags = 0u8;
+            if has_units && let Some(unit) = units.get(&cluster.range) {
+                let hidden = matches!(
                     unit.action,
                     WhiteSpaceAction::Collapse | WhiteSpaceAction::Remove
                 );
-                result.spaces[i] = !result.hidden[i]
+                let space = !hidden
                     && (unit.action == WhiteSpaceAction::ToSpace
                         || matches!(unit.kind, WhiteSpaceKind::Space | WhiteSpaceKind::Tab));
-                result.hard[i] = !result.spaces[i] && !result.hidden[i];
+                let hard = !space && !hidden;
+                if hidden {
+                    flags |= FLAG_HIDDEN;
+                }
+                if space {
+                    flags |= FLAG_SPACE;
+                }
+                if hard {
+                    flags |= FLAG_HARD;
+                }
                 if unit.kind == WhiteSpaceKind::Tab && unit.action == WhiteSpaceAction::Preserve {
-                    result
-                        .tabs
-                        .push((i, tab_minimums.get(&(i as i32)).copied().unwrap_or(0.0)));
+                    tabs.push((i, tab_minimums.get(&(i as i32)).copied().unwrap_or(0.0)));
                 }
             }
-            result.run_start[i + 1] = if result.spaces[i] || result.hidden[i] || result.hard[i] {
-                result.run_start[i]
+            clusters[i].flags = flags;
+            prefixes[i + 1].run_start = if flags != 0 {
+                prefixes[i].run_start
             } else {
                 i + 1
             };
-            result.previous_visible[i + 1] = if result.hidden[i] || result.hard[i] {
-                result.previous_visible[i]
+            prefixes[i + 1].previous_visible = if (flags & (FLAG_HIDDEN | FLAG_HARD)) != 0 {
+                prefixes[i].previous_visible
             } else {
                 i
             };
-            result.tab_prefix[i + 1] = result.tabs.len();
+            prefixes[i + 1].tab_prefix = tabs.len();
         }
         for i in (0..count).rev() {
-            result.run_end[i] = if result.spaces[i] || result.hidden[i] || result.hard[i] {
-                result.run_end[i + 1]
+            let flags = clusters[i].flags;
+            prefixes[i].run_end = if flags != 0 {
+                prefixes[i + 1].run_end
             } else {
                 i
             };
-            result.next_visible[i] = if result.hidden[i] || result.hard[i] {
-                result.next_visible[i + 1]
+            prefixes[i].next_visible = if (flags & (FLAG_HIDDEN | FLAG_HARD)) != 0 {
+                prefixes[i + 1].next_visible
             } else {
                 i
             };
         }
-        result
+        Self {
+            mode,
+            wrap,
+            block_indent,
+            first_line_indent,
+            interval,
+            clusters,
+            prefixes,
+            tabs,
+        }
     }
 
     pub fn has_tabs(&self, range: IntRange) -> bool {
-        self.tab_prefix[range.last() as usize + 1] > self.tab_prefix[range.first() as usize]
+        self.prefixes[range.last() as usize + 1].tab_prefix
+            > self.prefixes[range.first() as usize].tab_prefix
     }
 
     /// 两端对齐只分配给行内有效内容，软断尾空白保留占位但不成为拉伸机会。
@@ -198,37 +249,43 @@ impl LineMeasurement {
         cjk: &HashSet<i32>,
         sino: &HashSet<i32>,
     ) -> Self {
-        self.technical_capacity.fill(0.0);
-        self.sino_count.fill(0);
-        self.cjk_count.fill(0);
-        self.gap_count.fill(0);
+        for entry in &mut self.prefixes {
+            entry.technical_capacity = 0.0;
+            entry.sino_count = 0;
+            entry.cjk_count = 0;
+            entry.gap_count = 0;
+        }
         for (&boundary, opportunity) in opportunities {
             if boundary > 0
                 && boundary as usize <= clusters.len()
                 && opportunity.tier == ProgressiveBreakTier::Whitespace
             {
-                self.technical_capacity[boundary as usize] =
+                self.prefixes[boundary as usize].technical_capacity =
                     opportunity.preceding_whitespace_stretch_capacity;
             }
         }
         for &index in sino {
             if index >= 0 && (index as usize) < clusters.len() {
-                self.sino_count[index as usize + 1] = 1;
-                self.gap_count[index as usize + 1] = 1;
+                let entry = &mut self.prefixes[index as usize + 1];
+                entry.sino_count = 1;
+                entry.gap_count = 1;
             }
         }
         for &index in cjk {
             if index >= 0 && (index as usize) < clusters.len() {
-                self.cjk_count[index as usize + 1] = 1;
-                self.gap_count[index as usize + 1] = 1;
+                let entry = &mut self.prefixes[index as usize + 1];
+                entry.cjk_count = 1;
+                entry.gap_count = 1;
             }
         }
         for (i, cluster) in clusters.iter().enumerate() {
-            self.technical_capacity[i + 1] += self.technical_capacity[i];
-            self.sino_count[i + 1] += self.sino_count[i];
-            self.cjk_count[i + 1] += self.cjk_count[i];
-            self.gap_count[i + 1] += self.gap_count[i];
-            self.source_units[i + 1] = self.source_units[i]
+            let prev = self.prefixes[i];
+            let next = &mut self.prefixes[i + 1];
+            next.technical_capacity += prev.technical_capacity;
+            next.sino_count += prev.sino_count;
+            next.cjk_count += prev.cjk_count;
+            next.gap_count += prev.gap_count;
+            next.source_units = prev.source_units
                 + if cluster.text.chars().any(char::is_whitespace) {
                     0
                 } else {
@@ -257,7 +314,7 @@ impl LineMeasurement {
         } else {
             end
         };
-        self.gap_count[last] - self.gap_count[(first + 1).min(last)]
+        self.prefixes[last].gap_count - self.prefixes[(first + 1).min(last)].gap_count
     }
 
     pub fn progressive_stats(
@@ -284,23 +341,24 @@ impl LineMeasurement {
         let capacity_end = last.saturating_sub(1).max(first);
         let units = span.map_or(0, |span| {
             let left = start.max(
-                self.source_starts
-                    .partition_point(|offset| *offset < span.start()),
+                self.clusters
+                    .partition_point(|entry| entry.source_start < span.start()),
             );
             let right = end.min(
-                self.source_ends
-                    .partition_point(|offset| *offset <= span.end()),
+                self.clusters
+                    .partition_point(|entry| entry.source_end <= span.end()),
             );
             if left < right {
-                self.source_units[right] - self.source_units[left]
+                self.prefixes[right].source_units - self.prefixes[left].source_units
             } else {
                 0
             }
         });
         (
-            self.technical_capacity[capacity_end] - self.technical_capacity[first],
-            self.sino_count[last] - self.sino_count[gap_first],
-            self.cjk_count[last] - self.cjk_count[gap_first],
+            self.prefixes[capacity_end].technical_capacity
+                - self.prefixes[first].technical_capacity,
+            self.prefixes[last].sino_count - self.prefixes[gap_first].sino_count,
+            self.prefixes[last].cjk_count - self.prefixes[gap_first].cjk_count,
             units,
         )
     }
@@ -309,13 +367,13 @@ impl LineMeasurement {
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
         let index = index as usize;
-        if index < start || index >= end || self.hidden[index] || self.hard[index] {
+        if index < start || index >= end || self.clusters[index].is_hidden() || self.clusters[index].is_hard() {
             return false;
         }
-        if (self.next_visible[start] == index
-            && self.leading_gap[index] >= self.adjusted[index + 1] - self.adjusted[index])
-            || (self.previous_visible[end] == index
-                && self.trailing_gap[index] >= self.adjusted[index + 1] - self.adjusted[index])
+        let advance = self.prefixes[index + 1].adjusted - self.prefixes[index].adjusted;
+        if (self.prefixes[start].next_visible == index && self.clusters[index].leading_gap >= advance)
+            || (self.prefixes[end].previous_visible == index
+                && self.clusters[index].trailing_gap >= advance)
         {
             return false;
         }
@@ -334,16 +392,19 @@ impl LineMeasurement {
     /// 软断点吸收隐藏 source；保留模式中的空白串仅在串尾断开。
     pub fn boundary_allowed(&self, end: i32) -> bool {
         let end = end as usize;
-        if end == self.spaces.len() {
+        if end == self.clusters.len() {
             return true;
         }
-        if self.wrap == TextWrapMode::NoWrap || self.hidden[end] || self.hard[end] {
+        if self.wrap == TextWrapMode::NoWrap
+            || self.clusters[end].is_hidden()
+            || self.clusters[end].is_hard()
+        {
             return false;
         }
         !(self.mode == WhiteSpaceMode::Preserve
             && end > 0
-            && (self.spaces[end - 1] || self.hidden[end - 1])
-            && self.spaces[end])
+            && (self.clusters[end - 1].is_space() || self.clusters[end - 1].is_hidden())
+            && self.clusters[end].is_space())
     }
 
     pub fn next_boundary(&self, end: i32, segment_end: i32) -> i32 {
@@ -379,7 +440,7 @@ impl LineMeasurement {
     pub fn justification_tab_budget(&self, range: IntRange) -> f32 {
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
-        self.tabs[self.tab_prefix[start]..self.tab_prefix[end]]
+        self.tabs[self.prefixes[start].tab_prefix..self.prefixes[end].tab_prefix]
             .iter()
             .map(|_| self.interval * 2.0)
             .sum()
@@ -392,10 +453,11 @@ impl LineMeasurement {
         }
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
-        let mut tab = self.tab_prefix[start];
+        let mut tab = self.prefixes[start].tab_prefix;
+        let end_tab = self.prefixes[end].tab_prefix;
         let mut pen = self.indent(start);
         for index in start..end {
-            if tab < self.tab_prefix[end] && self.tabs[tab].0 == index {
+            if tab < end_tab && self.tabs[tab].0 == index {
                 pen += self.tab_advance(pen, self.tabs[tab].1);
                 tab += 1;
             } else {
@@ -412,11 +474,12 @@ impl LineMeasurement {
         }
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
-        let mut tab = self.tab_prefix[start];
+        let mut tab = self.prefixes[start].tab_prefix;
+        let end_tab = self.prefixes[end].tab_prefix;
         let mut pen = self.indent(start);
         for (offset, cluster) in clusters[start..end].iter_mut().enumerate() {
             let index = start + offset;
-            if tab < self.tab_prefix[end] && self.tabs[tab].0 == index {
+            if tab < end_tab && self.tabs[tab].0 == index {
                 cluster.advance = self.tab_advance(pen, self.tabs[tab].1);
                 tab += 1;
             }
@@ -440,7 +503,7 @@ impl LineMeasurement {
         }
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
-        let tail = self.run_start[end].max(start);
+        let tail = self.prefixes[end].run_start.max(start);
         let trailing: f32 = advances[tail..end].iter().copied().sum();
         if reason == LineEndReason::AutoWrap {
             trailing
@@ -466,7 +529,7 @@ impl LineMeasurement {
         }
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
-        let tail = self.run_start[end].max(start);
+        let tail = self.prefixes[end].run_start.max(start);
         let trailing: f32 = clusters[tail..end]
             .iter()
             .map(|cluster| cluster.advance)
@@ -497,8 +560,8 @@ impl LineMeasurement {
         }
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
-        for index in (self.run_start[end].max(start)..end).rev() {
-            if !self.spaces[index] || hanging <= 0.0 {
+        for index in (self.prefixes[end].run_start.max(start)..end).rev() {
+            if !self.clusters[index].is_space() || hanging <= 0.0 {
                 continue;
             }
             let occupied_advance = clusters[index].advance;
@@ -525,25 +588,27 @@ impl LineMeasurement {
         natural: bool,
         allocations: &[PushInAllocation],
     ) -> f32 {
-        let prefix = if natural {
-            &self.natural
-        } else {
-            &self.adjusted
+        let prefix_val = |idx: usize| {
+            if natural {
+                self.prefixes[idx].natural
+            } else {
+                self.prefixes[idx].adjusted
+            }
         };
         let mut cursor = start;
-        let first = self.next_visible[start];
+        let first = self.prefixes[start].next_visible;
         let mut width = if !natural && first < end {
-            -self.leading_gap[first]
+            -self.clusters[first].leading_gap
         } else {
             0.0
         };
         let mut allocation_cursor = 0;
-        let first_tab = self.tab_prefix[start];
+        let first_tab = self.prefixes[start].tab_prefix;
         for &(tab, minimum) in &self.tabs[first_tab..] {
             if tab >= end {
                 break;
             }
-            width += prefix[tab] - prefix[cursor];
+            width += prefix_val(tab) - prefix_val(cursor);
             while allocation_cursor < allocations.len()
                 && allocations[allocation_cursor].cluster_index < tab as i32
             {
@@ -556,7 +621,7 @@ impl LineMeasurement {
             width += self.tab_advance(self.indent(start) + width, minimum);
             cursor = tab + 1;
         }
-        width += prefix[end] - prefix[cursor];
+        width += prefix_val(end) - prefix_val(cursor);
         for allocation in &allocations[allocation_cursor..] {
             if allocation.cluster_index >= cursor as i32 && allocation.cluster_index < end as i32 {
                 width -= allocation.shrink;
@@ -566,7 +631,10 @@ impl LineMeasurement {
     }
 
     fn edges(&self, start: usize, end: usize) -> (usize, usize) {
-        (self.run_end[start].min(end), self.run_start[end].max(start))
+        (
+            self.prefixes[start].run_end.min(end),
+            self.prefixes[end].run_start.max(start),
+        )
     }
 
     /// 每个 tier 内用同一个容量比例；跨 Tab 时斜率归零，并记录下一次跳站事件。
@@ -586,23 +654,23 @@ impl LineMeasurement {
             }
         };
         let mut cursor = start;
-        let first = self.next_visible[start];
+        let first = self.prefixes[start].next_visible;
         let mut width = if first < end {
-            -self.leading_gap[first]
+            -self.clusters[first].leading_gap
         } else {
             0.0
         };
         let mut slope = 0.0;
         let mut next_event = f32::INFINITY;
-        let first_tab = self.tab_prefix[start];
+        let first_tab = self.prefixes[start].tab_prefix;
         for &(tab, minimum) in &self.tabs[first_tab..] {
             if tab >= end {
                 break;
             }
             let before = prefix_at(cursor);
             let after = prefix_at(tab);
-            width += self.adjusted[tab]
-                - self.adjusted[cursor]
+            width += self.prefixes[tab].adjusted
+                - self.prefixes[cursor].adjusted
                 - (after.0 - before.0)
                 - factor * (after.1 - before.1);
             slope -= after.1 - before.1;
@@ -637,8 +705,8 @@ impl LineMeasurement {
         }
         let before = prefix_at(cursor);
         let after = prefix_at(end);
-        width += self.adjusted[end]
-            - self.adjusted[cursor]
+        width += self.prefixes[end].adjusted
+            - self.prefixes[cursor].adjusted
             - (after.0 - before.0)
             - factor * (after.1 - before.1);
         slope -= after.1 - before.1;
@@ -674,9 +742,9 @@ impl LineMeasurement {
         };
         // 自动间距是否位于行末由完整有效行决定，正文后的保留空白会阻止其成为行边间距。
         let edge_end = if collapse { measured_end } else { end };
-        let last = self.previous_visible[edge_end];
+        let last = self.prefixes[edge_end].previous_visible;
         let edge_gap = if last < edge_end {
-            self.trailing_gap[last]
+            self.clusters[last].trailing_gap
         } else {
             0.0
         };
@@ -802,9 +870,9 @@ impl LineMeasurement {
         } else {
             self.width(start, end, false, allocations)
         };
-        let last = self.previous_visible[if collapse { tail.max(head) } else { end }];
+        let last = self.prefixes[if collapse { tail.max(head) } else { end }].previous_visible;
         if last < end && last >= start {
-            adjusted -= self.trailing_gap[last].min(adjusted.max(0.0));
+            adjusted -= self.clusters[last].trailing_gap.min(adjusted.max(0.0));
         }
         if self.mode == WhiteSpaceMode::Preserve && self.wrap == TextWrapMode::Wrap {
             let trailing = self.width(start, end, false, allocations)
@@ -831,19 +899,19 @@ impl LineMeasurement {
         let (head, tail) = self.edges(start, end);
         let mut result = Vec::new();
         let mut cursor = start;
-        let first = self.next_visible[start];
+        let first = self.prefixes[start].next_visible;
         let mut pen = self.indent(start)
             - if first < end {
-                self.leading_gap[first]
+                self.clusters[first].leading_gap
             } else {
                 0.0
             };
         let mut allocation_cursor = 0;
-        for &(tab, minimum) in &self.tabs[self.tab_prefix[start]..] {
+        for &(tab, minimum) in &self.tabs[self.prefixes[start].tab_prefix..] {
             if tab >= end {
                 break;
             }
-            pen += self.adjusted[tab] - self.adjusted[cursor];
+            pen += self.prefixes[tab].adjusted - self.prefixes[cursor].adjusted;
             while allocation_cursor < allocations.len()
                 && allocations[allocation_cursor].cluster_index < tab as i32
             {
@@ -884,7 +952,7 @@ impl LineMeasurement {
         let head_end = if collapse { head } else { start };
         let tail_start = tail.max(head_end);
         for i in (start..head_end).chain(tail_start..end).rev() {
-            if collapse && (i < head || i >= tail) && self.spaces[i] {
+            if collapse && (i < head || i >= tail) && self.clusters[i].is_space() {
                 result.push(LineWhiteSpaceAdjustment {
                     cluster_index: i as i32,
                     action: if i < head {
@@ -895,7 +963,7 @@ impl LineMeasurement {
                     occupied_advance: 0.0,
                     hanging_advance: 0.0,
                 });
-            } else if i >= tail && self.spaces[i] && hanging > 0.0 {
+            } else if i >= tail && self.clusters[i].is_space() && hanging > 0.0 {
                 while tab_record > 0 && result[tab_record - 1].cluster_index > i as i32 {
                     tab_record -= 1;
                 }
@@ -915,7 +983,7 @@ impl LineMeasurement {
                 {
                     result[tab_record - 1].occupied_advance
                 } else {
-                    self.adjusted[i + 1] - self.adjusted[i] - shrink
+                    self.prefixes[i + 1].adjusted - self.prefixes[i].adjusted - shrink
                 };
                 let amount = hanging.min(occupied);
                 hanging -= amount;
@@ -931,23 +999,25 @@ impl LineMeasurement {
                 });
             }
         }
-        let first = self.next_visible[if collapse { head } else { start }];
-        let last = self.previous_visible[if collapse { tail.max(head) } else { end }];
-        if first < end && self.leading_gap[first] > 0.0 {
+        let first = self.prefixes[if collapse { head } else { start }].next_visible;
+        let last = self.prefixes[if collapse { tail.max(head) } else { end }].previous_visible;
+        if first < end && self.clusters[first].leading_gap > 0.0 {
             result.push(LineWhiteSpaceAdjustment {
                 cluster_index: first as i32,
                 action: LineWhiteSpaceAction::RemoveAutoSpaceStart,
-                occupied_advance: self.leading_gap[first],
+                occupied_advance: self.clusters[first].leading_gap,
                 hanging_advance: 0.0,
             });
         }
-        if last >= start && last < end && self.trailing_gap[last] > 0.0 {
+        if last >= start && last < end && self.clusters[last].trailing_gap > 0.0 {
             let amount = if first == last {
-                (self.adjusted[last + 1] - self.adjusted[last] - self.leading_gap[last])
+                (self.prefixes[last + 1].adjusted
+                    - self.prefixes[last].adjusted
+                    - self.clusters[last].leading_gap)
                     .max(0.0)
-                    .min(self.trailing_gap[last])
+                    .min(self.clusters[last].trailing_gap)
             } else {
-                self.trailing_gap[last]
+                self.clusters[last].trailing_gap
             };
             if amount > 0.0 {
                 result.push(LineWhiteSpaceAdjustment {

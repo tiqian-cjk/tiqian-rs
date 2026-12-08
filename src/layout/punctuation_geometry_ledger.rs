@@ -93,17 +93,53 @@ impl PunctuationGeometryLedger {
         )
     }
 
-    /// 直接共享 `ShapedPrep` 内的 `natural_clusters`，避免为构造账本而克隆整段 `Cluster`。
-    pub(crate) fn from_shaped_prep(
-        shaped_prep: Arc<ShapedPrep>,
+    /// 直接共享 `ShapedPrep` 预构建的标点几何与初始预算，避免每次布局重跑 `build_geometries` 与 `consume_spacing`。
+    pub(crate) fn from_shaped_prep(shaped_prep: Arc<ShapedPrep>) -> Self {
+        let geometries = shaped_prep.punctuation_geometries.clone();
+        let budgets = shaped_prep.punctuation_budgets.clone();
+        Self {
+            natural_clusters: SharedClusters::Shaped(shaped_prep),
+            geometries,
+            budgets,
+            justification_delta_by_cluster: HashMap::new(),
+            raw_edge_trim_by_cluster: HashMap::new(),
+            ruby_spread_by_cluster: HashMap::new(),
+            inline_box_advance_by_cluster: HashMap::new(),
+            attached_inline_trailing_glue_by_cluster: HashMap::new(),
+        }
+    }
+
+    /// 预计算与行宽无关的标点几何表与初始压缩后预算，供 `ShapedPrep` 缓存复用。
+    pub(crate) fn build_base_state(
+        natural_clusters: &[Cluster],
         punctuation_atoms: &[PunctuationAtom],
         spacing_plan: &PunctuationSpacingCompressionResult,
-    ) -> Self {
-        Self::from_shared(
-            SharedClusters::Shaped(shaped_prep),
-            punctuation_atoms,
-            spacing_plan,
-        )
+    ) -> (
+        Arc<HashMap<i32, PunctuationClusterGeometry>>,
+        HashMap<i32, GlueBudget>,
+    ) {
+        let geometries = build_geometries(natural_clusters, punctuation_atoms);
+        let initial_budgets: HashMap<i32, GlueBudget> = geometries
+            .iter()
+            .map(|(i, g)| {
+                (
+                    *i,
+                    GlueBudget {
+                        leading_natural: g.leading_glue_natural,
+                        leading_consumed: g.leading_glue_initially_consumed,
+                        trailing_natural: g.trailing_glue_natural,
+                        trailing_consumed: g.trailing_glue_initially_consumed,
+                    },
+                )
+            })
+            .collect();
+        let budgets = consume_by_range(
+            &initial_budgets,
+            natural_clusters,
+            &geometries,
+            &spacing_plan.adjustments,
+        );
+        (Arc::new(geometries), budgets)
     }
 
     fn from_shared(
@@ -151,15 +187,19 @@ impl PunctuationGeometryLedger {
         }
     }
     pub fn resolve_clusters(&self) -> Vec<Cluster> {
+        let has_geometries = !self.geometries.is_empty();
         self.natural_clusters
             .iter()
             .enumerate()
             .map(|(i, c)| {
                 let resolved = self.resolved_advance(i as i32, c);
-                let shift = self
-                    .geometries
-                    .get(&(i as i32))
-                    .map_or(0., |g| g.glyph_inline_shift);
+                let shift = if has_geometries {
+                    self.geometries
+                        .get(&(i as i32))
+                        .map_or(0., |g| g.glyph_inline_shift)
+                } else {
+                    0.
+                };
                 if resolved == c.advance && shift == 0. {
                     c.clone()
                 } else {
@@ -482,76 +522,74 @@ impl PunctuationGeometryLedger {
         })
     }
     pub fn to_decision_info(&self) -> Vec<ClusterGeometryDecisionInfo> {
-        self.natural_clusters
-            .iter()
-            .enumerate()
-            .filter_map(|(index, cluster)| {
-                let i = index as i32;
-                let g = self.geometries.get(&i)?;
-                let b = self.budgets[&i];
-                Some(ClusterGeometryDecisionInfo {
-                    range: g.range,
-                    base_advance: g.base_advance,
-                    body_width: g.body_width,
-                    leading_glue_natural: b.leading_natural,
-                    leading_glue_consumed: b.leading_consumed,
-                    trailing_glue_natural: b.trailing_natural,
-                    trailing_glue_consumed: b.trailing_consumed,
-                    justification_delta: self
-                        .justification_delta_by_cluster
-                        .get(&i)
-                        .copied()
-                        .unwrap_or(0.),
-                    ruby_spread: self.ruby_spread_by_cluster.get(&i).copied().unwrap_or(0.),
-                    glyph_inline_shift: g.glyph_inline_shift,
-                    resolved_advance: self.resolved_advance(i, cluster),
-                    source: "PunctuationGeometryLedger",
-                    reason: g.reason,
-                    #[cfg(feature = "debug-info")]
-                    debug: ClusterGeometryDebugInfo {
-                        source_text: cluster.text.clone(),
-                        display_text: cluster.display_text.clone(),
-                        glyph_placement_reason: g.glyph_placement_reason.clone(),
-                    },
-                })
-            })
-            .collect()
+        if self.geometries.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(self.geometries.len());
+        for (index, cluster) in self.natural_clusters.iter().enumerate() {
+            let i = index as i32;
+            let Some(g) = self.geometries.get(&i) else {
+                continue;
+            };
+            let b = self.budgets[&i];
+            out.push(ClusterGeometryDecisionInfo {
+                range: g.range,
+                base_advance: g.base_advance,
+                body_width: g.body_width,
+                leading_glue_natural: b.leading_natural,
+                leading_glue_consumed: b.leading_consumed,
+                trailing_glue_natural: b.trailing_natural,
+                trailing_glue_consumed: b.trailing_consumed,
+                justification_delta: map_f32(&self.justification_delta_by_cluster, i),
+                ruby_spread: map_f32(&self.ruby_spread_by_cluster, i),
+                glyph_inline_shift: g.glyph_inline_shift,
+                resolved_advance: self.resolved_advance(i, cluster),
+                source: "PunctuationGeometryLedger",
+                reason: g.reason,
+                #[cfg(feature = "debug-info")]
+                debug: ClusterGeometryDebugInfo {
+                    source_text: cluster.text.clone(),
+                    display_text: cluster.display_text.clone(),
+                    glyph_placement_reason: g.glyph_placement_reason.clone(),
+                },
+            });
+        }
+        out
     }
     /// 产出运行时消费的 cluster 几何。
     ///
     /// 与 `to_decision_info()` 各自独立：后者带 `source_text`、`display_text`、
     /// `glyph_placement_reason`、`reason` 等诊断字段，这里只保留几何数值。
     pub fn to_resolved_geometry(&self) -> Vec<ResolvedClusterGeometry> {
-        self.natural_clusters
-            .iter()
-            .enumerate()
-            .filter_map(|(index, cluster)| {
-                let i = index as i32;
-                let g = self.geometries.get(&i)?;
-                let b = self.budgets[&i];
-                Some(ResolvedClusterGeometry {
-                    range: g.range,
-                    base_advance: g.base_advance,
-                    body_width: g.body_width,
-                    leading_glue: GlueSpan {
-                        natural: b.leading_natural,
-                        consumed: b.leading_consumed,
-                    },
-                    trailing_glue: GlueSpan {
-                        natural: b.trailing_natural,
-                        consumed: b.trailing_consumed,
-                    },
-                    justification_delta: self
-                        .justification_delta_by_cluster
-                        .get(&i)
-                        .copied()
-                        .unwrap_or(0.),
-                    ruby_spread: self.ruby_spread_by_cluster.get(&i).copied().unwrap_or(0.),
-                    glyph_inline_shift: g.glyph_inline_shift,
-                    resolved_advance: self.resolved_advance(i, cluster),
-                })
-            })
-            .collect()
+        if self.geometries.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(self.geometries.len());
+        for (index, cluster) in self.natural_clusters.iter().enumerate() {
+            let i = index as i32;
+            let Some(g) = self.geometries.get(&i) else {
+                continue;
+            };
+            let b = self.budgets[&i];
+            out.push(ResolvedClusterGeometry {
+                range: g.range,
+                base_advance: g.base_advance,
+                body_width: g.body_width,
+                leading_glue: GlueSpan {
+                    natural: b.leading_natural,
+                    consumed: b.leading_consumed,
+                },
+                trailing_glue: GlueSpan {
+                    natural: b.trailing_natural,
+                    consumed: b.trailing_consumed,
+                },
+                justification_delta: map_f32(&self.justification_delta_by_cluster, i),
+                ruby_spread: map_f32(&self.ruby_spread_by_cluster, i),
+                glyph_inline_shift: g.glyph_inline_shift,
+                resolved_advance: self.resolved_advance(i, cluster),
+            });
+        }
+        out
     }
     fn consume_spacing(mut self, plan: &PunctuationSpacingCompressionResult) -> Self {
         self.budgets = consume_by_range(
@@ -563,37 +601,26 @@ impl PunctuationGeometryLedger {
         self
     }
     fn resolved_advance(&self, i: i32, c: &Cluster) -> f32 {
-        let raw = self.raw_edge_trim_by_cluster.get(&i).copied().unwrap_or(0.);
-        let spread = self.ruby_spread_by_cluster.get(&i).copied().unwrap_or(0.);
-        let Some(g) = self.geometries.get(&i) else {
+        let raw = map_f32(&self.raw_edge_trim_by_cluster, i);
+        let spread = map_f32(&self.ruby_spread_by_cluster, i);
+        let geometry = if self.geometries.is_empty() {
+            None
+        } else {
+            self.geometries.get(&i)
+        };
+        let Some(g) = geometry else {
             return (c.advance
-                + self
-                    .justification_delta_by_cluster
-                    .get(&i)
-                    .copied()
-                    .unwrap_or(0.)
+                + map_f32(&self.justification_delta_by_cluster, i)
                 + spread
-                + self
-                    .attached_inline_trailing_glue_by_cluster
-                    .get(&i)
-                    .copied()
-                    .unwrap_or(0.)
+                + map_f32(&self.attached_inline_trailing_glue_by_cluster, i)
                 - raw)
                 .max(0.);
         };
-        let inline = self
-            .inline_box_advance_by_cluster
-            .get(&i)
-            .copied()
-            .unwrap_or(0.);
+        let inline = map_f32(&self.inline_box_advance_by_cluster, i);
         let Some(b) = self.budgets.get(&i) else {
             return (g.body_width
                 + inline
-                + self
-                    .justification_delta_by_cluster
-                    .get(&i)
-                    .copied()
-                    .unwrap_or(0.)
+                + map_f32(&self.justification_delta_by_cluster, i)
                 + spread
                 - raw)
                 .max(0.);
@@ -601,19 +628,11 @@ impl PunctuationGeometryLedger {
         (g.body_width
             + b.leading_remaining()
             + b.trailing_remaining()
-            + self
-                .justification_delta_by_cluster
-                .get(&i)
-                .copied()
-                .unwrap_or(0.)
+            + map_f32(&self.justification_delta_by_cluster, i)
             + spread
             - raw
             + inline
-            + self
-                .attached_inline_trailing_glue_by_cluster
-                .get(&i)
-                .copied()
-                .unwrap_or(0.))
+            + map_f32(&self.attached_inline_trailing_glue_by_cluster, i))
         .max(0.)
     }
     fn is_mandatory_break(&self, index: i32) -> bool {
@@ -623,6 +642,15 @@ impl PunctuationGeometryLedger {
             && c.display_text.is_empty()
     }
 }
+#[inline]
+fn map_f32(map: &HashMap<i32, f32>, key: i32) -> f32 {
+    if map.is_empty() {
+        0.
+    } else {
+        map.get(&key).copied().unwrap_or(0.)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct AttachedInlinePunctuationBoundaryResult {
     pub geometry: PunctuationGeometryLedger,

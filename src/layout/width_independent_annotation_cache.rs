@@ -167,6 +167,8 @@ pub struct WidthIndependentParagraphAnnotation {
     pub ruby_font_geometry_by_span: HashMap<RubySpan, RubyFontGeometry>,
     pub base_shaping_stage: ParagraphShapingStageResult,
     pub base_glyph_indexes: ShapedGlyphIndexes,
+    /// 触发动态重塑的最小行宽阈值：仅当 `measure < 该阈值` 或存在 `rejected` 时才需重跑 `shape_paragraph`。
+    pub(crate) dynamic_shaping_width_threshold: f32,
     pub(crate) bopomofo_shapes: Option<Arc<BopomofoShapeCache>>,
     /// 缓存未指定任何文字不自动加间距时的准备结果。
     pub(crate) shaped_prep_memo: OnceBox<Arc<ShapedPrep>>,
@@ -630,6 +632,35 @@ pub fn prepare_width_independent_annotation(
         );
     }
     let base_glyph_indexes = build_shaped_glyph_indexes(&base);
+    // 预计算会触发按 measure 重塑的最大片段/技术断行 span 宽度，避免未超宽段落每帧绕过缓存重塑。
+    let mut dynamic_shaping_width_threshold: f32 = base
+        .shaping_results
+        .iter()
+        .map(|result| {
+            result
+                .clusters
+                .iter()
+                .map(|cluster| cluster.advance)
+                .sum::<f32>()
+        })
+        .fold(0.0, f32::max);
+    for span in input
+        .content
+        .line_break_spans
+        .iter()
+        .filter(|span| span.policy == LineBreakPolicy::ProgressiveTechnical)
+    {
+        let span_advance: f32 = base
+            .shaping_results
+            .iter()
+            .flat_map(|result| &result.clusters)
+            .filter(|cluster| {
+                cluster.range.start() < span.range.end() && cluster.range.end() > span.range.start()
+            })
+            .map(|cluster| cluster.advance)
+            .sum();
+        dynamic_shaping_width_threshold = dynamic_shaping_width_threshold.max(span_advance);
+    }
     let bopomofo_shapes: BopomofoShapeCache = input
         .ruby_spans
         .iter()
@@ -658,6 +689,7 @@ pub fn prepare_width_independent_annotation(
         ruby_font_geometry_by_span: ruby_geometry,
         base_shaping_stage: base,
         base_glyph_indexes,
+        dynamic_shaping_width_threshold,
         bopomofo_shapes: (!bopomofo_shapes.is_empty()).then(|| Arc::new(bopomofo_shapes)),
         shaped_prep_memo: OnceBox::new(),
     }
@@ -774,24 +806,8 @@ pub(crate) fn build_layout_prep(
     let measure_em = measure / font_size;
     let resolved_kinsoku = annotation.clreq_profile.kinsoku_mode.resolve(measure_em);
     let kinsoku_rule = ClreqKinsokuRule::new(resolved_kinsoku.level);
-    let needs_dynamic = !rejected.is_empty()
-        || input
-            .content
-            .line_break_spans
-            .iter()
-            .any(|span| span.policy == LineBreakPolicy::ProgressiveTechnical)
-        || annotation
-            .base_shaping_stage
-            .shaping_results
-            .iter()
-            .any(|result| {
-                result
-                    .clusters
-                    .iter()
-                    .map(|cluster| cluster.advance)
-                    .sum::<f32>()
-                    > measure
-            });
+    let needs_dynamic =
+        !rejected.is_empty() || annotation.dynamic_shaping_width_threshold > measure;
     let emphasis = |offset: ScalarOffset| {
         input.decorations.iter().any(|decoration| {
             decoration.kind == DecorationKind::Emphasis
@@ -1278,6 +1294,8 @@ fn build_shaped_prep(
                 .inline_attachment_at(cluster.range.start())
         })
         .collect();
+    let (punctuation_geometries, punctuation_budgets) =
+        PunctuationGeometryLedger::build_base_state(natural, &atoms, &spacing_plan);
     ShapedPrep {
         east_asian_spacing_edges,
         auto_space_decisions,
@@ -1291,9 +1309,12 @@ fn build_shaped_prep(
         cluster_roles,
         punctuation_atoms: atoms,
         spacing_plan,
+        punctuation_geometries,
+        punctuation_budgets,
         ruby_and_bopomofo_spread: ruby_spread,
         natural_inline_attachments: natural_attachments,
         boundary_memo: cache_boundaries.then(|| Arc::new(once_cell::race::OnceBox::new())),
+        metric_memo: cache_boundaries.then(|| Arc::new(once_cell::race::OnceBox::new())),
     }
 }
 
@@ -1404,15 +1425,10 @@ fn finish_layout_prep(
             ZeroWidthBreakDecisionInfo::new(cluster.range, cluster.text.clone(), index as i32)
         })
         .collect();
-    let atoms = &shaped_prep.punctuation_atoms;
-    let punctuation_base = PunctuationGeometryLedger::from_shaped_prep(
-        shaped_prep.clone(),
-        atoms,
-        &shaped_prep.spacing_plan,
-    )
-    .with_inline_box_advances(&shaped_prep.inline_box_advances)
-    .with_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread)
-    .with_raw_edge_trims(&separator_trims);
+    let punctuation_base = PunctuationGeometryLedger::from_shaped_prep(shaped_prep.clone())
+        .with_inline_box_advances(&shaped_prep.inline_box_advances)
+        .with_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread)
+        .with_raw_edge_trims(&separator_trims);
     let attached_punctuation_boundary = punctuation_base
         .resolve_attached_inline_punctuation_boundaries(
             &shaped_prep.natural_inline_attachments,

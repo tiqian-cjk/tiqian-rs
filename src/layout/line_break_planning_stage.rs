@@ -41,7 +41,8 @@ use super::progressive_break_decisions::{
     ProgressiveBreakOpportunity, ProgressiveBreakTier, ShrinkOpportunity, UnbreakableRanges,
 };
 use super::punctuation_geometry_ledger::{
-    AttachedInlinePunctuationBoundaryResult, PunctuationGeometryLedger,
+    AttachedInlinePunctuationBoundaryResult, GlueBudget, PunctuationClusterGeometry,
+    PunctuationGeometryLedger,
 };
 use super::punctuation_geometry_stage::{
     ContextualKinsoku, InlineObjectAttachedMark, attached_ascii_point_mark_kinsoku,
@@ -143,9 +144,15 @@ pub struct ShapedPrep {
     pub cluster_roles: Vec<FontRole>,
     pub punctuation_atoms: Vec<PunctuationAtom>,
     pub spacing_plan: PunctuationSpacingCompressionResult,
+    /// 与行宽无关的标点几何表缓存，供 `PunctuationGeometryLedger` 直接共享。
+    pub(crate) punctuation_geometries: Arc<HashMap<i32, PunctuationClusterGeometry>>,
+    /// 经标点压缩后的初始胶水预算缓存。
+    pub(crate) punctuation_budgets: HashMap<i32, GlueBudget>,
     pub ruby_and_bopomofo_spread: HashMap<i32, f32>,
     pub natural_inline_attachments: Vec<InlineAttachment>,
     pub(crate) boundary_memo: Option<Arc<once_cell::race::OnceBox<PlanningBoundaryData>>>,
+    /// 缓存宽度无关的按簇度量决策索引映射（仅依赖自然簇与字体解析 range）。
+    pub(crate) metric_memo: Option<Arc<once_cell::race::OnceBox<Arc<Vec<Option<usize>>>>>>,
 }
 
 pub(crate) struct PlanningBoundaryData {
@@ -193,6 +200,7 @@ impl core::ops::DerefMut for ParagraphLayoutPrep {
     fn deref_mut(&mut self) -> &mut Self::Target {
         let shaped = Arc::make_mut(&mut self.shaped_prep);
         shaped.boundary_memo = None;
+        shaped.metric_memo = None;
         shaped
     }
 }
@@ -373,9 +381,9 @@ fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
 
 #[derive(Clone, Debug)]
 pub struct LineBreakPlanningStageResult {
-    pub metric_decisions: Vec<ClusterMetricDecision>,
+    pub metric_decisions: Arc<Vec<ClusterMetricDecision>>,
     /// 按自然簇顺序指向本次布局的度量决策。
-    pub metric_decision_index_by_cluster: Vec<Option<usize>>,
+    pub metric_decision_index_by_cluster: Arc<Vec<Option<usize>>>,
     pub base_ascent: f32,
     pub base_descent: f32,
     pub base_box_descent: f32,
@@ -438,65 +446,114 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         uncached_boundary_data = paragraph_boundary_data(prep);
         &uncached_boundary_data
     };
+    // 单次布局内按 (face, font_size, role) 去重查询 metrics，既保持每次 relayout 刷新
+    // font_backend.metrics() 的语义，又避免同一段内对相同字体重复查询与克隆 locale。
+    let mut local_metric_cache: Vec<(
+        super::super::core::font_face::FontFaceId,
+        u32,
+        FontRole,
+        super::super::font::font_policy::RawFontMetrics,
+        super::super::font::font_policy::LayoutFontMetrics,
+    )> = Vec::new();
     let mut metric_decisions = Vec::with_capacity(prep.font_resolutions.len());
     prep.for_each_sorted_font_resolution(|resolution| {
-        let metric_request = FontMetricsRequest::new(
-            resolution.face.clone(),
-            prep.style_lookup.font_size_at(resolution.range.start()),
-            resolution.role,
-            prep.input.text_style.locale.clone(),
-        );
-        let raw_metrics = request.font_backend.metrics(&metric_request);
-        let normalization_input = FontMetricsNormalizationInput {
-            request: metric_request,
-            raw_metrics,
+        let font_size = prep.style_lookup.font_size_at(resolution.range.start());
+        let font_size_bits = font_size.to_bits();
+        let (request_val, raw_metrics, layout_metrics) = if let Some((_, _, _, raw, layout)) =
+            local_metric_cache.iter().find(|(face, size_bits, role, _, _)| {
+                *size_bits == font_size_bits
+                    && *role == resolution.role
+                    && *face == resolution.face
+            }) {
+            #[cfg(feature = "debug-info")]
+            let locale = prep.input.text_style.locale.clone();
+            #[cfg(not(feature = "debug-info"))]
+            let locale = String::new();
+            (
+                FontMetricsRequest::new(resolution.face.clone(), font_size, resolution.role, locale),
+                *raw,
+                layout.clone(),
+            )
+        } else {
+            let metric_request = FontMetricsRequest::new(
+                resolution.face.clone(),
+                font_size,
+                resolution.role,
+                prep.input.text_style.locale.clone(),
+            );
+            let raw_metrics = request.font_backend.metrics(&metric_request);
+            let normalization_input = FontMetricsNormalizationInput {
+                request: metric_request,
+                raw_metrics,
+            };
+            let layout_metrics = request
+                .font_metrics_normalizer
+                .normalize(&normalization_input);
+            local_metric_cache.push((
+                resolution.face.clone(),
+                font_size_bits,
+                resolution.role,
+                raw_metrics,
+                layout_metrics.clone(),
+            ));
+            (normalization_input.request, raw_metrics, layout_metrics)
         };
-        let layout_metrics = request
-            .font_metrics_normalizer
-            .normalize(&normalization_input);
         metric_decisions.push(ClusterMetricDecision {
             range: resolution.range,
+            #[cfg(feature = "debug-info")]
             source_text: prep.text.slice_text(resolution.range),
-            request: normalization_input.request,
+            request: request_val,
             raw_metrics,
             layout_metrics,
         });
     });
-    let base_metrics: Vec<_> = metric_decisions
-        .iter()
-        .filter(|decision| {
-            decision.layout_metrics.metric_box
-                == super::super::font::font_metrics::MetricBox::IdeographicEmBox
-        })
-        .collect();
-    let base_metric_source: Vec<_> = if base_metrics.is_empty() {
-        metric_decisions.iter().collect()
-    } else {
-        base_metrics
-    };
-    let base_ascent = base_metric_source
-        .iter()
-        .map(|decision| decision.layout_metrics.ascent)
-        .fold(None, |maximum: Option<f32>, value| {
-            Some(maximum.map_or(value, |current| current.max(value)))
-        })
+    let mut has_ideographic = false;
+    let mut ideo_ascent: Option<f32> = None;
+    let mut ideo_descent: Option<f32> = None;
+    let mut all_ascent: Option<f32> = None;
+    let mut all_descent: Option<f32> = None;
+    let mut base_box_descent: Option<f32> = None;
+    for decision in &metric_decisions {
+        let a = decision.layout_metrics.ascent;
+        let d = decision.layout_metrics.descent;
+        all_ascent = Some(all_ascent.map_or(a, |cur| cur.max(a)));
+        all_descent = Some(all_descent.map_or(d, |cur| cur.max(d)));
+        if decision.layout_metrics.metric_box
+            == super::super::font::font_metrics::MetricBox::IdeographicEmBox
+        {
+            has_ideographic = true;
+            ideo_ascent = Some(ideo_ascent.map_or(a, |cur| cur.max(a)));
+            ideo_descent = Some(ideo_descent.map_or(d, |cur| cur.max(d)));
+            if base_box_descent.is_none() && decision.request.font_size == prep.font_size {
+                base_box_descent = Some(d);
+            }
+        }
+    }
+    let base_ascent = (if has_ideographic { ideo_ascent } else { all_ascent })
         .unwrap_or(prep.font_size * CJK_FACE_ASCENT_FALLBACK_EM);
-    let base_descent = base_metric_source
-        .iter()
-        .map(|decision| decision.layout_metrics.descent)
-        .fold(None, |maximum: Option<f32>, value| {
-            Some(maximum.map_or(value, |current| current.max(value)))
-        })
+    let base_descent = (if has_ideographic { ideo_descent } else { all_descent })
         .unwrap_or(prep.font_size * CJK_FACE_DESCENT_FALLBACK_EM);
-    let base_box_descent = metric_decisions
-        .iter()
-        .find(|decision| {
-            decision.layout_metrics.metric_box
-                == super::super::font::font_metrics::MetricBox::IdeographicEmBox
-                && decision.request.font_size == prep.font_size
+    let base_box_descent = base_box_descent.unwrap_or(base_descent);
+    let metric_decision_index_by_cluster = if Arc::as_ptr(&prep.font_resolutions) as usize
+        == prep.sorted_font_resolutions_source
+        && let Some(memo) = &prep.shaped_prep.metric_memo
+    {
+        memo.get_or_init(|| {
+            alloc::boxed::Box::new(Arc::new(containing_items(
+                &prep.natural_clusters,
+                &metric_decisions,
+                |decision| decision.range,
+            )))
         })
-        .map(|decision| decision.layout_metrics.descent)
-        .unwrap_or(base_descent);
+        .clone()
+    } else {
+        Arc::new(containing_items(
+            &prep.natural_clusters,
+            &metric_decisions,
+            |decision| decision.range,
+        ))
+    };
+    let metric_decisions = Arc::new(metric_decisions);
     let ruby_extent = prep
         .ruby_font_geometry_by_span
         .values()
@@ -514,10 +571,6 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         default_body_line_height,
         interlinear_spacing_floor,
     );
-    let metric_decision_index_by_cluster =
-        containing_items(&prep.natural_clusters, &metric_decisions, |decision| {
-            decision.range
-        });
     let base_face_height = base_ascent + base_descent;
     let existing_interline_space = (base_line_metrics.height - base_face_height).max(0.0);
     let line_spacing_decision = (base_line_metrics.height > 0.0).then(|| {
