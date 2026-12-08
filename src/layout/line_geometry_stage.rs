@@ -71,6 +71,41 @@ pub fn build_line_boxes(
     line_hyphen_advance_at: &dyn Fn(i32) -> f32,
     hyphen_glyphs: &[Glyph],
 ) -> LineBoxStageResult {
+    let trimmed_advances: Vec<f32> = trimmed_clusters.iter().map(|cluster| cluster.advance).collect();
+    build_line_boxes_with_trimmed_advances(
+        input,
+        line_solution,
+        &trimmed_advances,
+        final_clusters,
+        first_line_indent,
+        block_indent,
+        measure,
+        grid_body_offset,
+        line_baseline,
+        line_top,
+        line_bottom,
+        line_hyphen_advance_at,
+        hyphen_glyphs,
+    )
+}
+
+/// 使用裁边后的 cluster advance 切片装配行框，避免同时持有两份完整 `Vec<Cluster>`。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_line_boxes_with_trimmed_advances(
+    input: &LayoutInput,
+    line_solution: &LineSolution,
+    trimmed_advances: &[f32],
+    final_clusters: &[Cluster],
+    first_line_indent: f32,
+    block_indent: f32,
+    measure: f32,
+    grid_body_offset: f32,
+    line_baseline: &[f32],
+    line_top: &[f32],
+    line_bottom: &[f32],
+    line_hyphen_advance_at: &dyn Fn(i32) -> f32,
+    hyphen_glyphs: &[Glyph],
+) -> LineBoxStageResult {
     let laid_out_lines: Vec<_> = line_solution
         .lines
         .iter()
@@ -86,11 +121,11 @@ pub fn build_line_boxes(
                         .sum()
                 },
                 |measurement| {
-                    measurement.final_hanging_advance(
+                    measurement.final_hanging_advance_from_advances(
                         candidate.cluster_range,
                         candidate.end_reason,
                         candidate.measurement_limit,
-                        trimmed_clusters,
+                        trimmed_advances,
                     )
                 },
             );
@@ -98,7 +133,7 @@ pub fn build_line_boxes(
                 .cluster_range
                 .into_iter()
                 .filter(|index| !candidate.hanging_cluster_indices.contains(index))
-                .map(|index| trimmed_clusters[index as usize].advance)
+                .map(|index| trimmed_advances[index as usize])
                 .sum::<f32>()
                 + 0.0
                 - white_space_hang)
@@ -508,54 +543,95 @@ pub fn build_glyph_runs(
     atom_class_by_range: &HashMap<TextRange, PunctuationClass>,
     font_resolutions: &HashMap<TextRange, FontResolution>,
 ) -> Vec<GlyphRun> {
-    renderable_glyph_run_clusters(final_clusters, open_type_features_by_cluster_range)
-        .into_iter()
-        .filter_map(|clusters| {
-            let face = clusters[0].font_face.clone().or_else(|| {
-                font_resolutions
-                    .values()
-                    .find(|resolution| {
-                        resolution.range.start() <= clusters[0].range.start()
-                            && resolution.range.end() >= clusters[clusters.len() - 1].range.end()
-                    })
-                    .map(|resolution| resolution.face.clone())
-            });
-            let Some(face) = face else {
-                log::warn!("renderable glyph run lacks font face; skipping glyph run");
-                return None;
-            };
-            let open_type_features = open_type_features_by_cluster_range
-                .get(&clusters[0].range)
-                .cloned()
-                .unwrap_or_default();
-            let mut glyphs = Vec::new();
-            for (fallback_id, cluster) in clusters.iter().enumerate() {
-                if let Some(shaped) = shaped_glyphs_by_cluster_range.get(&cluster.range) {
-                    let start = glyphs.len();
-                    append_glyphs_with_cluster_range(&mut glyphs, shaped, cluster);
-                    if let [glyph] = &mut glyphs[start..]
-                        && atom_class_by_range.get(&cluster.range) == Some(&PunctuationClass::Dash)
-                    {
-                        center_dash_ink(glyph, cluster);
-                    }
-                } else {
-                    glyphs.push(
-                        Glyph::builder(fallback_id as u32, cluster.range, cluster.advance).build(),
-                    );
+    let mut runs = Vec::new();
+    let mut run_clusters: Vec<&Cluster> = Vec::new();
+    let mut run_features: &[String] = &[];
+    let has_features = !open_type_features_by_cluster_range.is_empty();
+    let has_atoms = !atom_class_by_range.is_empty();
+
+    let flush_run = |clusters: &[&Cluster],
+                     features: &[String],
+                     runs: &mut Vec<GlyphRun>| {
+        if clusters.is_empty() {
+            return;
+        }
+        let face = clusters[0].font_face.clone().or_else(|| {
+            font_resolutions
+                .values()
+                .find(|resolution| {
+                    resolution.range.start() <= clusters[0].range.start()
+                        && resolution.range.end() >= clusters[clusters.len() - 1].range.end()
+                })
+                .map(|resolution| resolution.face.clone())
+        });
+        let Some(face) = face else {
+            log::warn!("renderable glyph run lacks font face; skipping glyph run");
+            return;
+        };
+        let open_type_features = if features.is_empty() {
+            Vec::new()
+        } else {
+            features.to_vec()
+        };
+        let mut glyphs = Vec::with_capacity(clusters.len());
+        let mut advance = 0.0;
+        for (fallback_id, cluster) in clusters.iter().enumerate() {
+            advance += cluster.advance;
+            if let Some(shaped) = shaped_glyphs_by_cluster_range.get(&cluster.range) {
+                let start = glyphs.len();
+                append_glyphs_with_cluster_range(&mut glyphs, shaped, cluster);
+                if has_atoms
+                    && let [glyph] = &mut glyphs[start..]
+                    && atom_class_by_range.get(&cluster.range) == Some(&PunctuationClass::Dash)
+                {
+                    center_dash_ink(glyph, cluster);
                 }
+            } else {
+                glyphs.push(
+                    Glyph::builder(fallback_id as u32, cluster.range, cluster.advance).build(),
+                );
             }
-            Some(GlyphRun::with_open_type_features(
-                TextRange::new(
-                    clusters.first().unwrap().range.start(),
-                    clusters.last().unwrap().range.end(),
-                ),
-                face,
-                glyphs,
-                clusters.iter().map(|cluster| cluster.advance).sum(),
-                open_type_features,
-            ))
-        })
-        .collect()
+        }
+        runs.push(GlyphRun::with_open_type_features(
+            TextRange::new(
+                clusters.first().unwrap().range.start(),
+                clusters.last().unwrap().range.end(),
+            ),
+            face,
+            glyphs,
+            advance,
+            open_type_features,
+        ));
+    };
+
+    // 单遍扫描可渲染簇并复用单一缓冲，避免 `Vec<Vec<&Cluster>>` 二维分配与重复查表。
+    for cluster in final_clusters
+        .iter()
+        .filter(|cluster| !cluster.display_text.is_empty() && !is_inline_object_cluster(cluster))
+    {
+        let features = if has_features {
+            open_type_features_by_cluster_range
+                .get(&cluster.range)
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+        } else {
+            &[]
+        };
+        if let Some(previous) = run_clusters.last()
+            && previous.font_face == cluster.font_face
+            && previous.range.end() == cluster.range.start()
+            && run_features == features
+        {
+            run_clusters.push(cluster);
+        } else {
+            flush_run(&run_clusters, run_features, &mut runs);
+            run_clusters.clear();
+            run_clusters.push(cluster);
+            run_features = features;
+        }
+    }
+    flush_run(&run_clusters, run_features, &mut runs);
+    runs
 }
 
 /// 破折号只有一个字形时，把墨迹居中到 cluster 的 advance 内。

@@ -424,6 +424,32 @@ impl LineMeasurement {
         }
     }
 
+    /// 仅基于 cluster advance 切片计算尾空白悬挂，避免为此保留整份 `Vec<Cluster>`。
+    pub(crate) fn final_hanging_advance_from_advances(
+        &self,
+        range: IntRange,
+        reason: LineEndReason,
+        limit: f32,
+        advances: &[f32],
+    ) -> f32 {
+        if range.is_empty()
+            || self.mode != WhiteSpaceMode::Preserve
+            || self.wrap != TextWrapMode::Wrap
+        {
+            return 0.0;
+        }
+        let start = range.first() as usize;
+        let end = range.last() as usize + 1;
+        let tail = self.run_start[end].max(start);
+        let trailing: f32 = advances[tail..end].iter().copied().sum();
+        if reason == LineEndReason::AutoWrap {
+            trailing
+        } else {
+            let width: f32 = advances[start..end].iter().copied().sum();
+            (width - limit).max(0.0).min(trailing)
+        }
+    }
+
     /// 最终占位仅扣除实际尾空白的悬挂部分；标点悬挂由行框另行扣除。
     pub fn final_hanging_advance(
         &self,

@@ -44,8 +44,8 @@ pub struct LineAdjustmentRequest<'a> {
     pub font_backend: &'a dyn FontBackend,
 }
 
-pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjustmentStageOutcome {
-    let prep = &request.prep;
+#[cfg_attr(feature = "debug-info", allow(unused_mut))]
+pub fn finish_paragraph_layout(mut request: LineAdjustmentRequest<'_>) -> LineAdjustmentStageOutcome {
     let plan = request.plan;
     let line_solution = &plan.line_solution;
     #[cfg(feature = "debug-info")]
@@ -148,8 +148,11 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
             ),
         }
     }
+    let hyphen_offsets = &request.prep.hyphen_offsets;
+    let hyphen_natural_clusters = &request.prep.shaped_prep.natural_clusters;
+    let hyphen_advance = request.prep.hyphen_advance;
     let line_hyphen_advance_at = |line_index: usize| -> f32 {
-        if prep.hyphen_offsets.is_empty()
+        if hyphen_offsets.is_empty()
             || line_index >= line_solution.lines.len().saturating_sub(1)
         {
             return 0.0;
@@ -158,16 +161,17 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
         if next.cluster_range.is_empty() {
             return 0.0;
         }
-        if prep.hyphen_offsets.contains(
-            &prep.natural_clusters[next.cluster_range.first() as usize]
+        if hyphen_offsets.contains(
+            &hyphen_natural_clusters[next.cluster_range.first() as usize]
                 .range
                 .start(),
         ) {
-            prep.hyphen_advance
+            hyphen_advance
         } else {
             0.0
         }
     };
+    let prep = &request.prep;
     for (line_index, line) in line_solution.lines.iter().enumerate() {
         if line.cluster_range.is_empty() {
             continue;
@@ -268,7 +272,18 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
         add_amount(&mut raw_trims, index, amount);
     }
     let trimmed_geometry = edge_trim_result.geometry.with_raw_edge_trims(&raw_trims);
+    // 关闭 debug-info 时后续不再读取 `prep.clusters`，直接复用其缓冲区并原地更新 advance。
+    #[cfg(not(feature = "debug-info"))]
+    let mut trimmed_clusters = if request.prep.clusters.len() == request.prep.shaped_prep.natural_clusters.len() {
+        let mut clusters = core::mem::take(&mut request.prep.clusters);
+        trimmed_geometry.update_resolved_advances(&mut clusters);
+        clusters
+    } else {
+        trimmed_geometry.resolve_clusters()
+    };
+    #[cfg(feature = "debug-info")]
     let mut trimmed_clusters = trimmed_geometry.resolve_clusters();
+    let prep = &request.prep;
     for line in &line_solution.lines {
         for adjustment in &line.white_space_adjustments {
             match adjustment.action {
@@ -491,35 +506,31 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
         );
     }
     let final_geometry = trimmed_geometry.add_justification_deltas(&justify_delta_by_cluster);
-    let mut final_clusters: Vec<_> = final_geometry
-        .resolve_clusters()
-        .into_iter()
-        .enumerate()
-        .map(|(cluster_index, mut cluster)| {
-            cluster.advance = (trimmed_clusters[cluster_index].advance
-                + justify_delta_by_cluster
-                    .get(&(cluster_index as i32))
-                    .copied()
-                    .unwrap_or(0.0))
-            .max(0.0);
-            // 几何账本按自然簇顺序产出最终簇。
-            if let Some(index) = plan.metric_decision_index_by_cluster[cluster_index] {
-                let metric = &plan.metric_decisions[index];
-                let metric_shift = if metric.layout_metrics.baseline_class == BaselineClass::Roman {
-                    0.0
-                } else {
-                    plan.base_box_descent - metric.layout_metrics.descent
-                };
-                let shift = cluster.baseline_shift
-                    + metric_shift
-                    + (prep.style_at)(cluster.range.start()).baseline_shift;
-                if shift <= -0.01 || shift >= 0.01 {
-                    cluster.baseline_shift = shift;
-                }
+    // 仅保留裁边后的 advance 供行框计算，随后原地将 `trimmed_clusters` 升级为 `final_clusters`。
+    let trimmed_advances: Vec<f32> = trimmed_clusters.iter().map(|cluster| cluster.advance).collect();
+    let mut final_clusters = trimmed_clusters;
+    for (cluster_index, cluster) in final_clusters.iter_mut().enumerate() {
+        if let Some(&delta) = justify_delta_by_cluster.get(&(cluster_index as i32)) {
+            cluster.advance = (cluster.advance + delta).max(0.0);
+        } else if cluster.advance < 0.0 {
+            cluster.advance = 0.0;
+        }
+        // 几何账本按自然簇顺序产出最终簇。
+        if let Some(index) = plan.metric_decision_index_by_cluster[cluster_index] {
+            let metric = &plan.metric_decisions[index];
+            let metric_shift = if metric.layout_metrics.baseline_class == BaselineClass::Roman {
+                0.0
+            } else {
+                plan.base_box_descent - metric.layout_metrics.descent
+            };
+            let shift = cluster.baseline_shift
+                + metric_shift
+                + prep.style_lookup.baseline_shift_at(cluster.range.start());
+            if shift <= -0.01 || shift >= 0.01 {
+                cluster.baseline_shift = shift;
             }
-            cluster
-        })
-        .collect();
+        }
+    }
     // 两端对齐后 Tab 仍使用正文块原点和相同跳站阈值。
     for line in &line_solution.lines {
         if let Some(measurement) = &line.measurement {
@@ -577,7 +588,7 @@ pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjust
             plan,
             line_solution,
             input: LayoutAssemblyInput {
-                trimmed_clusters,
+                trimmed_advances,
                 final_clusters,
                 justify_delta_by_cluster,
                 edge_trim_decisions,

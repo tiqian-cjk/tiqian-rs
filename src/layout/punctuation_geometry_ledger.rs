@@ -10,6 +10,7 @@ use super::super::core::layout_model::{
     ResolvedClusterGeometry, SpacingDecisionInfo,
 };
 use super::super::core::text_model::InlineAttachment;
+use super::line_break_planning_stage::ShapedPrep;
 use super::punctuation_model::{AttachedInlineBoundaryCase, SpacingReason};
 use super::punctuation_model::{
     PunctuationAnchor, PunctuationAtom, PunctuationGeometrySource, PunctuationSpacingAdjustment,
@@ -21,9 +22,56 @@ use crate::common::{Arc, HashMap};
 use alloc::string::String;
 use alloc::vec::Vec;
 
+/// 共享自然簇存储：既支持调用方直接传入 `Vec<Cluster>`，也可直接共享 `Arc<ShapedPrep>`，避免整段克隆。
+#[derive(Clone)]
+enum SharedClusters {
+    Owned(Arc<Vec<Cluster>>),
+    Shaped(Arc<ShapedPrep>),
+}
+
+impl SharedClusters {
+    #[inline]
+    fn as_slice(&self) -> &[Cluster] {
+        match self {
+            Self::Owned(clusters) => clusters,
+            Self::Shaped(shaped) => &shaped.natural_clusters,
+        }
+    }
+
+    #[cfg(test)]
+    fn ptr_eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Owned(a), Self::Owned(b)) => Arc::ptr_eq(a, b),
+            (Self::Shaped(a), Self::Shaped(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
+impl core::ops::Deref for SharedClusters {
+    type Target = [Cluster];
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        self.as_slice()
+    }
+}
+
+impl PartialEq for SharedClusters {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
+}
+
+impl core::fmt::Debug for SharedClusters {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.as_slice().fmt(f)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PunctuationGeometryLedger {
-    natural_clusters: Arc<Vec<Cluster>>,
+    natural_clusters: SharedClusters,
     geometries: Arc<HashMap<i32, PunctuationClusterGeometry>>,
     budgets: HashMap<i32, GlueBudget>,
     justification_delta_by_cluster: HashMap<i32, f32>,
@@ -35,6 +83,31 @@ pub struct PunctuationGeometryLedger {
 impl PunctuationGeometryLedger {
     pub fn from(
         natural_clusters: Vec<Cluster>,
+        punctuation_atoms: &[PunctuationAtom],
+        spacing_plan: &PunctuationSpacingCompressionResult,
+    ) -> Self {
+        Self::from_shared(
+            SharedClusters::Owned(Arc::new(natural_clusters)),
+            punctuation_atoms,
+            spacing_plan,
+        )
+    }
+
+    /// 直接共享 `ShapedPrep` 内的 `natural_clusters`，避免为构造账本而克隆整段 `Cluster`。
+    pub(crate) fn from_shaped_prep(
+        shaped_prep: Arc<ShapedPrep>,
+        punctuation_atoms: &[PunctuationAtom],
+        spacing_plan: &PunctuationSpacingCompressionResult,
+    ) -> Self {
+        Self::from_shared(
+            SharedClusters::Shaped(shaped_prep),
+            punctuation_atoms,
+            spacing_plan,
+        )
+    }
+
+    fn from_shared(
+        natural_clusters: SharedClusters,
         punctuation_atoms: &[PunctuationAtom],
         spacing_plan: &PunctuationSpacingCompressionResult,
     ) -> Self {
@@ -54,7 +127,7 @@ impl PunctuationGeometryLedger {
             })
             .collect();
         Self {
-            natural_clusters: Arc::new(natural_clusters),
+            natural_clusters,
             geometries: Arc::new(geometries),
             budgets,
             justification_delta_by_cluster: HashMap::new(),
@@ -64,6 +137,18 @@ impl PunctuationGeometryLedger {
             attached_inline_trailing_glue_by_cluster: HashMap::new(),
         }
         .consume_spacing(spacing_plan)
+    }
+
+    /// 原地更新已由同一 `geometries` 解析出的簇的 `advance`，避免再次克隆整段 `Vec<Cluster>`。
+    #[cfg(not(feature = "debug-info"))]
+    pub(crate) fn update_resolved_advances(&self, clusters: &mut [Cluster]) {
+        for (i, (cluster, natural)) in clusters
+            .iter_mut()
+            .zip(self.natural_clusters.iter())
+            .enumerate()
+        {
+            cluster.advance = self.resolved_advance(i as i32, natural);
+        }
     }
     pub fn resolve_clusters(&self) -> Vec<Cluster> {
         self.natural_clusters
@@ -730,10 +815,9 @@ mod tests {
         let derived = ledger
             .consume_leading_by_cluster(&HashMap::from([(0, 100.0)]))
             .consume_trailing_by_cluster(&HashMap::from([(0, 100.0)]));
-        assert!(Arc::ptr_eq(
-            &ledger.natural_clusters,
-            &derived.natural_clusters
-        ));
+        assert!(ledger
+            .natural_clusters
+            .ptr_eq(&derived.natural_clusters));
         assert!(Arc::ptr_eq(&ledger.geometries, &derived.geometries));
         assert_eq!(ledger.resolve_clusters(), original);
         assert_eq!(ledger.budgets[&0], budget);

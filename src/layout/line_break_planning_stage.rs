@@ -54,7 +54,7 @@ use super::unicode_punctuation_boundary_resolver::{
     resolve_attached_inline_inter_char_boundaries, resolve_attached_inline_virtual_boundaries,
     resolve_unicode_punctuation_boundaries, resolve_western_bracket_cjk_inter_char_boundaries,
 };
-use super::width_independent_annotation_cache::containing_items;
+use super::width_independent_annotation_cache::{StyleLookup, containing_items};
 
 /// cluster preparation 产生、line planning 与 finish stage 原样消费的 paragraph 级共享状态。
 pub struct ParagraphLayoutPrep {
@@ -63,6 +63,7 @@ pub struct ParagraphLayoutPrep {
     pub rejected_technical_tiers_by_span: HashMap<TextRange, HashSet<ProgressiveBreakTier>>,
     pub text: Text,
     pub font_size: f32,
+    pub(crate) style_lookup: Arc<StyleLookup>,
     pub style_at: Arc<dyn Fn(ScalarOffset) -> TextStyle + Send + Sync>,
     pub font_size_at: Arc<dyn Fn(ScalarOffset) -> f32 + Send + Sync>,
     pub bopomofo_font_weight_at: Arc<dyn Fn(ScalarOffset) -> i32 + Send + Sync>,
@@ -80,6 +81,10 @@ pub struct ParagraphLayoutPrep {
     #[cfg(feature = "debug-info")]
     pub role_override_infos: Vec<RoleOverrideInfo>,
     pub font_resolutions: Arc<HashMap<TextRange, FontResolution>>,
+    /// 按 `(range.start(), range.end())` 预排好序的字体解析表。
+    pub(crate) sorted_font_resolutions: Arc<Vec<FontResolution>>,
+    /// 对应 `sorted_font_resolutions` 的源 `font_resolutions` 指针，用于检测外部替换。
+    pub(crate) sorted_font_resolutions_source: usize,
     pub hyphen_offsets: HashSet<ScalarOffset>,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
@@ -150,6 +155,30 @@ pub(crate) struct PlanningBoundaryData {
     hyphen: HashSet<i32>,
     progressive_offsets: HashMap<i32, ProgressiveBreakOpportunity>,
     number_ranges: Vec<IntRange>,
+    pause_stop_hangable: HashSet<i32>,
+    no_stretch_boundary_clusters: HashSet<i32>,
+    base_no_stretch_after_clusters: HashSet<i32>,
+    base_cjk_inter_char_boundaries: HashSet<i32>,
+    base_sino_western_boundaries: HashSet<i32>,
+    attached_inline_unbreakable_ranges: Vec<IntRange>,
+}
+
+impl ParagraphLayoutPrep {
+    /// 按 `(range.start(), range.end())` 有序遍历 `font_resolutions`。
+    /// 未被外部替换时直接复用 shaping 阶段预排好序的切片，零分配、零排序。
+    pub(crate) fn for_each_sorted_font_resolution(&self, mut visit: impl FnMut(&FontResolution)) {
+        if Arc::as_ptr(&self.font_resolutions) as usize == self.sorted_font_resolutions_source {
+            for resolution in self.sorted_font_resolutions.iter() {
+                visit(resolution);
+            }
+        } else {
+            let mut resolutions: Vec<_> = self.font_resolutions.values().collect();
+            resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
+            for resolution in resolutions {
+                visit(resolution);
+            }
+        }
+    }
 }
 
 impl core::ops::Deref for ParagraphLayoutPrep {
@@ -233,11 +262,99 @@ fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
         .map(|span| span.range)
         .collect();
     let overlap = IntervalOverlapIndex::new(ranges);
-    let number_ranges = number_symbol_cohesion::unbreakable_ranges(&prep.text)
+    let number_ranges: Vec<IntRange> = number_symbol_cohesion::unbreakable_ranges(&prep.text)
         .into_iter()
         .filter(|range| !overlap.overlaps(range.start(), range.end()))
         .filter_map(|range| cluster_index_range_for_source_range(&prep.natural_clusters, range))
         .collect();
+    let pause_stop_hangable: HashSet<i32> = prep
+        .natural_clusters
+        .iter()
+        .enumerate()
+        .filter_map(|(index, cluster)| {
+            (cluster.display_text.chars().count() == 1
+                && cluster
+                    .display_text
+                    .chars()
+                    .next()
+                    .is_some_and(|character| HANGABLE_PUNCTUATION.contains(&character)))
+            .then_some(index as i32)
+        })
+        .collect();
+    let no_stretch_boundary_clusters: HashSet<i32> = prep
+        .natural_clusters
+        .iter()
+        .enumerate()
+        .filter_map(|(index, cluster)| {
+            matches!(
+                prep.atom_class_by_range.get(&cluster.range),
+                Some(
+                    PunctuationClass::Connector
+                        | PunctuationClass::Solidus
+                        | PunctuationClass::Dash
+                        | PunctuationClass::Ellipsis
+                )
+            )
+            .then_some(index as i32)
+        })
+        .collect();
+    let base_no_stretch_after_clusters: HashSet<i32> = number_ranges
+        .iter()
+        .flat_map(|range| range.first()..range.last())
+        .collect();
+    let mut base_cjk_inter_char_boundaries: HashSet<i32> = (1..prep.natural_clusters.len())
+        .filter_map(|right| {
+            (!attached
+                .suppressed_physical_boundary_after_clusters
+                .contains(&(right as i32 - 1))
+                && !base_no_stretch_after_clusters.contains(&(right as i32 - 1))
+                && prep.cluster_roles.get(right - 1) == Some(&FontRole::CjkText)
+                && prep.cluster_roles.get(right) == Some(&FontRole::CjkText))
+            .then_some(right as i32)
+        })
+        .collect();
+    base_cjk_inter_char_boundaries.extend(
+        attached
+            .ordinary_western_boundary_after_clusters
+            .iter()
+            .map(|left| left + 1),
+    );
+    base_cjk_inter_char_boundaries.extend(
+        attached
+            .virtual_boundary_after_clusters
+            .keys()
+            .map(|left| left + 1),
+    );
+    let mut base_sino_western_boundaries: HashSet<i32> = (1..prep.natural_clusters.len())
+        .filter_map(|right| {
+            (!attached
+                .suppressed_physical_boundary_after_clusters
+                .contains(&(right as i32 - 1))
+                && !base_no_stretch_after_clusters.contains(&(right as i32 - 1))
+                && is_east_asian_spacing_boundary_at(
+                    right,
+                    &prep.natural_clusters,
+                    &prep.east_asian_spacing_edges,
+                ))
+            .then_some(right as i32)
+        })
+        .collect();
+    base_sino_western_boundaries.extend(
+        attached
+            .virtual_sino_western_boundary_after_clusters
+            .iter()
+            .map(|left| left + 1),
+    );
+    let attached_inline_unbreakable_ranges: Vec<IntRange> =
+        resolve_attached_inline_virtual_boundaries(&prep.natural_inline_attachments)
+            .into_iter()
+            .map(|boundary| {
+                IntRange::new(
+                    boundary.previous_cluster_index,
+                    boundary.attached_cluster_range.1,
+                )
+            })
+            .collect();
     PlanningBoundaryData {
         unicode,
         attached,
@@ -245,6 +362,12 @@ fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
         hyphen,
         progressive_offsets,
         number_ranges,
+        pause_stop_hangable,
+        no_stretch_boundary_clusters,
+        base_no_stretch_after_clusters,
+        base_cjk_inter_char_boundaries,
+        base_sino_western_boundaries,
+        attached_inline_unbreakable_ranges,
     }
 }
 
@@ -315,34 +438,30 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         uncached_boundary_data = paragraph_boundary_data(prep);
         &uncached_boundary_data
     };
-    let mut font_resolutions: Vec<_> = prep.font_resolutions.values().collect();
-    font_resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
-    let metric_decisions: Vec<_> = font_resolutions
-        .into_iter()
-        .map(|resolution| {
-            let metric_request = FontMetricsRequest::new(
-                resolution.face.clone(),
-                (prep.font_size_at)(resolution.range.start()),
-                resolution.role,
-                prep.input.text_style.locale.clone(),
-            );
-            let raw_metrics = request.font_backend.metrics(&metric_request);
-            let normalization_input = FontMetricsNormalizationInput {
-                request: metric_request,
-                raw_metrics,
-            };
-            let layout_metrics = request
-                .font_metrics_normalizer
-                .normalize(&normalization_input);
-            ClusterMetricDecision {
-                range: resolution.range,
-                source_text: prep.text.slice_text(resolution.range),
-                request: normalization_input.request,
-                raw_metrics,
-                layout_metrics,
-            }
-        })
-        .collect();
+    let mut metric_decisions = Vec::with_capacity(prep.font_resolutions.len());
+    prep.for_each_sorted_font_resolution(|resolution| {
+        let metric_request = FontMetricsRequest::new(
+            resolution.face.clone(),
+            prep.style_lookup.font_size_at(resolution.range.start()),
+            resolution.role,
+            prep.input.text_style.locale.clone(),
+        );
+        let raw_metrics = request.font_backend.metrics(&metric_request);
+        let normalization_input = FontMetricsNormalizationInput {
+            request: metric_request,
+            raw_metrics,
+        };
+        let layout_metrics = request
+            .font_metrics_normalizer
+            .normalize(&normalization_input);
+        metric_decisions.push(ClusterMetricDecision {
+            range: resolution.range,
+            source_text: prep.text.slice_text(resolution.range),
+            request: normalization_input.request,
+            raw_metrics,
+            layout_metrics,
+        });
+    });
     let base_metrics: Vec<_> = metric_decisions
         .iter()
         .filter(|decision| {
@@ -457,20 +576,9 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     };
     let hangable_clusters: HashSet<_> = match prep.resolved_kinsoku.hanging {
         super::super::clreq::clreq_profile::HangingPunctuationStyle::Disabled => HashSet::new(),
-        super::super::clreq::clreq_profile::HangingPunctuationStyle::PauseStops => prep
-            .natural_clusters
-            .iter()
-            .enumerate()
-            .filter_map(|(index, cluster)| {
-                (cluster.display_text.chars().count() == 1
-                    && cluster
-                        .display_text
-                        .chars()
-                        .next()
-                        .is_some_and(|character| HANGABLE_PUNCTUATION.contains(&character)))
-                .then_some(index as i32)
-            })
-            .collect(),
+        super::super::clreq::clreq_profile::HangingPunctuationStyle::PauseStops => {
+            boundary_data.pause_stop_hangable.clone()
+        }
     };
     let ascii_point_mark_kinsoku = attached_ascii_point_mark_kinsoku(
         &prep.natural_clusters,
@@ -565,27 +673,9 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
                 <= prep.measure
         })
         .collect();
-    let no_stretch_boundary_clusters: HashSet<_> = prep
-        .natural_clusters
-        .iter()
-        .enumerate()
-        .filter_map(|(index, cluster)| {
-            matches!(
-                prep.atom_class_by_range.get(&cluster.range),
-                Some(
-                    PunctuationClass::Connector
-                        | PunctuationClass::Solidus
-                        | PunctuationClass::Dash
-                        | PunctuationClass::Ellipsis
-                )
-            )
-            .then_some(index as i32)
-        })
-        .collect();
-    let mut no_stretch_boundary_after_clusters: HashSet<i32> = number_symbol_cluster_ranges
-        .iter()
-        .flat_map(|range| range.first()..range.last())
-        .collect();
+    let no_stretch_boundary_clusters = boundary_data.no_stretch_boundary_clusters.clone();
+    let mut no_stretch_boundary_after_clusters =
+        boundary_data.base_no_stretch_after_clusters.clone();
     no_stretch_boundary_after_clusters.extend(&prep.inline_object_attachment_no_stretch_boundaries);
     let technical_boundary_after_clusters: HashMap<_, _> = progressive_break_opportunities
         .iter()
@@ -594,108 +684,120 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
                 .then_some((right - 1, opportunity.tier))
         })
         .collect();
-    let boundary_eligible: Vec<_> = (0..prep.natural_clusters.len().saturating_sub(1))
-        .map(|left| {
-            let right = left + 1;
-            let left_cluster = &prep.natural_clusters[left];
-            let right_cluster = &prep.natural_clusters[right];
-            left_cluster.range.end() == right_cluster.range.start()
-                && !prep
-                    .inline_object_by_cluster_index
-                    .contains_key(&(left as i32))
-                && !prep
-                    .inline_object_by_cluster_index
-                    .contains_key(&(right as i32))
-                && !prep.zero_width_break_clusters.contains(&(left as i32))
-                && !prep.zero_width_break_clusters.contains(&(right as i32))
-                && !prep.mandatory_break_clusters.contains(&(left as i32))
-                && !prep.mandatory_break_clusters.contains(&(right as i32))
-                && !left_cluster.text.is_empty()
-                && !right_cluster.text.is_empty()
-                && !left_cluster.text.chars().all(char::is_whitespace)
-                && !right_cluster.text.chars().all(char::is_whitespace)
-        })
-        .collect();
     let mut emergency_tracking_boundary_after_clusters = HashMap::new();
-    for decision in &prep.emergency_tracking_eligibility_decisions {
-        let Some(cluster_range) =
-            cluster_index_range_for_source_range(&prep.natural_clusters, decision.range)
-        else {
-            continue;
-        };
-        for left in cluster_range.first()..cluster_range.last() {
-            if boundary_eligible[left as usize] {
-                emergency_tracking_boundary_after_clusters
-                    .entry(left)
-                    .or_insert_with(|| decision.reason);
+    if !prep.emergency_tracking_eligibility_decisions.is_empty() {
+        let boundary_eligible: Vec<_> = (0..prep.natural_clusters.len().saturating_sub(1))
+            .map(|left| {
+                let right = left + 1;
+                let left_cluster = &prep.natural_clusters[left];
+                let right_cluster = &prep.natural_clusters[right];
+                left_cluster.range.end() == right_cluster.range.start()
+                    && !prep
+                        .inline_object_by_cluster_index
+                        .contains_key(&(left as i32))
+                    && !prep
+                        .inline_object_by_cluster_index
+                        .contains_key(&(right as i32))
+                    && !prep.zero_width_break_clusters.contains(&(left as i32))
+                    && !prep.zero_width_break_clusters.contains(&(right as i32))
+                    && !prep.mandatory_break_clusters.contains(&(left as i32))
+                    && !prep.mandatory_break_clusters.contains(&(right as i32))
+                    && !left_cluster.text.is_empty()
+                    && !right_cluster.text.is_empty()
+                    && !left_cluster.text.chars().all(char::is_whitespace)
+                    && !right_cluster.text.chars().all(char::is_whitespace)
+            })
+            .collect();
+        for decision in &prep.emergency_tracking_eligibility_decisions {
+            let Some(cluster_range) =
+                cluster_index_range_for_source_range(&prep.natural_clusters, decision.range)
+            else {
+                continue;
+            };
+            for left in cluster_range.first()..cluster_range.last() {
+                if boundary_eligible[left as usize] {
+                    emergency_tracking_boundary_after_clusters
+                        .entry(left)
+                        .or_insert_with(|| decision.reason);
+                }
             }
         }
     }
-    let adjustable_inline_boundary_right_clusters: HashSet<_> = prep
-        .uniform_inline_object_boundary_after_clusters
-        .iter()
-        .filter_map(|left| {
-            let right = left + 1;
-            (!no_stretch_boundary_after_clusters.contains(left)
-                && !no_stretch_boundary_clusters.contains(left)
-                && !no_stretch_boundary_clusters.contains(&right))
-            .then_some(right)
-        })
-        .collect();
-    let mut cjk_inter_char_boundaries: HashSet<_> = (1..prep.natural_clusters.len())
-        .filter_map(|right| {
-            (!attached_inline
-                .suppressed_physical_boundary_after_clusters
-                .contains(&(right as i32 - 1))
-                && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
-                && prep.cluster_roles.get(right - 1) == Some(&FontRole::CjkText)
-                && prep.cluster_roles.get(right) == Some(&FontRole::CjkText))
-            .then_some(right as i32)
-        })
-        .collect();
-    cjk_inter_char_boundaries.extend(adjustable_inline_boundary_right_clusters);
-    cjk_inter_char_boundaries.extend(
-        attached_inline
-            .ordinary_western_boundary_after_clusters
-            .iter()
-            .map(|left| left + 1),
-    );
-    cjk_inter_char_boundaries.extend(
-        attached_inline
-            .virtual_boundary_after_clusters
-            .keys()
-            .map(|left| left + 1),
-    );
-    let mut sino_western_boundaries: HashSet<_> = (1..prep.natural_clusters.len())
-        .filter_map(|right| {
-            (!attached_inline
-                .suppressed_physical_boundary_after_clusters
-                .contains(&(right as i32 - 1))
-                && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
-                && is_east_asian_spacing_boundary_at(
-                    right,
-                    &prep.natural_clusters,
-                    &prep.east_asian_spacing_edges,
-                ))
-            .then_some(right as i32)
-        })
-        .collect();
-    sino_western_boundaries.extend(
-        attached_inline
-            .virtual_sino_western_boundary_after_clusters
-            .iter()
-            .map(|left| left + 1),
-    );
-    let attached_inline_unbreakable_ranges: Vec<_> =
-        resolve_attached_inline_virtual_boundaries(&prep.natural_inline_attachments)
-            .into_iter()
-            .map(|boundary| {
-                IntRange::new(
-                    boundary.previous_cluster_index,
-                    boundary.attached_cluster_range.1,
-                )
+    let has_inline_no_stretch = !prep
+        .inline_object_attachment_no_stretch_boundaries
+        .is_empty();
+    let cjk_inter_char_boundaries: HashSet<_> = if !has_inline_no_stretch
+        && prep.uniform_inline_object_boundary_after_clusters.is_empty()
+    {
+        boundary_data.base_cjk_inter_char_boundaries.clone()
+    } else {
+        let mut boundaries = if !has_inline_no_stretch {
+            boundary_data.base_cjk_inter_char_boundaries.clone()
+        } else {
+            let mut set: HashSet<_> = (1..prep.natural_clusters.len())
+                .filter_map(|right| {
+                    (!attached_inline
+                        .suppressed_physical_boundary_after_clusters
+                        .contains(&(right as i32 - 1))
+                        && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
+                        && prep.cluster_roles.get(right - 1) == Some(&FontRole::CjkText)
+                        && prep.cluster_roles.get(right) == Some(&FontRole::CjkText))
+                    .then_some(right as i32)
+                })
+                .collect();
+            set.extend(
+                attached_inline
+                    .ordinary_western_boundary_after_clusters
+                    .iter()
+                    .map(|left| left + 1),
+            );
+            set.extend(
+                attached_inline
+                    .virtual_boundary_after_clusters
+                    .keys()
+                    .map(|left| left + 1),
+            );
+            set
+        };
+        boundaries.extend(
+            prep.uniform_inline_object_boundary_after_clusters
+                .iter()
+                .filter_map(|left| {
+                    let right = left + 1;
+                    (!no_stretch_boundary_after_clusters.contains(left)
+                        && !no_stretch_boundary_clusters.contains(left)
+                        && !no_stretch_boundary_clusters.contains(&right))
+                    .then_some(right)
+                }),
+        );
+        boundaries
+    };
+    let sino_western_boundaries: HashSet<_> = if !has_inline_no_stretch {
+        boundary_data.base_sino_western_boundaries.clone()
+    } else {
+        let mut set: HashSet<_> = (1..prep.natural_clusters.len())
+            .filter_map(|right| {
+                (!attached_inline
+                    .suppressed_physical_boundary_after_clusters
+                    .contains(&(right as i32 - 1))
+                    && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
+                    && is_east_asian_spacing_boundary_at(
+                        right,
+                        &prep.natural_clusters,
+                        &prep.east_asian_spacing_edges,
+                    ))
+                .then_some(right as i32)
             })
             .collect();
+        set.extend(
+            attached_inline
+                .virtual_sino_western_boundary_after_clusters
+                .iter()
+                .map(|left| left + 1),
+        );
+        set
+    };
+    let attached_inline_unbreakable_ranges = &boundary_data.attached_inline_unbreakable_ranges;
     let mut unbreakable_ranges: Vec<_> = prep
         .input
         .decorations
@@ -708,7 +810,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     unbreakable_ranges.extend(prep.pinyin_spans.iter().filter_map(|ruby| {
         cluster_index_range_for_source_range(&prep.natural_clusters, ruby.base_range)
     }));
-    unbreakable_ranges.extend(attached_inline_unbreakable_ranges);
+    unbreakable_ranges.extend(attached_inline_unbreakable_ranges.iter().copied());
     unbreakable_ranges.extend(number_symbol_unbreakable_ranges);
     unbreakable_ranges.extend(
         unicode_punctuation_boundaries
@@ -768,20 +870,23 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
             progressive_break_opportunities: progressive_break_opportunities.clone(),
             ..Default::default()
         };
-        let tab_indices: Vec<_> = prep
-            .clusters
-            .iter()
-            .enumerate()
-            .filter(|(_, cluster)| {
-                prep.white_space_units
-                    .get(&cluster.range)
-                    .is_some_and(|unit| {
-                        unit.kind == super::white_space::WhiteSpaceKind::Tab
-                            && unit.action == super::white_space::WhiteSpaceAction::Preserve
-                    })
-            })
-            .map(|(index, _)| index)
-            .collect();
+        let tab_indices: Vec<_> = if prep.white_space_units.is_empty() {
+            Vec::new()
+        } else {
+            prep.clusters
+                .iter()
+                .enumerate()
+                .filter(|(_, cluster)| {
+                    prep.white_space_units
+                        .get(&cluster.range)
+                        .is_some_and(|unit| {
+                            unit.kind == super::white_space::WhiteSpaceKind::Tab
+                                && unit.action == super::white_space::WhiteSpaceAction::Preserve
+                        })
+                })
+                .map(|(index, _)| index)
+                .collect()
+        };
         let mut tab_minimums = HashMap::new();
         let interval = if tab_indices.is_empty() {
             0.0

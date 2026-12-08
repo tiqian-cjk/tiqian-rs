@@ -25,15 +25,15 @@ use super::annotation_geometry_stage::{
 use super::layout_debug_assembly::{LayoutDebugStageInput, build_layout_debug_info};
 use super::line_break_planning_stage::{LineBreakPlanningStageResult, ParagraphLayoutPrep};
 use super::line_geometry_stage::{
-    build_glyph_runs, build_line_boxes, resolve_line_vertical_geometry,
+    build_glyph_runs, build_line_boxes_with_trimmed_advances, resolve_line_vertical_geometry,
 };
 use super::line_optimization::LineSolution;
 use super::white_space::LineWhiteSpaceAction;
 
 /// 行调整阶段交给装配阶段的全部产出。
 pub struct LayoutAssemblyInput {
-    /// 裁边后、两端对齐前的 cluster。
-    pub trimmed_clusters: Vec<Cluster>,
+    /// 裁边后、两端对齐前的 cluster advance。
+    pub trimmed_advances: Vec<f32>,
     /// 两端对齐后的最终 cluster。
     pub final_clusters: Vec<Cluster>,
     /// 两端对齐的 cluster 增量，注音几何需要。
@@ -75,7 +75,7 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         debug_stage,
     } = request;
     let LayoutAssemblyInput {
-        trimmed_clusters,
+        trimmed_advances,
         final_clusters,
         justify_delta_by_cluster,
         edge_trim_decisions,
@@ -104,10 +104,10 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         plan.base_ascent,
         plan.base_descent,
     );
-    let line_boxes = build_line_boxes(
+    let line_boxes = build_line_boxes_with_trimmed_advances(
         &prep.input,
         line_solution,
-        &trimmed_clusters,
+        &trimmed_advances,
         &final_clusters,
         plan.first_line_indent,
         plan.block_indent,
@@ -215,21 +215,19 @@ fn build_layout_output(
     resolved_clusters: Vec<ResolvedClusterGeometry>,
     annotation: &AnnotationGeometryStageResult,
 ) -> LayoutOutput {
-    let mut resolutions: Vec<_> = prep.font_resolutions.values().collect();
-    resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
+    let mut font_roles = Vec::with_capacity(prep.font_resolutions.len());
+    prep.for_each_sorted_font_resolution(|resolution| {
+        // 与诊断记录保持一致：缺少选定候选证据的 resolution 不产出记录。
+        if resolution.selected_attempt().is_some() {
+            font_roles.push(ResolvedFontRole {
+                range: resolution.range,
+                role: resolution.role,
+                face: resolution.face.clone(),
+            });
+        }
+    });
     LayoutOutput {
-        font_roles: resolutions
-            .into_iter()
-            .filter_map(|resolution| {
-                // 与诊断记录保持一致：缺少选定候选证据的 resolution 不产出记录。
-                resolution.selected_attempt()?;
-                Some(ResolvedFontRole {
-                    range: resolution.range,
-                    role: resolution.role,
-                    face: resolution.face.clone(),
-                })
-            })
-            .collect(),
+        font_roles,
         font_metrics: plan
             .metric_decisions
             .iter()

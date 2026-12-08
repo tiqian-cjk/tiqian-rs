@@ -98,9 +98,56 @@ pub fn to_width_independent_annotation_key(
     }
 }
 
+/// 按偏移查询生效样式，避免仅读取标量属性时克隆整份 `TextStyle`。
+#[derive(Clone, Debug)]
+pub(crate) struct StyleLookup {
+    spans: Vec<TextSpan>,
+    default_style: TextStyle,
+}
+
+impl StyleLookup {
+    pub(crate) fn new(spans: Vec<TextSpan>, default_style: TextStyle) -> Self {
+        Self {
+            spans,
+            default_style,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn style_ref(&self, offset: ScalarOffset) -> &TextStyle {
+        self.spans
+            .iter()
+            .rev()
+            .find(|span| offset >= span.range.start() && offset < span.range.end())
+            .map(|span| &span.style)
+            .unwrap_or(&self.default_style)
+    }
+
+    #[inline]
+    pub(crate) fn font_size_at(&self, offset: ScalarOffset) -> f32 {
+        self.style_ref(offset).font_size
+    }
+
+    #[inline]
+    pub(crate) fn baseline_shift_at(&self, offset: ScalarOffset) -> f32 {
+        self.style_ref(offset).baseline_shift
+    }
+
+    #[inline]
+    pub(crate) fn inline_attachment_at(&self, offset: ScalarOffset) -> InlineAttachment {
+        self.style_ref(offset).inline_attachment
+    }
+
+    #[inline]
+    pub(crate) fn bopomofo_font_weight_at(&self, offset: ScalarOffset) -> i32 {
+        (self.style_ref(offset).font_weight + BOPOMOFO_FONT_WEIGHT_BOOST).clamp(1, 900)
+    }
+}
+
 pub struct WidthIndependentParagraphAnnotation {
     pub text: Text,
     pub font_size: f32,
+    pub(crate) style_lookup: Arc<StyleLookup>,
     pub style_at: Arc<dyn Fn(ScalarOffset) -> TextStyle + Send + Sync>,
     pub font_size_at: Arc<dyn Fn(ScalarOffset) -> f32 + Send + Sync>,
     pub bopomofo_font_weight_at: Arc<dyn Fn(ScalarOffset) -> i32 + Send + Sync>,
@@ -271,15 +318,10 @@ pub fn prepare_width_independent_annotation(
         .filter(|span| span.range.start() < span.range.end())
         .cloned()
         .collect();
-    let style_spans = spans.clone();
-    let input_style = input.text_style.clone();
-    let style_at_closure = move |offset: ScalarOffset| {
-        style_spans
-            .iter()
-            .rev()
-            .find(|span| offset >= span.range.start() && offset < span.range.end())
-            .map(|span| span.style.clone())
-            .unwrap_or_else(|| input_style.clone())
+    let style_lookup = Arc::new(StyleLookup::new(spans.clone(), input.text_style.clone()));
+    let style_at_closure = {
+        let style_lookup = style_lookup.clone();
+        move |offset: ScalarOffset| style_lookup.style_ref(offset).clone()
     };
     #[cfg(not(any(feature = "shared-portable", not(target_has_atomic = "ptr"))))]
     let style_at: Arc<dyn Fn(ScalarOffset) -> TextStyle + Send + Sync> = Arc::new(style_at_closure);
@@ -289,8 +331,8 @@ pub fn prepare_width_independent_annotation(
     )
         as Box<dyn Fn(ScalarOffset) -> TextStyle + Send + Sync>);
     let font_size_at_closure = {
-        let style_at = style_at.clone();
-        move |offset: ScalarOffset| style_at(offset).font_size
+        let style_lookup = style_lookup.clone();
+        move |offset: ScalarOffset| style_lookup.font_size_at(offset)
     };
     #[cfg(not(any(feature = "shared-portable", not(target_has_atomic = "ptr"))))]
     let font_size_at: Arc<dyn Fn(ScalarOffset) -> f32 + Send + Sync> =
@@ -299,10 +341,8 @@ pub fn prepare_width_independent_annotation(
     let font_size_at: Arc<dyn Fn(ScalarOffset) -> f32 + Send + Sync> =
         Arc::from(Box::new(font_size_at_closure) as Box<dyn Fn(ScalarOffset) -> f32 + Send + Sync>);
     let bopomofo_font_weight_at_closure = {
-        let style_at = style_at.clone();
-        move |offset: ScalarOffset| {
-            (style_at(offset).font_weight + BOPOMOFO_FONT_WEIGHT_BOOST).clamp(1, 900)
-        }
+        let style_lookup = style_lookup.clone();
+        move |offset: ScalarOffset| style_lookup.bopomofo_font_weight_at(offset)
     };
     #[cfg(not(any(feature = "shared-portable", not(target_has_atomic = "ptr"))))]
     let bopomofo_font_weight_at: Arc<dyn Fn(ScalarOffset) -> i32 + Send + Sync> =
@@ -599,6 +639,7 @@ pub fn prepare_width_independent_annotation(
     WidthIndependentParagraphAnnotation {
         text,
         font_size,
+        style_lookup,
         style_at,
         font_size_at,
         bopomofo_font_weight_at,
@@ -789,24 +830,26 @@ pub(crate) fn build_layout_prep(
         annotation.base_glyph_indexes.clone()
     };
     let shaped_glyphs = &shaped_glyph_indexes.glyphs;
-    let shaping_results = &shaping_stage.shaping_results;
-    let mut font_resolutions: Vec<_> = shaping_stage.segment_font_resolutions.values().collect();
-    font_resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
-    for cluster in shaping_results
-        .iter()
-        .flat_map(|result| &result.clusters)
-        .filter(|cluster| cluster.font_face.is_some())
+    #[cfg(debug_assertions)]
     {
-        let resolution_index = font_resolutions
-            .partition_point(|resolution| resolution.range.start() <= cluster.range.start());
-        if !font_resolutions
-            .get(resolution_index.saturating_sub(1))
-            .is_some_and(|resolution| {
-                cluster.range.start() >= resolution.range.start()
-                    && cluster.range.end() <= resolution.range.end()
-            })
+        let shaping_results = &shaping_stage.shaping_results;
+        let font_resolutions = &shaping_stage.sorted_font_resolutions;
+        for cluster in shaping_results
+            .iter()
+            .flat_map(|result| &result.clusters)
+            .filter(|cluster| cluster.font_face.is_some())
         {
-            log::warn!("font backend returned a cluster without resolved font evidence");
+            let resolution_index = font_resolutions
+                .partition_point(|resolution| resolution.range.start() <= cluster.range.start());
+            if !font_resolutions
+                .get(resolution_index.saturating_sub(1))
+                .is_some_and(|resolution| {
+                    cluster.range.start() >= resolution.range.start()
+                        && cluster.range.end() <= resolution.range.end()
+                })
+            {
+                log::warn!("font backend returned a cluster without resolved font evidence");
+            }
         }
     }
     let cache_prep =
@@ -971,7 +1014,11 @@ fn build_shaped_prep(
         .collect();
     let attachments: Vec<InlineAttachment> = raw_natural
         .iter()
-        .map(|cluster| (annotation.style_at)(cluster.range.start()).inline_attachment)
+        .map(|cluster| {
+            annotation
+                .style_lookup
+                .inline_attachment_at(cluster.range.start())
+        })
         .collect();
     let auto_space = apply_auto_space_policy(
         &raw_natural,
@@ -1225,7 +1272,11 @@ fn build_shaped_prep(
     }
     let natural_attachments: Vec<_> = natural
         .iter()
-        .map(|cluster| (annotation.style_at)(cluster.range.start()).inline_attachment)
+        .map(|cluster| {
+            annotation
+                .style_lookup
+                .inline_attachment_at(cluster.range.start())
+        })
         .collect();
     ShapedPrep {
         east_asian_spacing_edges,
@@ -1354,11 +1405,14 @@ fn finish_layout_prep(
         })
         .collect();
     let atoms = &shaped_prep.punctuation_atoms;
-    let punctuation_base =
-        PunctuationGeometryLedger::from(natural.clone(), atoms, &shaped_prep.spacing_plan)
-            .with_inline_box_advances(&shaped_prep.inline_box_advances)
-            .with_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread)
-            .with_raw_edge_trims(&separator_trims);
+    let punctuation_base = PunctuationGeometryLedger::from_shaped_prep(
+        shaped_prep.clone(),
+        atoms,
+        &shaped_prep.spacing_plan,
+    )
+    .with_inline_box_advances(&shaped_prep.inline_box_advances)
+    .with_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread)
+    .with_raw_edge_trims(&separator_trims);
     let attached_punctuation_boundary = punctuation_base
         .resolve_attached_inline_punctuation_boundaries(
             &shaped_prep.natural_inline_attachments,
@@ -1488,6 +1542,7 @@ fn finish_layout_prep(
         rejected_technical_tiers_by_span: rejected.clone(),
         text: annotation.text.clone(),
         font_size,
+        style_lookup: annotation.style_lookup.clone(),
         style_at: annotation.style_at.clone(),
         font_size_at: annotation.font_size_at.clone(),
         bopomofo_font_weight_at: annotation.bopomofo_font_weight_at.clone(),
@@ -1505,6 +1560,9 @@ fn finish_layout_prep(
         #[cfg(feature = "debug-info")]
         role_override_infos: annotation.role_override_infos.clone(),
         font_resolutions: shaping_stage.segment_font_resolutions.clone(),
+        sorted_font_resolutions: shaping_stage.sorted_font_resolutions.clone(),
+        sorted_font_resolutions_source: Arc::as_ptr(&shaping_stage.segment_font_resolutions)
+            as usize,
         hyphen_offsets: shaping_stage.hyphen_offsets.clone(),
         hyphen_advance: shaping_stage.hyphen_advance,
         hyphen_glyphs: shaping_stage.hyphen_glyphs.clone(),

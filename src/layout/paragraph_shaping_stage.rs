@@ -50,6 +50,8 @@ pub struct ParagraphShapingStageResult {
     pub progressive_break_offsets: HashMap<ScalarOffset, ProgressiveBreakOpportunity>,
     pub segment_shaping_cache: HashMap<TextRange, Arc<ShapingResult>>,
     pub segment_font_resolutions: Arc<HashMap<TextRange, FontResolution>>,
+    /// 按 `(range.start(), range.end())` 预排好序的字体解析表，供下游阶段直接遍历。
+    pub(crate) sorted_font_resolutions: Arc<Vec<FontResolution>>,
 }
 
 /// 宽度相关的 shaping stage：先解析 display substitution 与西文 token 断点，再返回保持 source range 的 cluster/glyph evidence。
@@ -644,6 +646,10 @@ pub fn shape_paragraph(
             }
         }
     }
+    let mut sorted_font_resolutions: Vec<FontResolution> =
+        segment_font_resolutions.values().cloned().collect();
+    sorted_font_resolutions
+        .sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
     ParagraphShapingStageResult {
         shaping_results,
         hyphen_offsets,
@@ -659,6 +665,7 @@ pub fn shape_paragraph(
         progressive_break_offsets: progressive,
         segment_shaping_cache: added_shaping,
         segment_font_resolutions: Arc::new(segment_font_resolutions),
+        sorted_font_resolutions: Arc::new(sorted_font_resolutions),
     }
 }
 fn cjk_punctuation_full_width_features(role: FontRole, text: &Text) -> Vec<String> {
