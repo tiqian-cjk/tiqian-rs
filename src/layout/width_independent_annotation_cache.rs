@@ -1139,7 +1139,7 @@ fn build_shaped_prep(
     let mut auto_space_decisions = auto_space.decisions;
     auto_space_decisions.extend(verbatim_decisions);
     let cluster_roles: Vec<FontRole> =
-        containing_items(&natural, &annotation.cluster_ranges, |range| range.range)
+        containing_items(natural, &annotation.cluster_ranges, |range| range.range)
             .into_iter()
             .map(|decision| {
                 decision.map_or(FontRole::Unknown, |index| {
@@ -1187,7 +1187,7 @@ fn build_shaped_prep(
             .pinyin_spans
             .iter()
             .filter_map(|ruby| {
-                let (first, last) = cluster_index_range_for(&natural, ruby.base_range)?;
+                let (first, last) = cluster_index_range_for(natural, ruby.base_range)?;
                 let Some(geometry) = annotation.ruby_font_geometry_by_span.get(ruby) else {
                     log::warn!("pinyin ruby span lacks measured geometry; skipping ruby spread");
                     return None;
@@ -1219,7 +1219,7 @@ fn build_shaped_prep(
         .iter()
         .filter(|ruby| ruby.kind == RubyKind::Bopomofo)
     {
-        if let Some((_, last)) = cluster_index_range_for(&natural, ruby.base_range) {
+        if let Some((_, last)) = cluster_index_range_for(natural, ruby.base_range) {
             *ruby_spread.entry(last).or_insert(0.) += 0.5 * font_size
         }
     }
@@ -1378,7 +1378,7 @@ fn finish_layout_prep(
         .map(|decision| decision.cluster_range)
         .collect();
     let atom_class: HashMap<TextRange, PunctuationClass> =
-        first_contained_item(&natural, &shaped_prep.punctuation_atoms, |atom| atom.range)
+        first_contained_item(natural, &shaped_prep.punctuation_atoms, |atom| atom.range)
             .into_iter()
             .enumerate()
             .filter_map(|(index, atom)| {
