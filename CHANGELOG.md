@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.10.0 (2026-12-08)
+
+### Performance
+
+ - <csr-id-9bbbb2c4c91539a2d0d014a03166ba04f47a1421/> batch contiguous CJK shaping and preserve per-character fallback
+ - <csr-id-248d9f31ef2ad4965377031620da664088e39d73/> cache shaping plans and reduce hot-path allocations
+ - <csr-id-6d81c9bf5b03a0445fdc53d727775a4f9bcbfe15/> cache font shaping and skip infinite-width syllable shaping
+ - <csr-id-a5af378742bfe09519ad4689cb1ab9df5090c568/> reuse shaped prep and reduce layout allocations
+ - <csr-id-3116b5462123fbed1a5da952cf4b2f93ce5dab5d/> cache layout stages and reduce measurement allocations
+ - <csr-id-905efffa25b9ce3d328576c3de261e18b60350dc/> reduce paragraph layout hot-path allocations
+ - <csr-id-33ebee35b59e863f536ea288802ca30bef71d3d2/> reuse Bopomofo shapes across relayouts
+ - <csr-id-fc0271deafddde5e201d4e9879ca901d260944d3/> skip decoration geometry preparation when unused
+ - <csr-id-f612fd2007727086dad24fed9c01a8d816219267/> reuse paragraph preparation across relayouts
+
+### Style
+
+ - <csr-id-2fc1542a8a01c24f31267ae87bf4464fea2eb896/> address Clippy warnings and simplify Rust idioms
+ - <csr-id-38e600f8e907977ffa8b7abd043a411d24fbf724/> remove redundant borrows in layout prep
+ - <csr-id-3ceb0433b295cb77d1d4ba312a7e268630cfb4f4/> apply Rust formatting
+
+### Commit Statistics
+
+<csr-read-only-do-not-edit/>
+
+ - 12 commits contributed to the release.
+ - 42 days passed between releases.
+ - 12 commits were understood as [conventional](https://www.conventionalcommits.org).
+ - 0 issues like '(#ID)' were seen in commit messages
+
+### Commit Details
+
+<csr-read-only-do-not-edit/>
+
+<details><summary>view details</summary>
+
+ * **Uncategorized**
+    - Batch contiguous CJK shaping and preserve per-character fallback ([`9bbbb2c`](https://github.com/tiqian-cjk/tiqian-rs/commit/9bbbb2c4c91539a2d0d014a03166ba04f47a1421))
+    - Cache shaping plans and reduce hot-path allocations ([`248d9f3`](https://github.com/tiqian-cjk/tiqian-rs/commit/248d9f31ef2ad4965377031620da664088e39d73))
+    - Cache font shaping and skip infinite-width syllable shaping ([`6d81c9b`](https://github.com/tiqian-cjk/tiqian-rs/commit/6d81c9bf5b03a0445fdc53d727775a4f9bcbfe15))
+    - Reuse shaped prep and reduce layout allocations ([`a5af378`](https://github.com/tiqian-cjk/tiqian-rs/commit/a5af378742bfe09519ad4689cb1ab9df5090c568))
+    - Cache layout stages and reduce measurement allocations ([`3116b54`](https://github.com/tiqian-cjk/tiqian-rs/commit/3116b5462123fbed1a5da952cf4b2f93ce5dab5d))
+    - Reduce paragraph layout hot-path allocations ([`905efff`](https://github.com/tiqian-cjk/tiqian-rs/commit/905efffa25b9ce3d328576c3de261e18b60350dc))
+    - Address Clippy warnings and simplify Rust idioms ([`2fc1542`](https://github.com/tiqian-cjk/tiqian-rs/commit/2fc1542a8a01c24f31267ae87bf4464fea2eb896))
+    - Remove redundant borrows in layout prep ([`38e600f`](https://github.com/tiqian-cjk/tiqian-rs/commit/38e600f8e907977ffa8b7abd043a411d24fbf724))
+    - Apply Rust formatting ([`3ceb043`](https://github.com/tiqian-cjk/tiqian-rs/commit/3ceb0433b295cb77d1d4ba312a7e268630cfb4f4))
+    - Reuse Bopomofo shapes across relayouts ([`33ebee3`](https://github.com/tiqian-cjk/tiqian-rs/commit/33ebee35b59e863f536ea288802ca30bef71d3d2))
+    - Skip decoration geometry preparation when unused ([`fc0271d`](https://github.com/tiqian-cjk/tiqian-rs/commit/fc0271deafddde5e201d4e9879ca901d260944d3))
+    - Reuse paragraph preparation across relayouts ([`f612fd2`](https://github.com/tiqian-cjk/tiqian-rs/commit/f612fd2007727086dad24fed9c01a8d816219267))
+</details>
+
 ## 0.9.0 (2026-10-27)
 
 Release as minor version.
