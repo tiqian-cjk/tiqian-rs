@@ -220,21 +220,44 @@ impl PunctuationGeometryLedger {
             out
         }
     }
+    pub(crate) fn apply_inline_box_advances(&mut self, advance: &HashMap<i32, f32>) {
+        if !advance.is_empty() {
+            self.inline_box_advance_by_cluster = advance.clone();
+        }
+    }
     pub fn consume_trailing_by_cluster(&self, consumption: &HashMap<i32, f32>) -> Self {
         let mut out = self.clone();
-        out.budgets = consume(&out.budgets, consumption, |b, a| GlueBudget {
-            trailing_consumed: (b.trailing_consumed + a).min(b.trailing_natural),
-            ..b
-        });
+        out.consume_trailing_in_place(consumption);
         out
+    }
+    pub(crate) fn consume_trailing_in_place(&mut self, consumption: &HashMap<i32, f32>) {
+        if consumption.is_empty() {
+            return;
+        }
+        for (i, &amount) in consumption {
+            if amount > 0.
+                && let Some(b) = self.budgets.get_mut(i)
+            {
+                b.trailing_consumed = (b.trailing_consumed + amount).min(b.trailing_natural);
+            }
+        }
     }
     pub fn consume_leading_by_cluster(&self, consumption: &HashMap<i32, f32>) -> Self {
         let mut out = self.clone();
-        out.budgets = consume(&out.budgets, consumption, |b, a| GlueBudget {
-            leading_consumed: (b.leading_consumed + a).min(b.leading_natural),
-            ..b
-        });
+        out.consume_leading_in_place(consumption);
         out
+    }
+    pub(crate) fn consume_leading_in_place(&mut self, consumption: &HashMap<i32, f32>) {
+        if consumption.is_empty() {
+            return;
+        }
+        for (i, &amount) in consumption {
+            if amount > 0.
+                && let Some(b) = self.budgets.get_mut(i)
+            {
+                b.leading_consumed = (b.leading_consumed + amount).min(b.leading_natural);
+            }
+        }
     }
     pub fn glue_capacities(&self) -> HashMap<i32, GlueCapacity> {
         self.budgets
@@ -258,8 +281,15 @@ impl PunctuationGeometryLedger {
     }
     pub fn add_justification_deltas(&self, delta: &HashMap<i32, f32>) -> Self {
         let mut out = self.clone();
-        out.justification_delta_by_cluster = delta.clone();
+        out.apply_justification_deltas(delta);
         out
+    }
+    pub(crate) fn apply_justification_deltas(&mut self, delta: &HashMap<i32, f32>) {
+        if !delta.is_empty() {
+            self.justification_delta_by_cluster = delta.clone();
+        } else {
+            self.justification_delta_by_cluster.clear();
+        }
     }
     pub fn with_ruby_spread(&self, spread: &HashMap<i32, f32>) -> Self {
         if spread.is_empty() {
@@ -270,15 +300,26 @@ impl PunctuationGeometryLedger {
             out
         }
     }
+    pub(crate) fn apply_ruby_spread(&mut self, spread: &HashMap<i32, f32>) {
+        if !spread.is_empty() {
+            self.ruby_spread_by_cluster = spread.clone();
+        }
+    }
     pub fn with_raw_edge_trims(&self, trims: &HashMap<i32, f32>) -> Self {
         if trims.is_empty() {
             return self.clone();
         }
         let mut out = self.clone();
-        for (i, a) in trims {
-            *out.raw_edge_trim_by_cluster.entry(*i).or_insert(0.) += a;
-        }
+        out.apply_raw_edge_trims(trims);
         out
+    }
+    pub(crate) fn apply_raw_edge_trims(&mut self, trims: &HashMap<i32, f32>) {
+        if trims.is_empty() {
+            return;
+        }
+        for (i, a) in trims {
+            *self.raw_edge_trim_by_cluster.entry(*i).or_insert(0.) += a;
+        }
     }
     /** `AttachedInlineVirtualPunctuationBoundary`：attached run 在决定 punctuation spacing 时被略过；两侧按 prose cluster 相邻重新计算，右标点保留自身必要 leading glue，其余由 attached run trailing edge 拥有。 */
     pub fn resolve_attached_inline_punctuation_boundaries(
@@ -404,11 +445,20 @@ impl PunctuationGeometryLedger {
         lines: &[super::line_breaker::LineCandidate],
         force_line_end_half_width: bool,
     ) -> LineEdgeTrimResult {
+        let mut geometry = self.clone();
+        let decisions = geometry.consume_line_edge_glue_in_place(lines, force_line_end_half_width);
+        LineEdgeTrimResult {
+            geometry,
+            decisions,
+        }
+    }
+    pub(crate) fn consume_line_edge_glue_in_place(
+        &mut self,
+        lines: &[super::line_breaker::LineCandidate],
+        force_line_end_half_width: bool,
+    ) -> Vec<LineEdgeTrimDecisionInfo> {
         if lines.is_empty() || self.budgets.is_empty() {
-            return LineEdgeTrimResult {
-                geometry: self.clone(),
-                decisions: Vec::new(),
-            };
+            return Vec::new();
         }
         let mut lead = HashMap::new();
         let mut trail = HashMap::new();
@@ -436,13 +486,9 @@ impl PunctuationGeometryLedger {
                 &mut decisions,
             );
         }
-        let geometry = self
-            .consume_leading_by_cluster(&lead)
-            .consume_trailing_by_cluster(&trail);
-        LineEdgeTrimResult {
-            geometry,
-            decisions,
-        }
+        self.consume_leading_in_place(&lead);
+        self.consume_trailing_in_place(&trail);
+        decisions
     }
     fn schedule_edge(
         &self,
@@ -755,21 +801,6 @@ fn build_geometries(
 }
 fn inside(r: TextRange, o: TextRange) -> bool {
     r.start() >= o.start() && r.end() <= o.end()
-}
-fn consume<F: Fn(GlueBudget, f32) -> GlueBudget>(
-    source: &HashMap<i32, GlueBudget>,
-    amounts: &HashMap<i32, f32>,
-    apply: F,
-) -> HashMap<i32, GlueBudget> {
-    let mut out = source.clone();
-    for (i, a) in amounts {
-        if *a > 0.
-            && let Some(b) = out.get(i).copied()
-        {
-            out.insert(*i, apply(b, *a));
-        }
-    }
-    out
 }
 fn consume_by_range(
     source: &HashMap<i32, GlueBudget>,

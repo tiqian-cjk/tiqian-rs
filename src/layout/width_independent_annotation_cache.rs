@@ -170,8 +170,8 @@ pub struct WidthIndependentParagraphAnnotation {
     /// 触发动态重塑的最小行宽阈值：仅当 `measure < 该阈值` 或存在 `rejected` 时才需重跑 `shape_paragraph`。
     pub(crate) dynamic_shaping_width_threshold: f32,
     pub(crate) bopomofo_shapes: Option<Arc<BopomofoShapeCache>>,
-    /// 缓存未指定任何文字不自动加间距时的准备结果。
-    pub(crate) shaped_prep_memo: OnceBox<Arc<ShapedPrep>>,
+    /// 缓存宽度无关的准备结果，并记录对应的 `auto_space_suppressed_ranges` 以安全复用。
+    pub(crate) shaped_prep_memo: OnceBox<(Vec<TextRange>, Arc<ShapedPrep>)>,
 }
 
 #[derive(Clone)]
@@ -697,22 +697,28 @@ pub fn prepare_width_independent_annotation(
 
 fn build_shaped_glyph_indexes(shaping: &ParagraphShapingStageResult) -> ShapedGlyphIndexes {
     let mut glyphs: HashMap<TextRange, Vec<Glyph>> = HashMap::new();
-    let mut features = HashMap::new();
+    let mut features: HashMap<TextRange, Vec<String>> = HashMap::new();
     for result in &shaping.shaping_results {
         for run in &result.glyph_runs {
             for glyph in &run.glyphs {
-                glyphs
-                    .entry(glyph.cluster_range)
-                    .or_default()
-                    .push(glyph.clone());
-                if let Some(previous) = features.get(&glyph.cluster_range) {
-                    if previous != &run.open_type_features {
+                let entry = glyphs.entry(glyph.cluster_range).or_default();
+                let is_first = entry.is_empty();
+                entry.push(glyph.clone());
+                if is_first {
+                    // 仅记录非空特性，使常规段落的 `features` 保持为空并跳过后续查表。
+                    if !run.open_type_features.is_empty() {
+                        features.insert(glyph.cluster_range, run.open_type_features.clone());
+                    }
+                } else {
+                    let previous = features
+                        .get(&glyph.cluster_range)
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[]);
+                    if previous != run.open_type_features.as_slice() {
                         log::warn!(
                             "conflicting OpenType features for shaped cluster; keeping first features"
                         );
                     }
-                } else {
-                    features.insert(glyph.cluster_range, run.open_type_features.clone());
                 }
             }
         }
@@ -868,8 +874,7 @@ pub(crate) fn build_layout_prep(
             }
         }
     }
-    let cache_prep =
-        use_memo && !needs_dynamic && input.content.auto_space_suppressed_ranges.is_empty();
+    let cache_prep = use_memo && !needs_dynamic;
     let build = |cache_boundaries| {
         Arc::new(build_shaped_prep(
             input,
@@ -882,10 +887,17 @@ pub(crate) fn build_layout_prep(
         ))
     };
     let shaped_prep = if cache_prep {
-        annotation
-            .shaped_prep_memo
-            .get_or_init(|| Box::new(build(true)))
-            .clone()
+        let (cached_suppressed, cached_prep) = annotation.shaped_prep_memo.get_or_init(|| {
+            Box::new((
+                input.content.auto_space_suppressed_ranges.clone(),
+                build(true),
+            ))
+        });
+        if *cached_suppressed == input.content.auto_space_suppressed_ranges {
+            cached_prep.clone()
+        } else {
+            build(false)
+        }
     } else {
         build(false)
     };
@@ -1425,10 +1437,10 @@ fn finish_layout_prep(
             ZeroWidthBreakDecisionInfo::new(cluster.range, cluster.text.clone(), index as i32)
         })
         .collect();
-    let punctuation_base = PunctuationGeometryLedger::from_shaped_prep(shaped_prep.clone())
-        .with_inline_box_advances(&shaped_prep.inline_box_advances)
-        .with_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread)
-        .with_raw_edge_trims(&separator_trims);
+    let mut punctuation_base = PunctuationGeometryLedger::from_shaped_prep(shaped_prep.clone());
+    punctuation_base.apply_inline_box_advances(&shaped_prep.inline_box_advances);
+    punctuation_base.apply_ruby_spread(&shaped_prep.ruby_and_bopomofo_spread);
+    punctuation_base.apply_raw_edge_trims(&separator_trims);
     let attached_punctuation_boundary = punctuation_base
         .resolve_attached_inline_punctuation_boundaries(
             &shaped_prep.natural_inline_attachments,
