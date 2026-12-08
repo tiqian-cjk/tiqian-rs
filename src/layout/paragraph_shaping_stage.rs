@@ -77,9 +77,11 @@ pub fn shape_paragraph(
     // `ShapingResult` clone 会复制 cluster、glyph run 与 decision 三个向量，是这里最贵的一项。
     // 它只用于 segment 命中复用，不会被下游消费，因此改为「本次新增项」局部表：
     // 查询时先查新增项，再查传入的基础缓存，不再整份复制。
-    let mut added_shaping: HashMap<TextRange, Arc<ShapingResult>> = HashMap::new();
+    let mut added_shaping: HashMap<TextRange, Arc<ShapingResult>> =
+        HashMap::with_capacity(cluster_ranges.len());
     // 字体解析供下游读取，需要完整集合，保持原有语义。
     let mut segment_font_resolutions = cached_segment_font_resolutions.clone();
+    segment_font_resolutions.reserve(cluster_ranges.len());
     #[cfg(feature = "debug-info")]
     let mut rollbacks = cached_substitution_rollbacks.clone();
     #[cfg(feature = "debug-info")]
@@ -167,18 +169,21 @@ pub fn shape_paragraph(
         // shaping 只消费显示文本；替换原因由 debug 汇编按需生成，见
         // `ClreqPunctuationGlyphSubstitutor::substitute_for_role`。
         let substituted = punctuation_glyph_substitutor.display_text_for_role(&source, role);
-        let base = style_at(range.start());
-        let mut style = base.clone();
+        let substituted_changed = substituted != source;
+        let mut style = style_at(range.start());
         if role == FontRole::LatinText && emphasis_italic_at(range.start()) {
             style.italic = true;
         }
+        // 仅在发生显示替换时才可能触发回退重塑，常规字符直接移交 `style` 避免额外深拷贝。
+        let rollback_style = substituted_changed.then(|| style.clone());
+        let features = cjk_punctuation_full_width_features(role, &substituted);
         let shaped = font_backend.shape(
-            &FontBackendRequest::builder(text.clone(), range, style.clone(), role)
+            &FontBackendRequest::builder(text.clone(), range, style, role)
                 .display_text(substituted.clone())
-                .open_type_features(cjk_punctuation_full_width_features(role, &substituted))
+                .open_type_features(features)
                 .build(),
         );
-        let rollback = if substituted == source {
+        let rollback = if !substituted_changed {
             None
         } else if shaped.shaping.decisions.iter().any(|it| {
             it.capability_issue.as_deref() == Some(UNVERIFIED_DISPLAY_SUBSTITUTION_COVERAGE_ISSUE)
@@ -191,7 +196,11 @@ pub fn shape_paragraph(
             .any(|it| it.missing_glyphs > 0)
         {
             Some("SubstitutionRollbackOnMissingGlyph")
-        } else if dash_ink_coverage_deficient(&shaped.shaping, &substituted, style.font_size) {
+        } else if dash_ink_coverage_deficient(
+            &shaped.shaping,
+            &substituted,
+            rollback_style.as_ref().map_or(font_size, |s| s.font_size),
+        ) {
             Some("DashSubstitutionInkCoverageRollback")
         } else {
             None
@@ -199,13 +208,11 @@ pub fn shape_paragraph(
         let result = if let Some(_cause) = rollback {
             #[cfg(feature = "debug-info")]
             rollbacks.insert(range, _cause.to_owned());
+            let style = rollback_style.expect("发生显示替换时必然保留回退样式");
             font_backend.shape(
                 &FontBackendRequest::builder(text.clone(), range, style, role)
                     .display_text(source.clone())
-                    .open_type_features(cjk_punctuation_full_width_features(
-                        role,
-                        &text.slice_text(range),
-                    ))
+                    .open_type_features(cjk_punctuation_full_width_features(role, &source))
                     .build(),
             )
         } else {
@@ -572,10 +579,16 @@ pub fn shape_paragraph(
                     }
                 }
             }
-            let mut all_cuts = [clean, hyphen.clone(), opaque].concat();
-            all_cuts.sort();
-            all_cuts.dedup();
-            cuts_by_segment.insert(segment, all_cuts);
+            if !clean.is_empty() || !hyphen.is_empty() || !opaque.is_empty() {
+                let mut all_cuts =
+                    Vec::with_capacity(clean.len() + hyphen.len() + opaque.len());
+                all_cuts.extend_from_slice(&clean);
+                all_cuts.extend_from_slice(&hyphen);
+                all_cuts.extend_from_slice(&opaque);
+                all_cuts.sort();
+                all_cuts.dedup();
+                cuts_by_segment.insert(segment, all_cuts);
+            }
             if !hyphen.is_empty() {
                 for offset in &hyphen {
                     hyphen_offsets.insert(*offset);
@@ -606,7 +619,7 @@ pub fn shape_paragraph(
             }
         }
     }
-    let mut shaping_results = Vec::new();
+    let mut shaping_results = Vec::with_capacity(cluster_ranges.len());
     for resolved in cluster_ranges {
         if let Some(object) = inline_object_by_range.get(&resolved.range) {
             shaping_results.push(Arc::new(inline_object_shaping_result(text, object)));
@@ -632,17 +645,23 @@ pub fn shape_paragraph(
         }
         let role = resolved.role;
         for segment in shaping_segments(role, resolved.range, text) {
-            let cuts = cuts_by_segment.get(&segment).cloned().unwrap_or_default();
-            if cuts.is_empty() {
-                shaping_results.push(shape_segment(role, segment));
-            } else {
-                let bounds = [vec![segment.start()], cuts, vec![segment.end()]].concat();
+            if let Some(cuts) = (!cuts_by_segment.is_empty())
+                .then(|| cuts_by_segment.get(&segment))
+                .flatten()
+                && !cuts.is_empty()
+            {
+                let mut bounds = Vec::with_capacity(cuts.len() + 2);
+                bounds.push(segment.start());
+                bounds.extend_from_slice(cuts);
+                bounds.push(segment.end());
                 for pair in bounds.windows(2) {
                     for range in point_mark_prefixed_ranges(text, TextRange::new(pair[0], pair[1]))
                     {
                         shaping_results.push(shape_segment(role, range));
                     }
                 }
+            } else {
+                shaping_results.push(shape_segment(role, segment));
             }
         }
     }

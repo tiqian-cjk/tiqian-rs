@@ -4,7 +4,8 @@ use skrifa::outline::pen::ControlBoundsPen;
 use tiqian::common::{HashMap, HashSet};
 
 use harfrust::{
-    Direction, Feature, FontRef as HarfBuzzFontRef, ShaperData, ShaperInstance, Tag, UnicodeBuffer,
+    Direction, Feature, FontRef as HarfBuzzFontRef, Language, Script, ShapePlan, ShaperData,
+    ShaperInstance, Tag, UnicodeBuffer,
 };
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef as SkrifaFontRef, GlyphId, MetadataProvider};
@@ -63,6 +64,19 @@ struct DemoFontFace {
     shaper_instances: Arc<RwLock<HashMap<u32, Arc<ShaperInstance>>>>,
     /// 按 `(glyph_id, weight_bits)` 缓存未缩放的字形边界，命中时直接按 `scale` 缩放。
     unscaled_bounds_cache: Arc<RwLock<HashMap<(u32, u32), Option<Rect>>>>,
+    /// 按 `(weight_bits, direction, script, locale, features)` 缓存编译后的 `ShapePlan`。
+    shape_plans: Arc<RwLock<Vec<(ShapePlanKey, Arc<ShapePlan>)>>>,
+    /// 按字重位模式缓存 `FontFaceId`，避免每次 shaping 重建 `String` 与变体向量。
+    face_ids: Arc<RwLock<Vec<(u32, FontFaceId)>>>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct ShapePlanKey {
+    weight_bits: u32,
+    direction: Direction,
+    script: Script,
+    locale: String,
+    features: Vec<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -269,6 +283,8 @@ impl DemoFontFace {
             shaper_data,
             shaper_instances: Arc::new(RwLock::new(HashMap::new())),
             unscaled_bounds_cache: Arc::new(RwLock::new(HashMap::new())),
+            shape_plans: Arc::new(RwLock::new(Vec::new())),
+            face_ids: Arc::new(RwLock::new(Vec::new())),
         })
     }
 
@@ -311,6 +327,12 @@ impl DemoFontFace {
     }
 
     fn face_id(&self, weight: f32) -> FontFaceId {
+        let key = weight.to_bits();
+        if let Ok(cache) = self.face_ids.read()
+            && let Some((_, id)) = cache.iter().find(|(cached, _)| *cached == key)
+        {
+            return id.clone();
+        }
         let variation_instance =
             self.weight_axis
                 .map_or_else(FontVariationInstance::default, |_| {
@@ -319,7 +341,69 @@ impl DemoFontFace {
                         weight,
                     )])
                 });
-        FontFaceId::new(self.key.to_owned(), 0, variation_instance)
+        let id = FontFaceId::new(self.key.to_owned(), 0, variation_instance);
+        if let Ok(mut cache) = self.face_ids.write() {
+            if let Some((_, existing)) = cache.iter().find(|(cached, _)| *cached == key) {
+                return existing.clone();
+            }
+            cache.push((key, id.clone()));
+        }
+        id
+    }
+
+    /// 获取或构建缓存的 `ShapePlan`，避免每次 shaping 重新编译 OpenType feature map。
+    fn shape_plan(
+        &self,
+        shaper: &harfrust::Shaper<'_>,
+        weight: f32,
+        direction: Direction,
+        script: Script,
+        locale: &str,
+        language: &Language,
+        features: &[String],
+        feature_values: &[Feature],
+    ) -> Arc<ShapePlan> {
+        let weight_bits = weight.to_bits();
+        if let Ok(cache) = self.shape_plans.read()
+            && let Some((_, plan)) = cache.iter().find(|(key, _)| {
+                key.weight_bits == weight_bits
+                    && key.direction == direction
+                    && key.script == script
+                    && key.locale == locale
+                    && key.features.as_slice() == features
+            })
+        {
+            return Arc::clone(plan);
+        }
+        let plan = Arc::new(ShapePlan::new(
+            shaper,
+            direction,
+            Some(script),
+            Some(language),
+            feature_values,
+        ));
+        if let Ok(mut cache) = self.shape_plans.write() {
+            if let Some((_, existing)) = cache.iter().find(|(key, _)| {
+                key.weight_bits == weight_bits
+                    && key.direction == direction
+                    && key.script == script
+                    && key.locale == locale
+                    && key.features.as_slice() == features
+            }) {
+                return Arc::clone(existing);
+            }
+            cache.push((
+                ShapePlanKey {
+                    weight_bits,
+                    direction,
+                    script,
+                    locale: locale.to_owned(),
+                    features: features.to_vec(),
+                },
+                Arc::clone(&plan),
+            ));
+        }
+        plan
     }
 
     fn weight_from_id(&self, id: &FontFaceId) -> Result<f32, String> {
@@ -382,20 +466,33 @@ impl DemoFontFace {
         if input.role == FontRole::CjkPunctuation {
             buffer.set_script(harfrust::script::HAN);
         }
-        buffer.set_language(
-            input
-                .style
-                .locale
-                .parse()
-                .unwrap_or_else(|_| "c".parse().unwrap()),
-        );
+        let language: Language = input
+            .style
+            .locale
+            .parse()
+            .unwrap_or_else(|_| "c".parse().unwrap());
+        buffer.set_language(language.clone());
+        let direction = buffer.direction();
+        let script = buffer.script();
         let feature_values: Vec<_> = features
             .iter()
             .map(|feature| Feature::new(Tag::new(&tag_bytes(feature)), feature_value(feature), ..))
             .collect();
+        let plan = self.shape_plan(
+            &shaper,
+            weight,
+            direction,
+            script,
+            input.style.locale.as_str(),
+            &language,
+            features,
+            &feature_values,
+        );
         let output = shaper.shape(
             buffer,
-            harfrust::ShapeOptions::new().features(&feature_values),
+            harfrust::ShapeOptions::new()
+                .plan(Some(&plan))
+                .features(&feature_values),
         );
         let scale = input.style.font_size / self.units_per_em as f32;
         let mut pen_x = 0_i64;
@@ -615,11 +712,11 @@ impl FontBackend for DemoFontCatalog {
                 font_face.clone(),
                 missing_glyphs,
             ));
-            if preferred.is_none() {
-                preferred = Some((font_face.clone(), shaping.clone()));
-            }
             if missing_glyphs == 0 {
                 return FontBackendShapingResult::new(font_face, shaping, attempts);
+            }
+            if preferred.is_none() {
+                preferred = Some((font_face, shaping));
             }
         }
         let (font_face, shaping) =

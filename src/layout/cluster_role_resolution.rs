@@ -370,11 +370,16 @@ fn emoji_role_promotion_reason(
     start: ScalarOffset,
     end: ScalarOffset,
 ) -> Option<&'static str> {
+    // 所有 Emoji 序列提升（Keycap / VS16 / Modifier）均至少包含两个标量，单标量直接短路。
+    if start + 1 >= end {
+        return None;
+    }
     let base = text.code_point_at_or_none(start)?;
     let mut next = start + 1;
+    let first_next = text.code_point_at_or_none(next)?;
 
     if is_keycap_base_code_point(base) {
-        if next < end && text.code_point_at_or_none(next) == Some(EMOJI_VARIATION_SELECTOR) {
+        if first_next == EMOJI_VARIATION_SELECTOR {
             next += 1;
         }
         if next < end && text.code_point_at_or_none(next) == Some(COMBINING_ENCLOSING_KEYCAP) {
@@ -382,12 +387,17 @@ fn emoji_role_promotion_reason(
         }
     }
 
-    if CodePointSetData::new::<Emoji>().contains32(base as u32)
-        && unicode_emoji_style_variation_data::contains(base)
-        && next < end
+    if next < end
         && text.code_point_at_or_none(next) == Some(EMOJI_VARIATION_SELECTOR)
+        && unicode_emoji_style_variation_data::contains(base)
+        && CodePointSetData::new::<Emoji>().contains32(base as u32)
     {
         return Some("EmojiStyleVariationSequence");
+    }
+
+    // ASCII 字符（< 0x0080）既不可能是 EmojiModifierBase，也不可能是 combining mark / VS / EmojiModifier。
+    if base < 0x0080 || first_next < 0x0080 {
+        return None;
     }
 
     if CodePointSetData::new::<EmojiModifierBase>().contains32(base as u32) {
