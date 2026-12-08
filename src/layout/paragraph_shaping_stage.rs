@@ -743,6 +743,18 @@ fn latin_word_cuts(
     shape: &mut dyn FnMut(FontRole, TextRange) -> Arc<ShapingResult>,
     role: FontRole,
 ) -> Vec<ScalarOffset> {
+    let _ = text;
+    if !measure.is_finite() {
+        // 宽度无关的冷路径传入 `f32::INFINITY`，有限音节宽度不可能大于行宽，
+        // 跳过逐音节 shaping 与 HashSet 分配，直接返回已有音节断点。
+        if syllable.is_empty() {
+            return Vec::new();
+        }
+        let mut out: Vec<ScalarOffset> = syllable.iter().map(|x| range.start() + *x).collect();
+        out.sort();
+        out.dedup();
+        return out;
+    }
     let mut cuts: HashSet<_> = syllable.iter().map(|x| range.start() + *x).collect();
     for pair in syllable_bounds(syllable, range.length()).windows(2) {
         let piece = TextRange::new(range.start() + pair[0], range.start() + pair[1]);
@@ -763,7 +775,6 @@ fn latin_word_cuts(
     }
     let mut out: Vec<ScalarOffset> = cuts.into_iter().collect();
     out.sort();
-    let _ = text;
     out
 }
 fn syllable_bounds(syllable: &[i32], length: i32) -> Vec<i32> {

@@ -1,7 +1,11 @@
+use std::sync::{Arc, RwLock};
+
 use skrifa::outline::pen::ControlBoundsPen;
 use tiqian::common::{HashMap, HashSet};
 
-use harfrust::{Direction, Feature, FontRef as HarfBuzzFontRef, ShaperData, Tag, UnicodeBuffer};
+use harfrust::{
+    Direction, Feature, FontRef as HarfBuzzFontRef, ShaperData, ShaperInstance, Tag, UnicodeBuffer,
+};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef as SkrifaFontRef, GlyphId, MetadataProvider};
 use tiqian::core::font_face::{FontFaceId, FontVariationInstance, FontVariationSetting};
@@ -53,6 +57,12 @@ struct DemoFontFace {
     units_per_em: u32,
     metrics: TableMetrics,
     weight_axis: Option<WeightAxis>,
+    /// 复用 harfrust 的 OpenType 表缓存，避免每次 shaping 重解析整本字体的 GSUB/GPOS。
+    shaper_data: Arc<ShaperData>,
+    /// 按字重位模式缓存变体实例，避免重复计算变体轴坐标。
+    shaper_instances: Arc<RwLock<HashMap<u32, Arc<ShaperInstance>>>>,
+    /// 按 `(glyph_id, weight_bits)` 缓存未缩放的字形边界，命中时直接按 `scale` 缩放。
+    unscaled_bounds_cache: Arc<RwLock<HashMap<(u32, u32), Option<Rect>>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -241,6 +251,9 @@ impl DemoFontCatalog {
 impl DemoFontFace {
     fn load(key: &'static str, family: &'static str, bytes: &'static [u8]) -> Result<Self, String> {
         SkrifaFontRef::new(bytes).map_err(|_| format!("font decode failed: {family}"))?;
+        let hb_font =
+            HarfBuzzFontRef::new(bytes).map_err(|_| format!("font decode failed: {family}"))?;
+        let shaper_data = Arc::new(ShaperData::new(&hb_font));
         let units_per_em = units_per_em(bytes)
             .ok_or_else(|| format!("font has no valid units-per-em: {family}"))?;
         let metrics = table_metrics(bytes)
@@ -249,11 +262,36 @@ impl DemoFontFace {
             key,
             family,
             bytes,
-            render_data: FontData::new(Blob::new(std::sync::Arc::new(bytes.to_vec())), 0),
+            render_data: FontData::new(Blob::new(Arc::new(bytes.to_vec())), 0),
             units_per_em,
             metrics,
             weight_axis: weight_axis(bytes),
+            shaper_data,
+            shaper_instances: Arc::new(RwLock::new(HashMap::new())),
+            unscaled_bounds_cache: Arc::new(RwLock::new(HashMap::new())),
         })
+    }
+
+    /// 获取或按字重构建缓存的 `ShaperInstance`。
+    fn shaper_instance(&self, font: &HarfBuzzFontRef<'_>, weight: f32) -> Option<Arc<ShaperInstance>> {
+        self.weight_axis?;
+        let key = weight.to_bits();
+        if let Ok(cache) = self.shaper_instances.read()
+            && let Some(instance) = cache.get(&key)
+        {
+            return Some(Arc::clone(instance));
+        }
+        let instance = Arc::new(ShaperInstance::from_variations(
+            font,
+            [harfrust::Variation {
+                tag: Tag::new(b"wght"),
+                value: weight,
+            }],
+        ));
+        if let Ok(mut cache) = self.shaper_instances.write() {
+            return Some(Arc::clone(cache.entry(key).or_insert(instance)));
+        }
+        Some(instance)
     }
 
     fn weight_for(&self, requested: i32) -> Result<f32, String> {
@@ -331,17 +369,12 @@ impl DemoFontFace {
                 self.family
             )
         });
-        let data = ShaperData::new(&font);
-        let instance = self.weight_axis.map(|_| {
-            harfrust::ShaperInstance::from_variations(
-                &font,
-                [harfrust::Variation {
-                    tag: Tag::new(b"wght"),
-                    value: weight,
-                }],
-            )
-        });
-        let shaper = data.shaper(&font).instance(instance.as_ref()).build();
+        let instance = self.shaper_instance(&font, weight);
+        let shaper = self
+            .shaper_data
+            .shaper(&font)
+            .instance(instance.as_deref())
+            .build();
         let mut buffer = UnicodeBuffer::new();
         buffer.push_str(input.display_text.as_str());
         buffer.guess_segment_properties();
@@ -396,6 +429,28 @@ impl DemoFontFace {
     }
 
     fn glyph_bounds(&self, glyph_id: u32, weight: f32, scale: f32) -> Option<Rect> {
+        let key = (glyph_id, weight.to_bits());
+        let unscaled = if let Ok(cache) = self.unscaled_bounds_cache.read()
+            && let Some(cached) = cache.get(&key)
+        {
+            *cached
+        } else {
+            let computed = self.compute_unscaled_glyph_bounds(glyph_id, weight);
+            if let Ok(mut cache) = self.unscaled_bounds_cache.write() {
+                cache.insert(key, computed);
+            }
+            computed
+        }?;
+        Some(Rect {
+            left: unscaled.left * scale,
+            top: unscaled.top * scale,
+            right: unscaled.right * scale,
+            bottom: unscaled.bottom * scale,
+        })
+    }
+
+    /// 计算未缩放（`Size::unscaled()`）下的字形边界框，供缓存复用。
+    fn compute_unscaled_glyph_bounds(&self, glyph_id: u32, weight: f32) -> Option<Rect> {
         let font = SkrifaFontRef::new(self.bytes).ok()?;
         let location = match self.weight_axis {
             Some(_) => font.axes().location([("wght", weight)]),
@@ -406,10 +461,10 @@ impl DemoFontFace {
                 color_glyph.bounding_box(LocationRef::new(location.coords()), Size::unscaled())
         {
             return Some(Rect {
-                left: bounds.x_min * scale,
-                top: -bounds.y_max * scale,
-                right: bounds.x_max * scale,
-                bottom: -bounds.y_min * scale,
+                left: bounds.x_min,
+                top: -bounds.y_max,
+                right: bounds.x_max,
+                bottom: -bounds.y_min,
             });
         }
         let glyph = font.outline_glyphs().get(GlyphId::new(glyph_id))?;
@@ -425,10 +480,10 @@ impl DemoFontFace {
             .ok()?;
         let bounds = pen.bounding_box()?;
         Some(Rect {
-            left: bounds.x_min * scale,
-            top: -bounds.y_max * scale,
-            right: bounds.x_max * scale,
-            bottom: -bounds.y_min * scale,
+            left: bounds.x_min,
+            top: -bounds.y_max,
+            right: bounds.x_max,
+            bottom: -bounds.y_min,
         })
     }
 }
