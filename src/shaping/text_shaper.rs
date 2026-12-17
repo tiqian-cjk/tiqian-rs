@@ -9,7 +9,26 @@ use super::super::core::geometry::TextRange;
 use super::super::core::layout_model::{Cluster, Glyph, GlyphRun, ShapingDecisionInfo};
 use super::super::core::text::Text;
 use super::super::core::text_model::TextStyle;
-use super::super::font::font_policy::FontDecision;
+use super::super::font::font_policy::{FontDecision, FontRole};
+use icu_properties::{CodePointMapData, PropertyNamesShort, props::Script};
+
+/// 通用和继承字符不主动切换塑造文字。
+pub(crate) fn specific_script(ch: char) -> Option<Script> {
+    match CodePointMapData::<Script>::new().get(ch) {
+        Script::Common | Script::Inherited | Script::Unknown => None,
+        script => Some(script),
+    }
+}
+
+pub(crate) fn shaping_script(source: &Text, role: FontRole) -> Option<&'static str> {
+    match role {
+        FontRole::CjkText if source.chars().next().and_then(specific_script) == Some(Script::Hangul) => Some("Hang"),
+        FontRole::CjkText | FontRole::CjkPunctuation => Some("Hani"),
+        FontRole::WesternText => PropertyNamesShort::<Script>::new()
+            .get(source.chars().find_map(specific_script).unwrap_or(Script::Latin)),
+        _ => None,
+    }
+}
 
 /// 缺少 face evidence 的 display substitution 所使用的跨模块 capability contract。
 pub const UNVERIFIED_DISPLAY_SUBSTITUTION_COVERAGE_ISSUE: &str =
@@ -29,6 +48,8 @@ pub struct ShapingInput {
     pub range: TextRange,
     pub style: TextStyle,
     pub font_decision: FontDecision,
+    /// 原文对应的 ISO 15924 文字代码。
+    pub script: Option<&'static str>,
     pub display_text: Text,
     /// 此 replay run 明确要求的非默认 OpenType feature。
     pub open_type_features: Vec<String>,
@@ -46,6 +67,7 @@ impl ShapingInput {
             text,
             range,
             style,
+            script: shaping_script(&display_text, font_decision.role),
             font_decision,
             display_text,
             open_type_features: Vec::new(),

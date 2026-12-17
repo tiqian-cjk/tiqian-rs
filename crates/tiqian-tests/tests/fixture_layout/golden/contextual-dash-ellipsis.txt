@@ -75,42 +75,42 @@ font 6-7 role=CjkText key=cjk-primary display='等' sub=CjkPunctuationGlyphPolic
 font 7-8 role=CjkPunctuation key=cjk-primary display='⋯' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2026->U+22EF
 font 8-9 role=CjkText key=cjk-primary display='真' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='。' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 10-11 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 11-18 role=LatinText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 18-19 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 19-20 role=LatinText key=latin-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 20-21 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 21-26 role=LatinText key=latin-primary display='next;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 26-27 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 27-35 role=LatinText key=latin-primary display='ellipsis' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 35-36 role=LatinText key=latin-primary display='…' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 36-37 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 37-38 role=LatinText key=latin-primary display='/' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 38-39 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 39-45 role=LatinText key=latin-primary display='slash.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 45-46 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 46-47 role=LatinText key=latin-primary display='A' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 47-49 role=LatinText key=latin-primary display='——' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 49-51 role=LatinText key=latin-primary display='B;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 51-52 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 52-56 role=LatinText key=latin-primary display='Wait' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 56-58 role=LatinText key=latin-primary display='……' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 58-63 role=LatinText key=latin-primary display='what?' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 63-64 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 10-11 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 11-18 role=WesternText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 18-19 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 19-20 role=WesternText key=latin-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 20-21 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 21-26 role=WesternText key=latin-primary display='next;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 26-27 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 27-35 role=WesternText key=latin-primary display='ellipsis' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 35-36 role=WesternText key=latin-primary display='…' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 36-37 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 37-38 role=WesternText key=latin-primary display='/' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 38-39 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 39-45 role=WesternText key=latin-primary display='slash.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 45-46 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 46-47 role=WesternText key=latin-primary display='A' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 47-49 role=WesternText key=latin-primary display='——' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 49-51 role=WesternText key=latin-primary display='B;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 51-52 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 52-56 role=WesternText key=latin-primary display='Wait' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 56-58 role=WesternText key=latin-primary display='……' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 58-63 role=WesternText key=latin-primary display='what?' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 63-64 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 64-65 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 65-66 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 66-67 role=CjkPunctuation key=cjk-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 67-74 role=LatinText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 67-74 role=WesternText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 75-77 role=CjkPunctuation key=cjk-primary display='⸺' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2014+U+2014->U+2E3A
 font 77-78 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 78-79 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 80-82 role=CjkPunctuation key=cjk-primary display='⋯⋯' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2026+U+2026->U+22EF+U+22EF
 role-override 2-3 source='—' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
 role-override 7-8 source='…' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 19-20 source='—' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 35-36 source='…' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 47-49 source='——' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 56-58 source='……' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 19-20 source='—' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 35-36 source='…' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 47-49 source='——' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 56-58 source='……' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
 role-override 66-67 source='—' CjkPunctuation->CjkPunctuation policy=ParagraphLanguageDashEllipsisContext reason=conflicting-surrounding-script; paragraph-language=zh-Hans
 role-override 75-77 source='——' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=only-right-strong-script
 role-override 80-82 source='……' CjkPunctuation->CjkPunctuation policy=ParagraphLanguageDashEllipsisContext reason=no-strong-script-context; paragraph-language=zh-Hans
@@ -206,42 +206,42 @@ font 6-7 role=CjkText key=cjk-primary display='等' sub=CjkPunctuationGlyphPolic
 font 7-8 role=CjkPunctuation key=cjk-primary display='⋯' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2026->U+22EF
 font 8-9 role=CjkText key=cjk-primary display='真' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='。' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 10-11 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 11-18 role=LatinText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 18-19 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 19-20 role=LatinText key=latin-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 20-21 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 21-26 role=LatinText key=latin-primary display='next;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 26-27 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 27-35 role=LatinText key=latin-primary display='ellipsis' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 35-36 role=LatinText key=latin-primary display='…' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 36-37 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 37-38 role=LatinText key=latin-primary display='/' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 38-39 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 39-45 role=LatinText key=latin-primary display='slash.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 45-46 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 46-47 role=LatinText key=latin-primary display='A' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 47-49 role=LatinText key=latin-primary display='——' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 49-51 role=LatinText key=latin-primary display='B;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 51-52 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 52-56 role=LatinText key=latin-primary display='Wait' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 56-58 role=LatinText key=latin-primary display='……' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 58-63 role=LatinText key=latin-primary display='what?' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 63-64 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 10-11 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 11-18 role=WesternText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 18-19 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 19-20 role=WesternText key=latin-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 20-21 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 21-26 role=WesternText key=latin-primary display='next;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 26-27 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 27-35 role=WesternText key=latin-primary display='ellipsis' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 35-36 role=WesternText key=latin-primary display='…' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 36-37 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 37-38 role=WesternText key=latin-primary display='/' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 38-39 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 39-45 role=WesternText key=latin-primary display='slash.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 45-46 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 46-47 role=WesternText key=latin-primary display='A' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 47-49 role=WesternText key=latin-primary display='——' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 49-51 role=WesternText key=latin-primary display='B;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 51-52 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 52-56 role=WesternText key=latin-primary display='Wait' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 56-58 role=WesternText key=latin-primary display='……' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 58-63 role=WesternText key=latin-primary display='what?' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 63-64 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 64-65 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 65-66 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 66-67 role=CjkPunctuation key=cjk-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 67-74 role=LatinText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 67-74 role=WesternText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 75-77 role=CjkPunctuation key=cjk-primary display='⸺' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2014+U+2014->U+2E3A
 font 77-78 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 78-79 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 80-82 role=CjkPunctuation key=cjk-primary display='⋯⋯' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2026+U+2026->U+22EF+U+22EF
 role-override 2-3 source='—' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
 role-override 7-8 source='…' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 19-20 source='—' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 35-36 source='…' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 47-49 source='——' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 56-58 source='……' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 19-20 source='—' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 35-36 source='…' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 47-49 source='——' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 56-58 source='……' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
 role-override 66-67 source='—' CjkPunctuation->CjkPunctuation policy=ParagraphLanguageDashEllipsisContext reason=conflicting-surrounding-script; paragraph-language=zh-Hans
 role-override 75-77 source='——' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=only-right-strong-script
 role-override 80-82 source='……' CjkPunctuation->CjkPunctuation policy=ParagraphLanguageDashEllipsisContext reason=no-strong-script-context; paragraph-language=zh-Hans
@@ -337,42 +337,42 @@ font 6-7 role=CjkText key=cjk-primary display='等' sub=CjkPunctuationGlyphPolic
 font 7-8 role=CjkPunctuation key=cjk-primary display='⋯' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2026->U+22EF
 font 8-9 role=CjkText key=cjk-primary display='真' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='。' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 10-11 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 11-18 role=LatinText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 18-19 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 19-20 role=LatinText key=latin-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 20-21 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 21-26 role=LatinText key=latin-primary display='next;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 26-27 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 27-35 role=LatinText key=latin-primary display='ellipsis' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 35-36 role=LatinText key=latin-primary display='…' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 36-37 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 37-38 role=LatinText key=latin-primary display='/' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 38-39 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 39-45 role=LatinText key=latin-primary display='slash.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 45-46 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 46-47 role=LatinText key=latin-primary display='A' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 47-49 role=LatinText key=latin-primary display='——' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 49-51 role=LatinText key=latin-primary display='B;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 51-52 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 52-56 role=LatinText key=latin-primary display='Wait' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 56-58 role=LatinText key=latin-primary display='……' sub=CjkRoleGatedDisplaySubstitution:preserve-role-LatinText
-font 58-63 role=LatinText key=latin-primary display='what?' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 63-64 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 10-11 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 11-18 role=WesternText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 18-19 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 19-20 role=WesternText key=latin-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 20-21 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 21-26 role=WesternText key=latin-primary display='next;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 26-27 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 27-35 role=WesternText key=latin-primary display='ellipsis' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 35-36 role=WesternText key=latin-primary display='…' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 36-37 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 37-38 role=WesternText key=latin-primary display='/' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 38-39 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 39-45 role=WesternText key=latin-primary display='slash.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 45-46 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 46-47 role=WesternText key=latin-primary display='A' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 47-49 role=WesternText key=latin-primary display='——' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 49-51 role=WesternText key=latin-primary display='B;' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 51-52 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 52-56 role=WesternText key=latin-primary display='Wait' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 56-58 role=WesternText key=latin-primary display='……' sub=CjkRoleGatedDisplaySubstitution:preserve-role-WesternText
+font 58-63 role=WesternText key=latin-primary display='what?' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 63-64 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 64-65 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 65-66 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 66-67 role=CjkPunctuation key=cjk-primary display='—' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 67-74 role=LatinText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 67-74 role=WesternText key=latin-primary display='English' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 75-77 role=CjkPunctuation key=cjk-primary display='⸺' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2014+U+2014->U+2E3A
 font 77-78 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 78-79 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 80-82 role=CjkPunctuation key=cjk-primary display='⋯⋯' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:U+2026+U+2026->U+22EF+U+22EF
 role-override 2-3 source='—' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
 role-override 7-8 source='…' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 19-20 source='—' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 35-36 source='…' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 47-49 source='——' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
-role-override 56-58 source='……' CjkPunctuation->LatinText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 19-20 source='—' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 35-36 source='…' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 47-49 source='——' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
+role-override 56-58 source='……' CjkPunctuation->WesternText policy=DashEllipsisSurroundingScriptContext reason=matching-surrounding-script
 role-override 66-67 source='—' CjkPunctuation->CjkPunctuation policy=ParagraphLanguageDashEllipsisContext reason=conflicting-surrounding-script; paragraph-language=zh-Hans
 role-override 75-77 source='——' CjkPunctuation->CjkPunctuation policy=DashEllipsisSurroundingScriptContext reason=only-right-strong-script
 role-override 80-82 source='……' CjkPunctuation->CjkPunctuation policy=ParagraphLanguageDashEllipsisContext reason=no-strong-script-context; paragraph-language=zh-Hans

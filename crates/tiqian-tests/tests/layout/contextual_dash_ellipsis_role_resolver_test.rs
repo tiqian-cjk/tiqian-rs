@@ -53,10 +53,10 @@ fn layout(text: &str, locale: &str) -> tiqian::core::layout_model::LayoutResult 
 fn resolves_by_surrounding_script_rather_than_mark_count() {
     let resolver = ContextualDashEllipsisRoleResolver;
     for (text, role) in [
-        ("English — next", FontRole::LatinText),
-        ("— English", FontRole::LatinText),
-        ("A——B", FontRole::LatinText),
-        ("Wait……what", FontRole::LatinText),
+        ("English — next", FontRole::WesternText),
+        ("— English", FontRole::WesternText),
+        ("A——B", FontRole::WesternText),
+        ("Wait……what", FontRole::WesternText),
         ("中文—下句", FontRole::CjkPunctuation),
         ("中文——下句", FontRole::CjkPunctuation),
         ("中文……", FontRole::CjkPunctuation),
@@ -76,7 +76,7 @@ fn conflicting_or_absent_script_falls_back_to_paragraph_language() {
     let resolver = ContextualDashEllipsisRoleResolver;
     for (locale, role) in [
         ("zh-Hans", FontRole::CjkPunctuation),
-        ("en-US", FontRole::LatinText),
+        ("en-US", FontRole::WesternText),
     ] {
         for text in ["中文—English", "…"] {
             let decisions = resolver.resolve(
@@ -116,7 +116,7 @@ fn mandatory_break_stops_context_search_and_preserves_supplementary_evidence() {
         resolver.resolve(&Text::from("𠀀—123"), &FontRoleContext::default())[0].role,
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         resolver.resolve(&Text::from("123—𐐀"), &FontRoleContext::default())[0].role,
     );
 }
@@ -143,7 +143,7 @@ fn parenthetical_dash_pairs_resolve_from_outer_script_only() {
         &FontRoleContext::default(),
     );
     assert!(latin.iter().all(|decision| {
-        decision.role == FontRole::LatinText
+        decision.role == FontRole::WesternText
             && decision.debug.source == "ParentheticalDashPairContext"
             && decision.debug.reason == "matching-outer-script"
     }));
@@ -241,7 +241,7 @@ fn contextual_role_extensions_wrap_outside_the_pipeline() {
     let quote_text = Text::from("中a“b”c文");
     let quote_aware = with_contextual_quote_roles(&base, &quote_text, &context);
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         quote_aware.classify(&quote_text, text_range(2, 3), &context)
     );
 }
@@ -260,7 +260,7 @@ fn layout_uses_final_role_for_cluster_display_and_debug() {
         .collect();
     assert_eq!(3, western_marks.len());
     assert!(western_marks.iter().all(|decision| {
-        decision.role == FontRole::LatinText && decision.source_text == decision.display_text
+        decision.role == FontRole::WesternText && decision.source_text == decision.display_text
     }));
     assert_eq!(
         vec!["—", "——", "……"],
@@ -275,7 +275,7 @@ fn layout_uses_final_role_for_cluster_display_and_debug() {
             .filter(|decision| matches!(decision.source_text.as_str(), "——" | "……"))
             .all(|decision| {
                 decision.substitution_reason
-                    == "CjkRoleGatedDisplaySubstitution:preserve-role-LatinText"
+                    == "CjkRoleGatedDisplaySubstitution:preserve-role-WesternText"
             })
     );
     assert!(
@@ -323,7 +323,7 @@ fn latin_dash_run_at_paragraph_end_stays_one_cluster() {
         .find(|decision| decision.source_text.as_str().contains('—'))
         .unwrap();
     assert_eq!("——", decision.source_text);
-    assert_eq!(FontRole::LatinText, decision.role);
+    assert_eq!(FontRole::WesternText, decision.role);
 }
 
 #[test]
@@ -359,7 +359,7 @@ fn style_span_inside_latin_dash_run_splits_the_cluster() {
     assert!(
         dash_decisions
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText)
+            .all(|decision| decision.role == FontRole::WesternText)
     );
 }
 
@@ -417,7 +417,7 @@ fn latin_dash_run_honors_profile_repeat_coalescing_and_style_boundaries() {
             .debug
             .font_decisions
             .iter()
-            .filter(|decision| decision.source_text == "—" && decision.role == FontRole::LatinText)
+            .filter(|decision| decision.source_text == "—" && decision.role == FontRole::WesternText)
             .count(),
     );
 }

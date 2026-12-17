@@ -302,7 +302,7 @@ fn resolve_unicode_punctuation_boundaries_with_rule_for_line_start_infix() {
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     let infix = result
@@ -341,7 +341,7 @@ fn resolve_attached_inline_inter_char_boundaries_sino_western_only() {
                 8.0,
             ),
         ],
-        &[FontRole::CjkText, FontRole::LatinText, FontRole::LatinText],
+        &[FontRole::CjkText, FontRole::WesternText, FontRole::WesternText],
         &[
             EastAsianSpacingEdges {
                 leading: EastAsianSpacingValue::Wide,
@@ -463,7 +463,7 @@ fn resolve_attached_inline_inter_char_boundaries_with_western_bracket() {
                 16.0,
             ),
         ],
-        &[FontRole::LatinText, FontRole::CjkText],
+        &[FontRole::WesternText, FontRole::CjkText],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
             trailing: EastAsianSpacingValue::Wide,
@@ -494,7 +494,7 @@ fn resolve_attached_inline_inter_char_boundaries_with_cjk_body_western_bracket()
                 8.0,
             ),
         ],
-        &[FontRole::CjkText, FontRole::LatinText],
+        &[FontRole::CjkText, FontRole::WesternText],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
             trailing: EastAsianSpacingValue::Wide,
@@ -517,7 +517,7 @@ fn resolve_attached_inline_inter_char_boundaries_ignores_extra_roles() {
             FontFaceId::with_resource_id("latin"),
             8.0,
         )],
-        &[FontRole::LatinText, FontRole::LatinText],
+        &[FontRole::WesternText, FontRole::WesternText],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
             trailing: EastAsianSpacingValue::Wide,
@@ -535,7 +535,7 @@ fn resolve_attached_inline_inter_char_boundaries_treats_missing_attachments_as_n
     let result = resolve_attached_inline_inter_char_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText, FontRole::LatinText],
+        &[FontRole::WesternText, FontRole::WesternText],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
             trailing: EastAsianSpacingValue::Wide,
@@ -666,9 +666,9 @@ fn resolve_unicode_punctuation_boundaries_with_infix_numeric_separator() {
             ),
         ],
         &[
-            FontRole::LatinText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
-            FontRole::LatinText,
+            FontRole::WesternText,
         ],
         &[],
     );
@@ -707,10 +707,10 @@ fn resolve_unicode_punctuation_boundaries_with_decimal_mark_after_space() {
             ),
         ],
         &[
-            FontRole::LatinText,
-            FontRole::LatinText,
+            FontRole::WesternText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
-            FontRole::LatinText,
+            FontRole::WesternText,
         ],
         &[],
     );
@@ -723,7 +723,7 @@ fn resolve_unicode_punctuation_boundaries_previous_content_cluster_returns_null(
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "test", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -748,7 +748,7 @@ fn resolve_unicode_punctuation_boundaries_with_infix_numeric_separator_not_decim
                 16.0,
             ),
         ],
-        &[FontRole::LatinText, FontRole::LatinText],
+        &[FontRole::WesternText, FontRole::WesternText],
         &[],
     );
     assert!(!result.forbidden_line_start_clusters.is_empty());
@@ -786,10 +786,10 @@ fn resolve_unicode_punctuation_boundaries_with_decimal_mark_after_non_space() {
             ),
         ],
         &[
-            FontRole::LatinText,
-            FontRole::LatinText,
+            FontRole::WesternText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
-            FontRole::LatinText,
+            FontRole::WesternText,
         ],
         &[],
     );
@@ -853,7 +853,7 @@ fn resolve_unicode_punctuation_boundaries_with_word_apostrophe_2019() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 4],
+        &[FontRole::WesternText; 4],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -865,7 +865,7 @@ fn resolve_unicode_punctuation_boundaries_with_latin_word_code_point() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 4],
+        &[FontRole::WesternText; 4],
         &[],
     );
     assert!(result.decisions.is_empty());
@@ -877,7 +877,7 @@ fn resolve_unicode_punctuation_boundaries_with_first_significant_code_point() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(
@@ -894,7 +894,7 @@ fn resolve_unicode_punctuation_boundaries_with_last_significant_code_point() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 4],
+        &[FontRole::WesternText; 4],
         &[],
     );
     assert!(
@@ -916,7 +916,7 @@ fn resolve_attached_inline_inter_char_boundaries_ignores_extra_edges() {
             FontFaceId::with_resource_id("latin"),
             8.0,
         )],
-        &[FontRole::LatinText],
+        &[FontRole::WesternText],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
             trailing: EastAsianSpacingValue::Wide,
@@ -954,7 +954,7 @@ fn resolve_attached_inline_inter_char_boundaries_punctuation_western_narrow_trai
             ),
         ],
         &[
-            FontRole::LatinText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
             FontRole::CjkPunctuation,
         ],
@@ -1057,7 +1057,7 @@ fn resolve_attached_inline_inter_char_boundaries_punctuation_western_trailing_na
             ),
         ],
         &[
-            FontRole::LatinText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
             FontRole::CjkText,
         ],

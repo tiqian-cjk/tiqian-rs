@@ -66,7 +66,7 @@ fn in_word_apostrophe_does_not_consume_outer_single_quote_pair() {
         assert!(
             roles
                 .iter()
-                .all(|decision| decision.role == FontRole::LatinText)
+                .all(|decision| decision.role == FontRole::WesternText)
         );
         assert!(
             roles
@@ -98,7 +98,7 @@ fn letter_flanked_decade_apostrophe_stays_in_word() {
     assert!(analyzer.analyze(&text).is_empty());
     let roles = analyzer.classify_quote_roles(&text, &[], &FontRoleContext::default());
     assert_eq!(1, roles.len());
-    assert_eq!(FontRole::LatinText, roles[0].role);
+    assert_eq!(FontRole::WesternText, roles[0].role);
     assert_eq!("NonCjkInWordApostrophe", roles[0].debug.source);
 }
 
@@ -148,7 +148,7 @@ fn latin_content_at_text_start_classifies_quotes_as_latin() {
     assert!(
         result
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText)
+            .all(|decision| decision.role == FontRole::WesternText)
     );
 }
 
@@ -171,7 +171,7 @@ fn whitespace_delimited_western_quotation_overrides_cjk_outer_context() {
     assert!(
         result
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText)
+            .all(|decision| decision.role == FontRole::WesternText)
     );
     assert!(
         result
@@ -205,7 +205,7 @@ fn paragraph_language_breaks_mixed_or_digit_only_quote_ties() {
         assert!(
             english
                 .iter()
-                .all(|decision| decision.role == FontRole::LatinText)
+                .all(|decision| decision.role == FontRole::WesternText)
         );
         assert!(
             english
@@ -220,7 +220,7 @@ fn unmatched_quotes_use_directional_script_context() {
     let cases = [
         (
             "’90s",
-            FontRole::LatinText,
+            FontRole::WesternText,
             "UnmatchedQuoteSurroundingScriptContext",
         ),
         (

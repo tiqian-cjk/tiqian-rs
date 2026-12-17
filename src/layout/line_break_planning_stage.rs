@@ -87,6 +87,7 @@ pub struct ParagraphLayoutPrep {
     /// 对应 `sorted_font_resolutions` 的源 `font_resolutions` 指针，用于检测外部替换。
     pub(crate) sorted_font_resolutions_source: usize,
     pub hyphen_offsets: HashSet<ScalarOffset>,
+    pub(crate) script_joins: Vec<ScalarOffset>,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
     #[cfg(feature = "debug-info")]
@@ -864,6 +865,13 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         cluster_index_range_for_source_range(&prep.natural_clusters, ruby.base_range)
     }));
     unbreakable_ranges.extend(attached_inline_unbreakable_ranges.iter().copied());
+    // 文字切换只拆分塑造请求，不引入新的断行机会。
+    for &offset in &prep.script_joins {
+        let next = prep.natural_clusters.partition_point(|cluster| cluster.range.start() < offset);
+        if next > 0 && prep.natural_clusters.get(next).is_some_and(|c| c.range.start() == offset) {
+            unbreakable_ranges.push(IntRange::new(next as i32 - 1, next as i32));
+        }
+    }
     unbreakable_ranges.extend(number_symbol_unbreakable_ranges);
     unbreakable_ranges.extend(
         unicode_punctuation_boundaries
@@ -953,7 +961,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
                             text,
                             super::super::core::geometry::text_range(0, 1),
                             style,
-                            FontRole::LatinText,
+                            FontRole::WesternText,
                         ),
                     )
                     .shaping

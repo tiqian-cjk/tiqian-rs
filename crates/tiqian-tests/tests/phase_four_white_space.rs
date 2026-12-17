@@ -564,9 +564,9 @@ fn cached_justification_stages_match_existing_priorities_and_capacities() {
         .collect();
     let roles = [
         FontRole::CjkText,
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
         FontRole::CjkText,
         FontRole::CjkText,
     ];

@@ -126,6 +126,9 @@ pub fn build_layout_debug_info(stage: LayoutDebugStageInput<'_>) -> LayoutDebugI
                         ),
                 ),
             };
+            let pending_bidi = resolution.role == crate::font::font_policy::FontRole::Unknown
+                && cluster_text.chars().next().and_then(crate::shaping::text_shaper::specific_script)
+                    .is_some_and(crate::font::font_policy::right_to_left);
             Some(FontDecisionInfo {
                 range: resolution.range,
                 source_text: cluster_text,
@@ -133,7 +136,7 @@ pub fn build_layout_debug_info(stage: LayoutDebugStageInput<'_>) -> LayoutDebugI
                 role: resolution.role,
                 candidate_key: selected_attempt.candidate_key.clone(),
                 resolved_face: Some(resolution.face.clone()),
-                reason: "FontBackendCompleteShapingSelection",
+                reason: if pending_bidi { "RightToLeftScriptPendingBidi" } else { "FontBackendCompleteShapingSelection" },
                 substitution_reason,
             })
         })

@@ -12,9 +12,20 @@ fn classifies_cjk_text() {
 }
 
 #[test]
-fn classifies_only_the_kotlin_cjk_code_point_ranges() {
-    assert_eq!(FontRole::CjkText, classify("𰀀", 0, 2));
-    assert_eq!(FontRole::Unknown, classify("𲀀", 0, 2));
+fn classifies_extended_han_and_east_asian_scripts() {
+    for text in ["𰀀", "𲀀", "가", "あ", "カ", "𗀀"] {
+        assert_eq!(FontRole::CjkText, classify(text, 0, 1), "{text}");
+    }
+}
+
+#[test]
+fn western_scripts_exclude_rtl_and_complex_context() {
+    for text in ["ệ", "Ж", "Ω", "न", "𐐀"] {
+        assert_eq!(FontRole::WesternText, classify(text, 0, 1), "{text}");
+    }
+    for text in ["א", "ع", "ก"] {
+        assert_eq!(FontRole::Unknown, classify(text, 0, 1), "{text}");
+    }
 }
 
 #[test]
@@ -26,13 +37,13 @@ fn classifies_cjk_punctuation() {
 
 #[test]
 fn classifies_latin_text() {
-    assert_eq!(FontRole::LatinText, classify("English", 0, 1));
+    assert_eq!(FontRole::WesternText, classify("English", 0, 1));
 }
 
 #[test]
-fn leaves_fullwidth_latin_letters_unknown() {
+fn uses_cjk_for_fullwidth_latin_letters() {
     for text in ["Ａ", "Ｂ", "Ｃ"] {
-        assert_eq!(FontRole::Unknown, classify(text, 0, 1), "{text}");
+        assert_eq!(FontRole::CjkText, classify(text, 0, 1), "{text}");
     }
 }
 
@@ -45,7 +56,7 @@ fn classifies_unicode_emoji_presentation_without_reclassifying_plain_keycap_base
             "{text}"
         );
     }
-    assert_eq!(FontRole::LatinText, classify("1", 0, 1));
+    assert_eq!(FontRole::WesternText, classify("1", 0, 1));
     assert_eq!(FontRole::Symbol, classify("❤", 0, 1));
 }
 
@@ -63,22 +74,22 @@ fn classifies_ascii_symbols_and_punctuation_as_latin() {
         '$', '\'', '"',
     ] {
         assert_eq!(
-            FontRole::LatinText,
+            FontRole::WesternText,
             classify(&character.to_string(), 0, 1),
             "char={character}"
         );
     }
-    assert_eq!(FontRole::LatinText, classify("中%文", 1, 2));
+    assert_eq!(FontRole::WesternText, classify("中%文", 1, 2));
 }
 
 #[test]
 fn classifies_ascii_hyphen_slash_tilde_as_latin_regardless_of_context() {
-    assert_eq!(FontRole::LatinText, classify("well-known", 4, 5));
-    assert_eq!(FontRole::LatinText, classify("https://example", 6, 7));
-    assert_eq!(FontRole::LatinText, classify("https://example", 7, 8));
-    assert_eq!(FontRole::LatinText, classify("中文/TERFism", 2, 3));
-    assert_eq!(FontRole::LatinText, classify("中文/中文", 2, 3));
-    assert_eq!(FontRole::LatinText, classify("中文-中文", 2, 3));
+    assert_eq!(FontRole::WesternText, classify("well-known", 4, 5));
+    assert_eq!(FontRole::WesternText, classify("https://example", 6, 7));
+    assert_eq!(FontRole::WesternText, classify("https://example", 7, 8));
+    assert_eq!(FontRole::WesternText, classify("中文/TERFism", 2, 3));
+    assert_eq!(FontRole::WesternText, classify("中文/中文", 2, 3));
+    assert_eq!(FontRole::WesternText, classify("中文-中文", 2, 3));
 }
 
 #[test]
@@ -91,9 +102,9 @@ fn classifies_curly_quotes_as_cjk_when_surrounded_by_cjk() {
 
 #[test]
 fn classifies_curly_quotes_as_latin_when_surrounded_by_latin() {
-    assert_eq!(FontRole::LatinText, classify("said “hello” end", 5, 6));
-    assert_eq!(FontRole::LatinText, classify("said “hello” end", 11, 12));
-    assert_eq!(FontRole::LatinText, classify("it’s", 2, 3));
+    assert_eq!(FontRole::WesternText, classify("said “hello” end", 5, 6));
+    assert_eq!(FontRole::WesternText, classify("said “hello” end", 11, 12));
+    assert_eq!(FontRole::WesternText, classify("it’s", 2, 3));
 }
 
 #[test]
@@ -105,9 +116,9 @@ fn classifies_curly_quotes_as_cjk_in_mixed_context() {
 #[test]
 fn classifies_ascii_brackets_as_latin() {
     for character in ['(', ')', '[', ']', '{', '}'] {
-        assert_eq!(FontRole::LatinText, classify(&character.to_string(), 0, 1));
+        assert_eq!(FontRole::WesternText, classify(&character.to_string(), 0, 1));
     }
-    assert_eq!(FontRole::LatinText, classify("中(文", 1, 2));
+    assert_eq!(FontRole::WesternText, classify("中(文", 1, 2));
 }
 
 #[test]

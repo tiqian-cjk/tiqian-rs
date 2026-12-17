@@ -279,7 +279,7 @@ fn paragraph_language_resolution(context: &FontRoleContext, _reason: &'static st
     let role = if unicode_east_asian_spacing::is_chinese_language_context(&context.locale) {
         FontRole::CjkPunctuation
     } else {
-        FontRole::LatinText
+        FontRole::WesternText
     };
     Resolution {
         role,
@@ -358,7 +358,7 @@ fn next_strong_script_role(character: char, current_role: Option<FontRole>) -> O
     }
     match unicode_script_evidence_classifier::classify(character) {
         UnicodeScriptEvidence::EastAsian => Some(FontRole::CjkPunctuation),
-        UnicodeScriptEvidence::Other => Some(FontRole::LatinText),
+        UnicodeScriptEvidence::Other => Some(FontRole::WesternText),
         UnicodeScriptEvidence::Neutral => current_role,
     }
 }

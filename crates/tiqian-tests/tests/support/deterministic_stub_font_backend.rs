@@ -22,7 +22,7 @@ impl Default for DeterministicStubFontBackend {
     fn default() -> Self {
         let faces = vec![
             stub_face("cjk-primary", [FontRole::CjkText, FontRole::CjkPunctuation]),
-            stub_face("latin-primary", [FontRole::LatinText]),
+            stub_face("latin-primary", [FontRole::WesternText]),
             stub_face(
                 "symbol-fallback",
                 [FontRole::Symbol, FontRole::Emoji, FontRole::Unknown],
@@ -111,7 +111,7 @@ fn raw_metrics_for_role(font_size: f32, role: FontRole) -> RawFontMetrics {
             typo_ascent: Some(font_size * 0.88),
             typo_descent: Some(font_size * 0.12),
         },
-        FontRole::LatinText => RawFontMetrics {
+        FontRole::WesternText => RawFontMetrics {
             ascent: font_size * 0.8,
             descent: font_size * 0.2,
             leading: 0.0,

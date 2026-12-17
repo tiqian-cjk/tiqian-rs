@@ -71,16 +71,16 @@ cluster 57-63 '21-38.' adv=96.0
 font 0-1 role=CjkText key=cjk-primary display='史' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkText key=cjk-primary display='力' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 2-3 role=CjkText key=cjk-primary display='军' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 3-4 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 3-4 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 4-5 role=CjkText key=cjk-primary display='姚' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 5-6 role=CjkText key=cjk-primary display='晨' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 6-7 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 6-7 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 7-8 role=CjkText key=cjk-primary display='杨' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 8-9 role=CjkText key=cjk-primary display='国' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkText key=cjk-primary display='玉' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 10-11 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 10-11 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkText key=cjk-primary display='等' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 12-13 role=LatinText key=latin-primary display='.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 12-13 role=WesternText key=latin-primary display='.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 13-14 role=CjkText key=cjk-primary display='常' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 14-15 role=CjkText key=cjk-primary display='见' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 15-16 role=CjkText key=cjk-primary display='有' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -97,23 +97,23 @@ font 25-26 role=CjkText key=cjk-primary display='读' sub=CjkPunctuationGlyphPol
 font 26-27 role=CjkText key=cjk-primary display='音' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 27-28 role=CjkText key=cjk-primary display='详' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 28-29 role=CjkText key=cjk-primary display='解' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 29-33 role=LatinText key=latin-primary display='[J].' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 29-33 role=WesternText key=latin-primary display='[J].' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 33-34 role=CjkText key=cjk-primary display='化' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 34-35 role=CjkText key=cjk-primary display='学' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 35-36 role=CjkText key=cjk-primary display='教' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 36-37 role=CjkText key=cjk-primary display='育' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 37-38 role=LatinText key=latin-primary display='(' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 37-38 role=WesternText key=latin-primary display='(' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 38-39 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 39-40 role=CjkText key=cjk-primary display='英' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 40-41 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 41-43 role=LatinText key=latin-primary display='),' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 43-44 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 44-49 role=LatinText key=latin-primary display='2023,' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 49-50 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 50-52 role=LatinText key=latin-primary display='44' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 50-63 role=LatinText key=latin-primary display='44(10):21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 52-57 role=LatinText key=latin-primary display='(10):' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 57-63 role=LatinText key=latin-primary display='21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 41-43 role=WesternText key=latin-primary display='),' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 43-44 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 44-49 role=WesternText key=latin-primary display='2023,' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 49-50 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 50-52 role=WesternText key=latin-primary display='44' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 50-63 role=WesternText key=latin-primary display='44(10):21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 52-57 role=WesternText key=latin-primary display='(10):' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 57-63 role=WesternText key=latin-primary display='21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 autospace 29-33 side=trailing boundary=EastAsianSpacing.Wide reduction=-2.0
 edgetrim 29-33 side=trailing trim=2.0 reason=TextAutoSpaceLineEdgeTrim
 linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reason=CjkBodyLineHeightDefault
@@ -187,16 +187,16 @@ cluster 57-63 '21-38.' adv=96.0
 font 0-1 role=CjkText key=cjk-primary display='史' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkText key=cjk-primary display='力' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 2-3 role=CjkText key=cjk-primary display='军' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 3-4 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 3-4 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 4-5 role=CjkText key=cjk-primary display='姚' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 5-6 role=CjkText key=cjk-primary display='晨' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 6-7 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 6-7 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 7-8 role=CjkText key=cjk-primary display='杨' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 8-9 role=CjkText key=cjk-primary display='国' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkText key=cjk-primary display='玉' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 10-11 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 10-11 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkText key=cjk-primary display='等' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 12-13 role=LatinText key=latin-primary display='.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 12-13 role=WesternText key=latin-primary display='.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 13-14 role=CjkText key=cjk-primary display='常' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 14-15 role=CjkText key=cjk-primary display='见' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 15-16 role=CjkText key=cjk-primary display='有' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -213,23 +213,23 @@ font 25-26 role=CjkText key=cjk-primary display='读' sub=CjkPunctuationGlyphPol
 font 26-27 role=CjkText key=cjk-primary display='音' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 27-28 role=CjkText key=cjk-primary display='详' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 28-29 role=CjkText key=cjk-primary display='解' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 29-33 role=LatinText key=latin-primary display='[J].' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 29-33 role=WesternText key=latin-primary display='[J].' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 33-34 role=CjkText key=cjk-primary display='化' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 34-35 role=CjkText key=cjk-primary display='学' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 35-36 role=CjkText key=cjk-primary display='教' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 36-37 role=CjkText key=cjk-primary display='育' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 37-38 role=LatinText key=latin-primary display='(' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 37-38 role=WesternText key=latin-primary display='(' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 38-39 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 39-40 role=CjkText key=cjk-primary display='英' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 40-41 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 41-43 role=LatinText key=latin-primary display='),' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 43-44 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 44-49 role=LatinText key=latin-primary display='2023,' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 49-50 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 50-52 role=LatinText key=latin-primary display='44' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 50-63 role=LatinText key=latin-primary display='44(10):21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 52-57 role=LatinText key=latin-primary display='(10):' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 57-63 role=LatinText key=latin-primary display='21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 41-43 role=WesternText key=latin-primary display='),' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 43-44 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 44-49 role=WesternText key=latin-primary display='2023,' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 49-50 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 50-52 role=WesternText key=latin-primary display='44' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 50-63 role=WesternText key=latin-primary display='44(10):21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 52-57 role=WesternText key=latin-primary display='(10):' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 57-63 role=WesternText key=latin-primary display='21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 autospace 29-33 side=trailing boundary=EastAsianSpacing.Wide reduction=-2.0
 edgetrim 29-33 side=trailing trim=2.0 reason=TextAutoSpaceLineEdgeTrim
 linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reason=CjkBodyLineHeightDefault
@@ -303,16 +303,16 @@ cluster 57-63 '21-38.' adv=96.0
 font 0-1 role=CjkText key=cjk-primary display='史' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkText key=cjk-primary display='力' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 2-3 role=CjkText key=cjk-primary display='军' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 3-4 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 3-4 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 4-5 role=CjkText key=cjk-primary display='姚' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 5-6 role=CjkText key=cjk-primary display='晨' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 6-7 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 6-7 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 7-8 role=CjkText key=cjk-primary display='杨' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 8-9 role=CjkText key=cjk-primary display='国' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkText key=cjk-primary display='玉' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 10-11 role=LatinText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 10-11 role=WesternText key=latin-primary display=',' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkText key=cjk-primary display='等' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 12-13 role=LatinText key=latin-primary display='.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 12-13 role=WesternText key=latin-primary display='.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 13-14 role=CjkText key=cjk-primary display='常' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 14-15 role=CjkText key=cjk-primary display='见' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 15-16 role=CjkText key=cjk-primary display='有' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -329,23 +329,23 @@ font 25-26 role=CjkText key=cjk-primary display='读' sub=CjkPunctuationGlyphPol
 font 26-27 role=CjkText key=cjk-primary display='音' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 27-28 role=CjkText key=cjk-primary display='详' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 28-29 role=CjkText key=cjk-primary display='解' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 29-33 role=LatinText key=latin-primary display='[J].' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 29-33 role=WesternText key=latin-primary display='[J].' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 33-34 role=CjkText key=cjk-primary display='化' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 34-35 role=CjkText key=cjk-primary display='学' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 35-36 role=CjkText key=cjk-primary display='教' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 36-37 role=CjkText key=cjk-primary display='育' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 37-38 role=LatinText key=latin-primary display='(' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 37-38 role=WesternText key=latin-primary display='(' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 38-39 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 39-40 role=CjkText key=cjk-primary display='英' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 40-41 role=CjkText key=cjk-primary display='文' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 41-43 role=LatinText key=latin-primary display='),' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 43-44 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 44-49 role=LatinText key=latin-primary display='2023,' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 49-50 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 50-52 role=LatinText key=latin-primary display='44' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 50-63 role=LatinText key=latin-primary display='44(10):21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 52-57 role=LatinText key=latin-primary display='(10):' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 57-63 role=LatinText key=latin-primary display='21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 41-43 role=WesternText key=latin-primary display='),' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 43-44 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 44-49 role=WesternText key=latin-primary display='2023,' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 49-50 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 50-52 role=WesternText key=latin-primary display='44' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 50-63 role=WesternText key=latin-primary display='44(10):21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 52-57 role=WesternText key=latin-primary display='(10):' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 57-63 role=WesternText key=latin-primary display='21-38.' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 autospace 29-33 side=trailing boundary=EastAsianSpacing.Wide reduction=-2.0
 edgetrim 29-33 side=trailing trim=2.0 reason=TextAutoSpaceLineEdgeTrim
 linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reason=CjkBodyLineHeightDefault

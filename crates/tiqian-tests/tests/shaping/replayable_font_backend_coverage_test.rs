@@ -125,7 +125,7 @@ impl ReplayableFontCatalog for TestCatalog {
 #[test]
 fn catalog_exposes_exact_replayable_face_identity() {
     let cjk = descriptor(face_id("face-cjk"), "Noto Serif CJK", FontRole::CjkText);
-    let latin = descriptor(face_id("face-latin"), "Plex", FontRole::LatinText);
+    let latin = descriptor(face_id("face-latin"), "Plex", FontRole::WesternText);
     let catalog = TestCatalog {
         capability_report: FontBackendCapabilityReport::new(
             "test".to_owned(),

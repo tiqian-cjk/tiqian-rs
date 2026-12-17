@@ -51,7 +51,7 @@ fn unmatched_right_single_quote_uses_surrounding_script() {
     assert!(
         decisions
             .iter()
-            .any(|decision| decision.role == FontRole::LatinText)
+            .any(|decision| decision.role == FontRole::WesternText)
     );
 }
 

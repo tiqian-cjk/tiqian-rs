@@ -146,7 +146,7 @@ impl DemoFontCatalog {
 
     fn role_default_face(&self, role: FontRole) -> &DemoFontFace {
         self.face_for_key(match role {
-            FontRole::LatinText => LATIN_FONT_KEY,
+            FontRole::WesternText => LATIN_FONT_KEY,
             FontRole::Emoji => EMOJI_FONT_KEY,
             FontRole::CjkText | FontRole::CjkPunctuation | FontRole::Symbol | FontRole::Unknown => {
                 CJK_FONT_KEY
@@ -161,7 +161,7 @@ impl DemoFontCatalog {
         let mut keys = Vec::new();
         for family in &request.style.font_families {
             let key = match family.as_str() {
-                "Source Han Sans SC" if request.role != FontRole::LatinText => Some(CJK_FONT_KEY),
+                "Source Han Sans SC" if request.role != FontRole::WesternText => Some(CJK_FONT_KEY),
                 "Inter"
                 | "serif"
                 | "Source Han Serif CN"
@@ -430,7 +430,7 @@ impl DemoFontFace {
                 FontRole::Unknown,
             ]),
             LATIN_FONT_KEY | SERIF_FONT_KEY | MONOSPACE_FONT_KEY | GARAMOND_FONT_KEY => {
-                HashSet::from([FontRole::LatinText])
+                HashSet::from([FontRole::WesternText])
             }
             EMOJI_FONT_KEY => HashSet::from([FontRole::Emoji]),
             _ => unreachable!("paragraph-demo contains only controlled faces"),
@@ -463,8 +463,8 @@ impl DemoFontFace {
         buffer.push_str(input.display_text.as_str());
         buffer.guess_segment_properties();
         buffer.set_direction(Direction::LeftToRight);
-        if input.role == FontRole::CjkPunctuation {
-            buffer.set_script(harfrust::script::HAN);
+        if let Some(script) = input.script.and_then(|tag| tag.parse().ok()) {
+            buffer.set_script(script);
         }
         let language: Language = input
             .style
@@ -1024,7 +1024,7 @@ mod tests {
         ] {
             let shaped = catalog.shape(&request(
                 text,
-                FontRole::LatinText,
+                FontRole::WesternText,
                 TextStyle::builder()
                     .font_families(vec![family.to_owned()])
                     .build(),
@@ -1102,7 +1102,7 @@ mod tests {
     #[test]
     fn harfrust_glyph_clusters_stay_inside_the_layout_cluster() {
         let catalog = DemoFontCatalog::load().unwrap();
-        let shaped = catalog.shape(&request("a😀b", FontRole::LatinText, TextStyle::default()));
+        let shaped = catalog.shape(&request("a😀b", FontRole::WesternText, TextStyle::default()));
         assert_eq!(shaped.shaping.clusters.len(), 1);
         assert_eq!(shaped.shaping.clusters[0].range, text_range(0, 3));
         assert!(

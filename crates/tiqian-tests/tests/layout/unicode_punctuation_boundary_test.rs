@@ -115,7 +115,7 @@ fn western_brackets_touching_cjk_expose_all_inter_char_boundaries() {
         .chars()
         .map(|character| {
             if matches!(character, '(' | ')') {
-                FontRole::LatinText
+                FontRole::WesternText
             } else {
                 FontRole::CjkText
             }

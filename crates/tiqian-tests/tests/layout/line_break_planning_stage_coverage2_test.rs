@@ -90,7 +90,7 @@ fn test_font_resolution_metrics_use_resolved_face() {
     );
     let bad_resolution = FontResolution::new(
         text_range(0, 3),
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontFaceId::with_resource_id("test"),
         vec![FontCandidateAttempt::new(
             "test".to_owned(),
@@ -109,7 +109,7 @@ fn test_font_resolution_metrics_use_resolved_face() {
         FontFaceId::with_resource_id("test"),
         result.metric_decisions[0].request.face
     );
-    assert_eq!(FontRole::LatinText, result.metric_decisions[0].request.role);
+    assert_eq!(FontRole::WesternText, result.metric_decisions[0].request.role);
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn test_font_decision_with_no_matching_clusters_uses_text_substring() {
     let mut prep = base_prep("abcdef");
     let resolution = FontResolution::new(
         text_range(4, 6),
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontFaceId::with_resource_id("test"),
         vec![FontCandidateAttempt::new(
             "test".to_owned(),
@@ -248,7 +248,7 @@ fn test_emergency_tracking_boundary_whitespace_and_empty() {
     ];
     prep.natural_clusters = clusters.clone();
     prep.clusters = clusters;
-    prep.cluster_roles = vec![FontRole::LatinText; 4];
+    prep.cluster_roles = vec![FontRole::WesternText; 4];
     prep.east_asian_spacing_edges = vec![prep.east_asian_spacing_edges[0]; 4];
     prep.natural_inline_attachments = vec![Default::default(); 4];
     prep.emergency_tracking_eligibility_decisions =

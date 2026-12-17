@@ -522,7 +522,7 @@ pub fn prepare_width_independent_annotation(
                     && input.paragraph_style.white_space
                         != super::super::core::text_model::WhiteSpaceMode::Collapse);
             if !resolved.mandatory_break {
-                resolved.role = FontRole::LatinText;
+                resolved.role = FontRole::WesternText;
             }
         }
     }
@@ -585,7 +585,7 @@ pub fn prepare_width_independent_annotation(
                     ruby.text.clone(),
                     TextRange::new(ScalarOffset::ZERO, ruby.text.scalar_len()),
                     style.clone(),
-                    FontRole::LatinText,
+                    FontRole::WesternText,
                 )
                 .display_text(ruby.text.clone())
                 .build(),
@@ -595,7 +595,7 @@ pub fn prepare_width_independent_annotation(
             font_backend.metrics(&FontMetricsRequest::new(
                 result.face.clone(),
                 ruby_font_size,
-                FontRole::LatinText,
+                FontRole::WesternText,
                 locale.clone(),
             ))
         });
@@ -643,7 +643,7 @@ pub fn prepare_width_independent_annotation(
                 .map(|cluster| cluster.advance)
                 .sum::<f32>()
         })
-        .fold(0.0, f32::max);
+        .fold(base.mixed_word_width, f32::max);
     for span in input
         .content
         .line_break_spans
@@ -1225,7 +1225,7 @@ fn build_shaped_prep(
     let atoms: Vec<_> = natural
         .iter()
         .enumerate()
-        .filter(|(index, _)| cluster_roles[*index] != FontRole::LatinText)
+        .filter(|(index, _)| cluster_roles[*index] != FontRole::WesternText)
         .flat_map(|(_, cluster)| {
             punctuation_atoms(
                 cluster,
@@ -1591,6 +1591,7 @@ fn finish_layout_prep(
         sorted_font_resolutions: shaping_stage.sorted_font_resolutions.clone(),
         sorted_font_resolutions_source: Arc::as_ptr(&shaping_stage.segment_font_resolutions)
             as usize,
+        script_joins: shaping_stage.script_joins.clone(),
         hyphen_offsets: shaping_stage.hyphen_offsets.clone(),
         hyphen_advance: shaping_stage.hyphen_advance,
         hyphen_glyphs: shaping_stage.hyphen_glyphs.clone(),

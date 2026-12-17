@@ -485,7 +485,7 @@ fn compresses_cjk_closing_before_ascii_point_mark_without_reclassifying_ascii() 
         .iter()
         .find(|decision| decision.reason == SpacingReason::CollapseCjkClosingBeforeAsciiPointMark)
         .unwrap();
-    assert_eq!(FontRole::LatinText, comma_font.role);
+    assert_eq!(FontRole::WesternText, comma_font.role);
     assert_eq!(8.0, closing.advance);
     assert_eq!('」', spacing.left_char);
     assert_eq!(',', spacing.right_char);

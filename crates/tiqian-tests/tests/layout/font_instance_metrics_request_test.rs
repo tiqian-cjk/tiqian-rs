@@ -111,7 +111,7 @@ fn per_span_weight_and_italic_reach_the_font_backend_before_metrics() {
     assert!(
         shaping
             .iter()
-            .any(|record| record.request.role == FontRole::LatinText
+            .any(|record| record.request.role == FontRole::WesternText
                 && record.request.style.font_weight == 700
                 && record.request.style.italic
                 && record.request.display_text == "A")
@@ -186,7 +186,7 @@ fn ruby_metrics_use_the_same_final_face_as_ruby_shaping() {
     let ruby_shaping = shaping
         .iter()
         .find(|record| {
-            record.request.role == FontRole::LatinText && record.request.display_text == "zhōng"
+            record.request.role == FontRole::WesternText && record.request.display_text == "zhōng"
         })
         .expect("ruby text must be shaped by the font backend");
     assert!(
@@ -194,7 +194,7 @@ fn ruby_metrics_use_the_same_final_face_as_ruby_shaping() {
             .lock()
             .unwrap()
             .iter()
-            .any(|request| request.role == FontRole::LatinText
+            .any(|request| request.role == FontRole::WesternText
                 && request.face == ruby_shaping.face)
     );
 }

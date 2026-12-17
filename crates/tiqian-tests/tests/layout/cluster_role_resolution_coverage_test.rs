@@ -240,9 +240,9 @@ fn latin_decision(range: TextRange) -> FontDecision {
         candidate: FontCandidate {
             key: "test".to_owned(),
             family: "test".to_owned(),
-            role: FontRole::LatinText,
+            role: FontRole::WesternText,
         },
-        role: FontRole::LatinText,
+        role: FontRole::WesternText,
         reason: "test".to_owned(),
     }
 }
@@ -674,7 +674,7 @@ fn astral_variation_selector_after_an_attached_point_mark_ends_the_run() {
     let ranges = role_ranges("中,\u{E0100}中");
     assert_eq!(3, ranges.len());
     assert_eq!(text_range(1, 3), ranges[1].range);
-    assert_eq!(FontRole::LatinText, ranges[1].role);
+    assert_eq!(FontRole::WesternText, ranges[1].role);
 }
 
 #[test]

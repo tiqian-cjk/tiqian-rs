@@ -151,7 +151,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
             && !content_evidence.has_cjk
         {
             return Resolution::new(
-                FontRole::LatinText,
+                FontRole::WesternText,
                 "DelimitedWesternQuotationRun",
                 "whitespace-delimited-wholly-western-quotation",
             );
@@ -159,7 +159,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
 
         if is_non_cjk_word_internal_quote_pair(self.text, pair) {
             return Resolution::new(
-                FontRole::LatinText,
+                FontRole::WesternText,
                 "NonCjkWordInternalQuotePair",
                 "non-cjk-word-internal-quotation",
             );
@@ -207,7 +207,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
             && is_non_cjk_in_word_apostrophe(self.text, index)
         {
             return Resolution::new(
-                FontRole::LatinText,
+                FontRole::WesternText,
                 "NonCjkInWordApostrophe",
                 "non-cjk-in-word-apostrophe",
             );
@@ -217,7 +217,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
         // 真正的引号对会在前面的配对阶段处理。
         if is_digit_bound_closing_quote(self.text, index) {
             return Resolution::new(
-                FontRole::LatinText,
+                FontRole::WesternText,
                 "NumericPrimeUnmatchedQuote",
                 "digit-bound-unmatched-quote-as-prime",
             );
@@ -231,10 +231,10 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
             .text
             .code_point_before(index)
             .is_some_and(is_ascii_space_or_tab)
-            && right_role == Some(FontRole::LatinText)
+            && right_role == Some(FontRole::WesternText)
         {
             return Resolution::new(
-                FontRole::LatinText,
+                FontRole::WesternText,
                 "DelimitedUnmatchedWesternQuote",
                 "whitespace-delimited-unmatched-western-quote",
             );
@@ -306,7 +306,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
         {
             FontRole::CjkPunctuation
         } else {
-            FontRole::LatinText
+            FontRole::WesternText
         };
         Resolution {
             role,
@@ -347,7 +347,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
 
             match self.strong_script_role(index) {
                 Some(FontRole::CjkPunctuation) => evidence.has_cjk = true,
-                Some(FontRole::LatinText) => evidence.has_western = true,
+                Some(FontRole::WesternText) => evidence.has_western = true,
                 _ => {}
             }
             index += 1;
@@ -359,7 +359,7 @@ impl<'a> ContextualQuoteRoleResolver<'a> {
         match unicode_script_evidence_classifier::classify(character) {
             UnicodeScriptEvidence::Neutral => None,
             UnicodeScriptEvidence::EastAsian => Some(FontRole::CjkPunctuation),
-            UnicodeScriptEvidence::Other => Some(FontRole::LatinText),
+            UnicodeScriptEvidence::Other => Some(FontRole::WesternText),
         }
     }
 }
@@ -378,7 +378,7 @@ impl ScriptEvidence {
     fn unambiguous_role(self) -> Option<FontRole> {
         match (self.has_cjk, self.has_western) {
             (true, false) => Some(FontRole::CjkPunctuation),
-            (false, true) => Some(FontRole::LatinText),
+            (false, true) => Some(FontRole::WesternText),
             _ => None,
         }
     }

@@ -103,7 +103,7 @@ fn classifies_ascii_brackets_as_latin_regardless_of_surrounding_context() {
             .resource_id()
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         result
             .debug
             .font_decisions
@@ -238,7 +238,7 @@ fn keeps_text_start_latin_quote_pair_in_latin_run() {
             .font_decisions
             .iter()
             .any(|decision| decision.range == text_range(0, 7)
-                && decision.role == FontRole::LatinText)
+                && decision.role == FontRole::WesternText)
     );
 }
 
@@ -281,7 +281,7 @@ fn mixed_quote_contexts_reach_the_font_and_punctuation_pipeline() {
     }
     for index in all_quote_indices.difference(&cjk_quote_indices) {
         assert_eq!(
-            FontRole::LatinText,
+            FontRole::WesternText,
             result
                 .debug
                 .font_decisions
@@ -313,7 +313,7 @@ fn mixed_quote_contexts_reach_the_font_and_punctuation_pipeline() {
             if cjk_quote_indices.contains(&index) {
                 FontRole::CjkPunctuation
             } else {
-                FontRole::LatinText
+                FontRole::WesternText
             },
             role
         );
@@ -362,7 +362,7 @@ fn quote_roles_survive_style_and_source_boundaries() {
         Some(&FontRole::CjkPunctuation),
         roles.get(&scalar_offset(1))
     );
-    assert_eq!(Some(&FontRole::LatinText), roles.get(&scalar_offset(6)));
+    assert_eq!(Some(&FontRole::WesternText), roles.get(&scalar_offset(6)));
     assert_eq!(
         Some(&FontRole::CjkPunctuation),
         roles.get(&scalar_offset(8))
@@ -533,7 +533,7 @@ fn keeps_slash_led_latin_technical_run_out_of_cjk_punctuation_geometry() {
         .iter()
         .find(|decision| decision.source_text == "/TERFism")
         .unwrap();
-    assert_eq!(FontRole::LatinText, latin_run.role);
+    assert_eq!(FontRole::WesternText, latin_run.role);
     assert!(
         result
             .debug
@@ -572,10 +572,10 @@ fn records_role_overrides_for_resolved_quote_pairs() {
         .iter()
         .find(|override_info| override_info.range.start().value() == 6)
         .unwrap();
-    assert_eq!(FontRole::LatinText, opening.overridden_role);
+    assert_eq!(FontRole::WesternText, opening.overridden_role);
     assert_eq!(FontRole::CjkPunctuation, opening.original_role);
     assert_eq!("PairedPunctuationOuterScriptContext", opening.source);
-    assert_eq!(FontRole::LatinText, closing.overridden_role);
+    assert_eq!(FontRole::WesternText, closing.overridden_role);
 }
 
 #[test]
@@ -830,7 +830,7 @@ fn keeps_contraction_apostrophe_latin_inside_cjk_single_quotes() {
         .find(|decision| decision.range == text_range(8, 9))
         .unwrap();
     assert_eq!(FontRole::CjkPunctuation, opening.role);
-    assert_eq!(FontRole::LatinText, contraction.role);
+    assert_eq!(FontRole::WesternText, contraction.role);
     assert_eq!("that’s", contraction.source_text);
     assert_eq!(
         "latin-primary",
@@ -887,7 +887,7 @@ fn keeps_latin_word_internal_curly_quotes_in_latin_run_inside_mixed_paragraph() 
     assert!(
         overrides
             .iter()
-            .all(|override_info| override_info.overridden_role == FontRole::LatinText)
+            .all(|override_info| override_info.overridden_role == FontRole::WesternText)
     );
 }
 
@@ -903,7 +903,7 @@ fn supports_supplementary_letters_inside_latin_word_internal_quotes() {
     assert_eq!(2, overrides.len());
     assert!(
         overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::LatinText
+            |override_info| override_info.overridden_role == FontRole::WesternText
                 && override_info.source == "NonCjkWordInternalQuotePair"
         )
     );
@@ -921,7 +921,7 @@ fn keeps_letter_bounded_word_internal_quotes_latin() {
     assert_eq!(2, overrides.len());
     assert!(
         overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::LatinText
+            |override_info| override_info.overridden_role == FontRole::WesternText
                 && override_info.source == "NonCjkWordInternalQuotePair"
         )
     );
@@ -939,7 +939,7 @@ fn keeps_digit_content_inside_letter_bounded_quotes_latin() {
     assert_eq!(2, overrides.len());
     assert!(
         overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::LatinText
+            |override_info| override_info.overridden_role == FontRole::WesternText
                 && override_info.source == "NonCjkWordInternalQuotePair"
         )
     );
@@ -997,7 +997,7 @@ fn keeps_empty_word_internal_quotes_latin() {
     assert_eq!(2, overrides.len());
     assert!(
         overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::LatinText
+            |override_info| override_info.overridden_role == FontRole::WesternText
                 && override_info.source == "NonCjkWordInternalQuotePair"
         )
     );
@@ -1015,7 +1015,7 @@ fn keeps_astral_letter_bounded_word_internal_quotes_latin() {
     assert_eq!(2, overrides.len());
     assert!(
         overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::LatinText
+            |override_info| override_info.overridden_role == FontRole::WesternText
                 && override_info.source == "NonCjkWordInternalQuotePair"
         )
     );
@@ -1085,7 +1085,7 @@ fn resolves_digit_bound_unmatched_quotes_as_primes() {
     assert_eq!(3, marks.len());
     assert!(
         marks.iter().all(
-            |override_info| override_info.overridden_role == FontRole::LatinText
+            |override_info| override_info.overridden_role == FontRole::WesternText
                 && override_info.source == "NumericPrimeUnmatchedQuote"
         ),
         "{marks:?}"
@@ -1101,6 +1101,6 @@ fn keeps_decade_style_apostrophe_with_letter_flank_latin() {
         .iter()
         .find(|override_info| override_info.source_text == "’")
         .unwrap();
-    assert_eq!(FontRole::LatinText, apostrophe.overridden_role);
+    assert_eq!(FontRole::WesternText, apostrophe.overridden_role);
     assert_eq!("NonCjkInWordApostrophe", apostrophe.source);
 }

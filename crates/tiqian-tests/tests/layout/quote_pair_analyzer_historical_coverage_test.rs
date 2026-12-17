@@ -29,7 +29,7 @@ fn role_signature(text: &str) -> String {
                     .unwrap()
                     .role
                 {
-                    FontRole::LatinText => 'L',
+                    FontRole::WesternText => 'L',
                     FontRole::CjkPunctuation => 'C',
                     _ => '?',
                 }
@@ -119,7 +119,7 @@ fn contraction_inside_cjk_single_quotes_keeps_apostrophe_latin() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 6)
@@ -127,7 +127,7 @@ fn contraction_inside_cjk_single_quotes_keeps_apostrophe_latin() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         classifier.classify(&Text::from(text), text_range(6, 7), &context)
     );
 }
@@ -148,7 +148,7 @@ fn in_word_apostrophe_matrix_does_not_consume_outer_quote_pairs() {
         assert!(
             decisions
                 .iter()
-                .all(|decision| decision.role == FontRole::LatinText),
+                .all(|decision| decision.role == FontRole::WesternText),
             "{word}: {decisions:?}"
         );
         assert!(
@@ -228,7 +228,7 @@ fn classifies_pair_as_cjk_when_outer_context_is_cjk() {
 fn classifies_pair_as_latin_when_outer_context_is_latin() {
     let roles = classify("he said “hello” world");
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 8)
@@ -236,7 +236,7 @@ fn classifies_pair_as_latin_when_outer_context_is_latin() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 14)
@@ -285,7 +285,7 @@ fn whitespace_delimited_latin_quote_pair_overrides_cjk_outer_context() {
     assert!(
         decisions
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText),
+            .all(|decision| decision.role == FontRole::WesternText),
         "{decisions:?}"
     );
     assert!(
@@ -396,7 +396,7 @@ fn classifies_pair_as_cjk_at_text_boundary() {
 fn classifies_text_start_latin_pair_from_quoted_content() {
     let roles = classify("“Hello” world");
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 0)
@@ -404,7 +404,7 @@ fn classifies_text_start_latin_pair_from_quoted_content() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 6)
@@ -453,7 +453,7 @@ fn explicit_english_paragraph_language_wins_for_mixed_quotation() {
     assert!(
         decisions
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText),
+            .all(|decision| decision.role == FontRole::WesternText),
         "{decisions:?}"
     );
     assert!(
@@ -490,7 +490,7 @@ fn common_digits_do_not_choose_the_quote_role() {
     assert!(
         english
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText),
+            .all(|decision| decision.role == FontRole::WesternText),
         "{english:?}"
     );
     assert!(
@@ -547,7 +547,7 @@ fn numbered_cjk_quote_prefix_uses_quoted_content() {
 fn numbered_latin_quote_prefix_still_uses_latin_content() {
     let roles = classify("1.“Hello”");
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 2)
@@ -555,7 +555,7 @@ fn numbered_latin_quote_prefix_still_uses_latin_content() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 8)
@@ -585,7 +585,7 @@ fn classifies_latin_nested_quotes_by_outer_context() {
     assert!(
         roles
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText)
+            .all(|decision| decision.role == FontRole::WesternText)
     );
 }
 
@@ -593,7 +593,7 @@ fn classifies_latin_nested_quotes_by_outer_context() {
 fn skips_ascii_punctuation_when_resolving_context() {
     let roles = classify("English: “hello”");
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 9)
@@ -601,7 +601,7 @@ fn skips_ascii_punctuation_when_resolving_context() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 15)
@@ -614,7 +614,7 @@ fn skips_ascii_punctuation_when_resolving_context() {
 fn skips_neutral_dash_when_resolving_context() {
     let roles = classify("English — “hello”");
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 10)
@@ -622,7 +622,7 @@ fn skips_neutral_dash_when_resolving_context() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 16)
@@ -635,7 +635,7 @@ fn skips_neutral_dash_when_resolving_context() {
 fn end_of_text_quote_pair_classified_by_outer_context() {
     let roles = classify("he said “hello”");
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 8)
@@ -643,7 +643,7 @@ fn end_of_text_quote_pair_classified_by_outer_context() {
             .role
     );
     assert_eq!(
-        FontRole::LatinText,
+        FontRole::WesternText,
         roles
             .iter()
             .find(|decision| decision.index.value() == 14)

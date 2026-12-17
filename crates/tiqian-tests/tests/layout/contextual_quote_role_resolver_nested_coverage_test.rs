@@ -99,7 +99,7 @@ fn non_chinese_locale_resolves_neutral_context_to_latin_text() {
     let text = Text::from("’");
     let context = FontRoleContext::with_locale("en-US".to_owned());
     let decisions = ContextualQuoteRoleResolver::new(&text, &[], &context).resolve();
-    assert_eq!(FontRole::LatinText, decisions[0].role);
+    assert_eq!(FontRole::WesternText, decisions[0].role);
     assert!(
         decisions[0]
             .debug

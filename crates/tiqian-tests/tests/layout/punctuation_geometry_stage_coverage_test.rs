@@ -223,7 +223,7 @@ fn attached_marks_collapse_separator_space_before_the_mark() {
     ];
     let roles = vec![
         FontRole::Unknown,
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkPunctuation,
     ];
     let marks = inline_object_attached_marks(
@@ -250,7 +250,7 @@ fn attached_marks_collapse_separator_space_before_the_mark() {
 #[test]
 fn attached_marks_accept_ascii_point_marks_after_objects() {
     let clusters = vec![inline_object(0), cluster(",", 1, EM, "latin")];
-    let roles = vec![FontRole::Unknown, FontRole::LatinText];
+    let roles = vec![FontRole::Unknown, FontRole::WesternText];
     let marks = inline_object_attached_marks(
         &clusters,
         &roles,
@@ -276,7 +276,7 @@ fn attached_marks_reject_missing_objects_and_gapped_ranges() {
     assert!(
         inline_object_attached_marks(
             &[cluster(" ", 0, EM, "latin"), cluster("，", 1, EM, "cjk")],
-            &[FontRole::LatinText, FontRole::CjkPunctuation],
+            &[FontRole::WesternText, FontRole::CjkPunctuation],
             KinsokuLevel::Basic,
             &rule,
         )
@@ -291,7 +291,7 @@ fn attached_marks_reject_missing_objects_and_gapped_ranges() {
             ],
             &[
                 FontRole::Unknown,
-                FontRole::LatinText,
+                FontRole::WesternText,
                 FontRole::CjkPunctuation
             ],
             KinsokuLevel::Basic,
@@ -427,7 +427,7 @@ fn attached_ascii_point_mark_kinsoku_protects_runs() {
         cluster(",", 1, 8.0, "latin"),
         cluster(",", 2, 8.0, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
     let missing_line_break = attached_ascii_point_mark_kinsoku(
         &clusters,
         &roles,
@@ -497,7 +497,7 @@ fn attached_ascii_point_mark_kinsoku_protects_runs() {
         cluster("中", 1, EM, "cjk"),
         cluster(",", 2, 8.0, "latin"),
     ];
-    let middle_roles = vec![FontRole::CjkText, FontRole::CjkText, FontRole::LatinText];
+    let middle_roles = vec![FontRole::CjkText, FontRole::CjkText, FontRole::WesternText];
     assert_eq!(
         vec![(1, 2)],
         attached_ascii_point_mark_kinsoku(
@@ -532,26 +532,26 @@ fn attached_ascii_point_mark_kinsoku_rejects_detached_runs() {
     assert!(
         kinsoku(
             &after_space,
-            &[FontRole::CjkText, FontRole::LatinText, FontRole::LatinText]
+            &[FontRole::CjkText, FontRole::WesternText, FontRole::WesternText]
         )
         .decisions
         .is_empty()
     );
     let gapped = vec![cluster("中", 0, EM, "cjk"), cluster(",", 2, EM, "latin")];
     assert!(
-        kinsoku(&gapped, &[FontRole::CjkText, FontRole::LatinText])
+        kinsoku(&gapped, &[FontRole::CjkText, FontRole::WesternText])
             .decisions
             .is_empty()
     );
     let object_base = vec![inline_object(0), cluster(",", 1, EM, "latin")];
     assert!(
-        kinsoku(&object_base, &[FontRole::Unknown, FontRole::LatinText])
+        kinsoku(&object_base, &[FontRole::Unknown, FontRole::WesternText])
             .decisions
             .is_empty()
     );
     let plain = vec![cluster("中", 0, EM, "cjk"), cluster("a", 1, EM, "latin")];
     assert!(
-        kinsoku(&plain, &[FontRole::CjkText, FontRole::LatinText])
+        kinsoku(&plain, &[FontRole::CjkText, FontRole::WesternText])
             .decisions
             .is_empty()
     );

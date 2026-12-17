@@ -2,7 +2,7 @@ use tiqian::font::font_policy::{FontRole, font_role_name_uses_latin_face};
 
 #[test]
 fn only_latin_text_uses_latin_face() {
-    assert!(FontRole::LatinText.uses_latin_face());
+    assert!(FontRole::WesternText.uses_latin_face());
     for role in [
         FontRole::CjkText,
         FontRole::CjkPunctuation,
@@ -22,7 +22,7 @@ fn name_overload_agrees_with_enum() {
     for (role, name) in [
         (FontRole::CjkText, "CjkText"),
         (FontRole::CjkPunctuation, "CjkPunctuation"),
-        (FontRole::LatinText, "LatinText"),
+        (FontRole::WesternText, "WesternText"),
         (FontRole::Symbol, "Symbol"),
         (FontRole::Emoji, "Emoji"),
         (FontRole::Unknown, "Unknown"),

@@ -50,7 +50,7 @@ fn cjk_text_falls_back_to_hhea_when_font_has_no_typo_metrics() {
 
 #[test]
 fn latin_text_keeps_roman_raw_metrics() {
-    let request = request("latin-primary", FontRole::LatinText, "en");
+    let request = request("latin-primary", FontRole::WesternText, "en");
     let raw = DeterministicStubFontBackend::default().metrics(&request);
     let layout = ScriptAwareFontMetricsNormalizer.normalize(&FontMetricsNormalizationInput {
         request,

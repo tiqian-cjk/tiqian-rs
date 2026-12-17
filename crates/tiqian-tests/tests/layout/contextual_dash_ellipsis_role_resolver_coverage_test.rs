@@ -38,15 +38,15 @@ fn layout(text: &str, locale: &str) -> tiqian::core::layout_model::LayoutResult 
 #[test]
 fn resolves_by_surrounding_script_rather_than_mark_count() {
     for (text, mark, role) in [
-        ("English — next", '—', FontRole::LatinText),
-        ("— English", '—', FontRole::LatinText),
-        ("A——B", '—', FontRole::LatinText),
-        ("Wait…what", '…', FontRole::LatinText),
-        ("Wait……what", '…', FontRole::LatinText),
+        ("English — next", '—', FontRole::WesternText),
+        ("— English", '—', FontRole::WesternText),
+        ("A——B", '—', FontRole::WesternText),
+        ("Wait…what", '…', FontRole::WesternText),
+        ("Wait……what", '…', FontRole::WesternText),
         ("中文—下句", '—', FontRole::CjkPunctuation),
         ("中文——下句", '—', FontRole::CjkPunctuation),
         ("中文—123", '—', FontRole::CjkPunctuation),
-        ("123—English", '—', FontRole::LatinText),
+        ("123—English", '—', FontRole::WesternText),
         ("中文……", '…', FontRole::CjkPunctuation),
         ("等等…真的", '…', FontRole::CjkPunctuation),
         ("等等……真的", '…', FontRole::CjkPunctuation),
@@ -81,7 +81,7 @@ fn resolves_by_surrounding_script_rather_than_mark_count() {
 fn conflicting_or_absent_script_falls_back_to_paragraph_language() {
     for (locale, role) in [
         ("zh-Hans", FontRole::CjkPunctuation),
-        ("en-US", FontRole::LatinText),
+        ("en-US", FontRole::WesternText),
     ] {
         for text in ["中文—English", "…"] {
             let decision = resolve(text, locale).pop().unwrap();
@@ -132,7 +132,7 @@ fn linear_context_index_preserves_supplementary_script_evidence() {
         FontRole::CjkPunctuation,
         resolve("𠀀—123", "zh-Hans")[0].role
     );
-    assert_eq!(FontRole::LatinText, resolve("123—𐐀", "zh-Hans")[0].role);
+    assert_eq!(FontRole::WesternText, resolve("123—𐐀", "zh-Hans")[0].role);
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn resolves_many_neutral_separated_runs_from_one_paragraph_index() {
     assert!(
         decisions
             .iter()
-            .all(|decision| decision.role == FontRole::LatinText)
+            .all(|decision| decision.role == FontRole::WesternText)
     );
 }
 
@@ -166,7 +166,7 @@ fn matching_outer_script_resolves_the_parenthetical_pair_directly() {
     let decisions = resolve("word——and stuff——word", "zh-Hans");
     assert_eq!(2, decisions.len());
     assert!(decisions.iter().all(|decision| {
-        decision.role == FontRole::LatinText
+        decision.role == FontRole::WesternText
             && decision.debug.source == "ParentheticalDashPairContext"
     }));
 }
@@ -196,7 +196,7 @@ fn symbol_between_runs_keeps_them_independent() {
 fn unequal_run_lengths_do_not_pair() {
     let decisions = resolve("想Jessica——Jessica是前女友—睡不着", "zh-Hans");
     assert_eq!(2, decisions.len());
-    assert_eq!(FontRole::LatinText, decisions[0].role);
+    assert_eq!(FontRole::WesternText, decisions[0].role);
     assert_eq!(FontRole::CjkPunctuation, decisions[1].role);
 }
 
@@ -204,7 +204,7 @@ fn unequal_run_lengths_do_not_pair() {
 fn ellipsis_runs_never_pair() {
     let decisions = resolve("想Jessica……Jessica是他的前女友……睡不着", "zh-Hans");
     assert_eq!(2, decisions.len());
-    assert_eq!(FontRole::LatinText, decisions[0].role);
+    assert_eq!(FontRole::WesternText, decisions[0].role);
     assert_eq!(FontRole::CjkPunctuation, decisions[1].role);
 }
 
@@ -212,7 +212,7 @@ fn ellipsis_runs_never_pair() {
 fn mandatory_break_between_runs_keeps_them_independent() {
     let decisions = resolve("想Jessica——Jessica\n是前女友——睡不着", "zh-Hans");
     assert_eq!(2, decisions.len());
-    assert_eq!(FontRole::LatinText, decisions[0].role);
+    assert_eq!(FontRole::WesternText, decisions[0].role);
     assert_eq!(FontRole::CjkPunctuation, decisions[1].role);
 }
 
@@ -223,7 +223,7 @@ fn western_context_keeps_dash_and_ellipsis_on_latin_face_and_preserves_source_di
     for decision in result.debug.font_decisions.iter().filter(|decision| {
         decision.source_text.as_str().contains('—') || decision.source_text.as_str().contains('…')
     }) {
-        assert_eq!(FontRole::LatinText, decision.role);
+        assert_eq!(FontRole::WesternText, decision.role);
         assert_eq!(decision.source_text, decision.display_text);
     }
     assert_eq!(
@@ -314,11 +314,11 @@ fn parenthetical_pair_shares_one_face_and_substitution() {
 fn standalone_western_ellipsis_cannot_be_rewritten_by_the_substitutor() {
     let result = layout("…", "en-US");
     let decision = result.debug.font_decisions.first().unwrap();
-    assert_eq!(FontRole::LatinText, decision.role);
+    assert_eq!(FontRole::WesternText, decision.role);
     assert_eq!("…", decision.source_text);
     assert_eq!("…", decision.display_text);
     assert_eq!(
-        "CjkRoleGatedDisplaySubstitution:preserve-role-LatinText",
+        "CjkRoleGatedDisplaySubstitution:preserve-role-WesternText",
         decision.substitution_reason
     );
     assert_eq!("…", result.clusters.first().unwrap().display_text);

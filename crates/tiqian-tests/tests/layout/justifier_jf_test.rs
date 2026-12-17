@@ -126,7 +126,7 @@ fn attached_inline_virtual_sino_western_boundary_out_of_bounds() {
         cluster(1, "文", EM),
         cluster(2, "a", EM),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::CjkText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::CjkText, FontRole::WesternText];
     let spacing = vec![
         edges(
             EastAsianSpacingValue::Wide,
@@ -206,7 +206,7 @@ fn closed_space_gap_in_typed_sino_western_and_uniform_space() {
         cluster(1, " ", 4.0),
         cluster(2, "a", EM),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
     let spacing = vec![
         edges(
             EastAsianSpacingValue::Wide,
@@ -250,9 +250,9 @@ fn closed_space_gap_in_uniform_space_when_word_space() {
         cluster(2, "b", EM),
     ];
     let roles = vec![
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
     ];
     let spacing = vec![
         edges(
@@ -303,7 +303,7 @@ fn virtual_sino_western_gap_when_allow_sino_western_gap_stretch_is_false() {
         FontRole::CjkText,
         FontRole::CjkText,
         FontRole::CjkText,
-        FontRole::LatinText,
+        FontRole::WesternText,
     ];
     let spacing = vec![
         edges(
@@ -377,7 +377,7 @@ fn single_cluster_range_produces_no_opportunities() {
 #[test]
 fn zero_cjk_latin_headroom_produces_no_opportunities() {
     let clusters = vec![cluster(0, "中", EM), cluster(1, "a", EM)];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText];
     let spacing = vec![
         edges(
             EastAsianSpacingValue::Wide,
@@ -420,11 +420,11 @@ fn typed_space_and_word_space_predicate_edge_conditions() {
         cluster(5, "字", EM),
     ];
     let roles = vec![
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
         FontRole::CjkText,
     ];
     let spacing = vec![
@@ -599,7 +599,7 @@ fn attached_inline_virtual_sino_western_zero_headroom_in_allocate() {
         cluster(1, "文", EM),
         cluster(2, "a", EM),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::CjkText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::CjkText, FontRole::WesternText];
     let spacing = vec![
         edges(
             EastAsianSpacingValue::Wide,
@@ -654,9 +654,9 @@ fn cjk_latin_mixed_zero_and_positive_capacity_allocation() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
     ];
     let spacing = vec![
         edges(

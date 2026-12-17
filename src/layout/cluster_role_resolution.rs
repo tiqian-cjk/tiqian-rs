@@ -160,7 +160,7 @@ pub fn cluster_role_ranges_with_options(
             classified_role
         };
         let previous_range = ranges.last();
-        let attached_ascii_point_mark = role == FontRole::LatinText
+        let attached_ascii_point_mark = role == FontRole::WesternText
             && is_ascii_point_mark_code_point(code_point)
             && previous_range.is_some_and(|previous| {
                 previous.role != FontRole::Unknown
@@ -183,7 +183,7 @@ pub fn cluster_role_ranges_with_options(
                 .filter(|boundary| *boundary > start && *boundary < grapheme_end)
                 .min()
                 .unwrap_or(grapheme_end);
-        } else if role == FontRole::LatinText {
+        } else if role == FontRole::WesternText {
             if is_contextual_dash_ellipsis_code_point(code_point) {
                 // `ContextualDashEllipsisRunSegmentation`: a mark run resolved to the
                 // Latin face still forms its own cluster, keeping the code-point
@@ -221,7 +221,7 @@ pub fn cluster_role_ranges_with_options(
                         .expect("scalar offset 必须位于文本范围内");
                     let next_range = TextRange::new(index, index + 1);
                     if is_contextual_dash_ellipsis_code_point(next_code_point)
-                        || classifier.classify(text, next_range, context) != FontRole::LatinText
+                        || classifier.classify(text, next_range, context) != FontRole::WesternText
                         || emoji_role_promotion_reason(text, index, text_length).is_some()
                     {
                         break;
@@ -241,24 +241,16 @@ pub fn cluster_role_ranges_with_options(
             }
         }
 
-        /*
-         * `GraphemeExtendStaysWithBaseCluster`：common code 可通过 Char.category 分类 BMP Mn/Mc/Me；
-         * BMP 与 supplementary variation selector 会显式覆盖。若将这些 extender shape 为独立的
-         * Unknown run，会丢失 base context 并产生合理的 zero advance，而 web capability validation
-         * 会将其错认为损坏的 visible glyph。保持 source range 完整，让 base 与每个受覆盖的 extending
-         * mark 通过同一个 font decision 与 shaping call。其他 supplementary combining category 有意
-         * 处于这个窄辅助函数范围之外。
-         */
-        while index < text_length && !options.span_boundaries.contains(&index) {
-            let extender = text
-                .code_point_at_or_none(index)
-                .expect("scalar offset 必须位于文本范围内");
-            if !is_combining_mark_code_point(extender)
-                && !is_variation_selector_code_point(extender)
-            {
-                break;
+        // 角色分段不能截断末尾字素，显式样式边界仍优先。
+        if role != FontRole::Emoji && (start + 1 >= grapheme_end || source_grapheme_boundaries.binary_search(&start).is_ok()) {
+            let end = if index <= grapheme_end {
+                grapheme_end
+            } else {
+                source_grapheme_boundaries[source_grapheme_boundaries.partition_point(|&b| b < index)]
+            };
+            while index < end && !options.span_boundaries.contains(&index) {
+                index += 1;
             }
-            index += 1;
         }
 
         let range = TextRange::new(start, index);
@@ -538,18 +530,15 @@ mod tests {
         assert_eq!(vec![(text_range(0, 2), FontRole::Emoji)], resolve("❤️"),);
         assert_eq!(vec![(text_range(0, 2), FontRole::Emoji)], resolve("👍🏽"),);
         assert_eq!(
-            vec![(text_range(0, 2), FontRole::LatinText)],
+            vec![(text_range(0, 2), FontRole::WesternText)],
             resolve("a\u{FE0F}"),
         );
         assert_eq!(
-            vec![(text_range(0, 2), FontRole::LatinText)],
+            vec![(text_range(0, 2), FontRole::WesternText)],
             resolve("a\u{20E3}"),
         );
         assert_eq!(
-            vec![
-                (text_range(0, 1), FontRole::CjkText),
-                (text_range(1, 2), FontRole::Emoji),
-            ],
+            vec![(text_range(0, 2), FontRole::CjkText)],
             resolve("中🏽"),
         );
     }

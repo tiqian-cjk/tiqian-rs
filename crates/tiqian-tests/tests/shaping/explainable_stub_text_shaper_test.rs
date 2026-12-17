@@ -51,7 +51,7 @@ fn shapes_single_cjk_cluster_with_one_em_advance() {
 
 #[test]
 fn keeps_latin_run_as_single_shaped_cluster_with_nominal_glyphs() {
-    let result = ExplainableStubTextShaper.shape(&input("Hello", FontRole::LatinText, "Hello"));
+    let result = ExplainableStubTextShaper.shape(&input("Hello", FontRole::WesternText, "Hello"));
 
     assert_eq!(1, result.clusters.len());
     assert_eq!("Hello", result.clusters[0].text);
@@ -82,9 +82,9 @@ fn shaping_input_with_features_and_constants() {
             candidate: FontCandidate {
                 key: "test-font".to_owned(),
                 family: "test-font".to_owned(),
-                role: FontRole::LatinText,
+                role: FontRole::WesternText,
             },
-            role: FontRole::LatinText,
+            role: FontRole::WesternText,
             reason: "coverage-test".to_owned(),
         },
     )
@@ -128,7 +128,7 @@ fn covers_all_shaping_source_enum_entries() {
 #[test]
 fn unimplemented_text_shaper_throws_on_shape() {
     let error = std::panic::catch_unwind(|| {
-        UnimplementedTextShaper.shape(&input("test", FontRole::LatinText, "test"))
+        UnimplementedTextShaper.shape(&input("test", FontRole::WesternText, "test"))
     })
     .expect_err("unimplemented shaper must panic");
     let message = error
@@ -158,29 +158,29 @@ fn explainable_stub_nominal_advance_branches() {
     );
     assert_eq!(
         8.0,
-        shaper.shape(&input(" ", FontRole::LatinText, " ")).clusters[0].advance
+        shaper.shape(&input(" ", FontRole::WesternText, " ")).clusters[0].advance
     );
     assert_eq!(
         24.0,
         shaper
-            .shape(&input("   ", FontRole::LatinText, "   "))
+            .shape(&input("   ", FontRole::WesternText, "   "))
             .clusters[0]
             .advance
     );
-    let empty = shaper.shape(&input("", FontRole::LatinText, ""));
+    let empty = shaper.shape(&input("", FontRole::WesternText, ""));
     assert_eq!(0.0, empty.clusters[0].advance);
     assert_eq!(1, empty.glyph_runs[0].glyphs.len());
     assert_eq!(
         32.0,
         shaper
-            .shape(&input(" a", FontRole::LatinText, " a"))
+            .shape(&input(" a", FontRole::WesternText, " a"))
             .clusters[0]
             .advance
     );
     assert_eq!(
         32.0,
         shaper
-            .shape(&input("a ", FontRole::LatinText, "a "))
+            .shape(&input("a ", FontRole::WesternText, "a "))
             .clusters[0]
             .advance
     );
@@ -189,11 +189,11 @@ fn explainable_stub_nominal_advance_branches() {
 #[test]
 fn surrogate_pair_handling_in_code_point_count() {
     let shaper = ExplainableStubTextShaper;
-    let pair = shaper.shape(&input("😀", FontRole::LatinText, "😀"));
+    let pair = shaper.shape(&input("😀", FontRole::WesternText, "😀"));
     assert_eq!(1, pair.decisions[0].debug.glyph_count);
     assert_eq!(16.0, pair.clusters[0].advance);
 
-    let multiple_pairs = shaper.shape(&input("😀𠀋", FontRole::LatinText, "😀𠀋"));
+    let multiple_pairs = shaper.shape(&input("😀𠀋", FontRole::WesternText, "😀𠀋"));
     assert_eq!(2, multiple_pairs.decisions[0].debug.glyph_count);
     assert_eq!(32.0, multiple_pairs.clusters[0].advance);
 }

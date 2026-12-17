@@ -198,7 +198,7 @@ cluster 184-185 '。' adv=8.0
 font 0-1 role=CjkText key=cjk-primary display='咖' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkText key=cjk-primary display='啡' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 2-3 role=CjkPunctuation key=cjk-primary display='（' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 3-9 role=LatinText key=latin-primary display='coffee' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 3-9 role=WesternText key=latin-primary display='coffee' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='）' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-11 role=CjkText key=cjk-primary display='在' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkText key=cjk-primary display='十' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -287,8 +287,8 @@ font 95-96 role=CjkText key=cjk-primary display='人' sub=CjkPunctuationGlyphPol
 font 96-97 role=CjkText key=cjk-primary display='做' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 97-98 role=CjkText key=cjk-primary display='出' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 98-99 role=CjkText key=cjk-primary display='了' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 99-100 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 100-108 role=LatinText key=latin-primary display='espresso' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 99-100 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 100-108 role=WesternText key=latin-primary display='espresso' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 108-109 role=CjkPunctuation key=cjk-primary display='，' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 109-110 role=CjkText key=cjk-primary display='维' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 110-111 role=CjkText key=cjk-primary display='也' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -614,7 +614,7 @@ cluster 184-185 '。' adv=8.0
 font 0-1 role=CjkText key=cjk-primary display='咖' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkText key=cjk-primary display='啡' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 2-3 role=CjkPunctuation key=cjk-primary display='（' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 3-9 role=LatinText key=latin-primary display='coffee' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 3-9 role=WesternText key=latin-primary display='coffee' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='）' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-11 role=CjkText key=cjk-primary display='在' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkText key=cjk-primary display='十' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -703,8 +703,8 @@ font 95-96 role=CjkText key=cjk-primary display='人' sub=CjkPunctuationGlyphPol
 font 96-97 role=CjkText key=cjk-primary display='做' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 97-98 role=CjkText key=cjk-primary display='出' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 98-99 role=CjkText key=cjk-primary display='了' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 99-100 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 100-108 role=LatinText key=latin-primary display='espresso' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 99-100 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 100-108 role=WesternText key=latin-primary display='espresso' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 108-109 role=CjkPunctuation key=cjk-primary display='，' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 109-110 role=CjkText key=cjk-primary display='维' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 110-111 role=CjkText key=cjk-primary display='也' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -1031,7 +1031,7 @@ cluster 184-185 '。' adv=8.0
 font 0-1 role=CjkText key=cjk-primary display='咖' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkText key=cjk-primary display='啡' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 2-3 role=CjkPunctuation key=cjk-primary display='（' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 3-9 role=LatinText key=latin-primary display='coffee' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 3-9 role=WesternText key=latin-primary display='coffee' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='）' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-11 role=CjkText key=cjk-primary display='在' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkText key=cjk-primary display='十' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -1120,8 +1120,8 @@ font 95-96 role=CjkText key=cjk-primary display='人' sub=CjkPunctuationGlyphPol
 font 96-97 role=CjkText key=cjk-primary display='做' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 97-98 role=CjkText key=cjk-primary display='出' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 98-99 role=CjkText key=cjk-primary display='了' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 99-100 role=LatinText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 100-108 role=LatinText key=latin-primary display='espresso' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 99-100 role=WesternText key=latin-primary display=' ' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 100-108 role=WesternText key=latin-primary display='espresso' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 108-109 role=CjkPunctuation key=cjk-primary display='，' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 109-110 role=CjkText key=cjk-primary display='维' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 110-111 role=CjkText key=cjk-primary display='也' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve

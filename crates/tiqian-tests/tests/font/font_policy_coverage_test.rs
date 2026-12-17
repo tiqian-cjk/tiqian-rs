@@ -24,7 +24,7 @@ fn test_font_request_and_roles() {
     assert_eq!("zh-Hans", request.locale);
     assert_eq!(FontRole::CjkText, request.role);
 
-    assert!(FontRole::LatinText.uses_latin_face());
+    assert!(FontRole::WesternText.uses_latin_face());
     for role in [
         FontRole::CjkText,
         FontRole::CjkPunctuation,
@@ -35,7 +35,7 @@ fn test_font_request_and_roles() {
         assert!(!role.uses_latin_face(), "{role:?}");
     }
 
-    assert!(font_role_name_uses_latin_face(Some("LatinText")));
+    assert!(font_role_name_uses_latin_face(Some("WesternText")));
     for name in [Some("CjkText"), Some("Unknown"), None, Some("NotARole")] {
         assert!(!font_role_name_uses_latin_face(name));
     }
@@ -97,7 +97,7 @@ fn test_prefer_cjk_for_ambiguous_punctuation_resolver() {
     assert_eq!("cjk-key", cjk_default_family.candidate.family);
 
     for (text, range, role, expected_key) in [
-        ("A", text_range(0, 1), FontRole::LatinText, "latin-key"),
+        ("A", text_range(0, 1), FontRole::WesternText, "latin-key"),
         ("©", text_range(0, 1), FontRole::Symbol, "symbol-key"),
         ("😀", text_range(0, 2), FontRole::Emoji, "symbol-key"),
         (
@@ -177,7 +177,7 @@ fn test_font_metrics_request_and_backend() {
 
     for (role, expected_ascent) in [
         (FontRole::CjkPunctuation, 16.0 * 1.16),
-        (FontRole::LatinText, 16.0 * 0.8),
+        (FontRole::WesternText, 16.0 * 0.8),
         (FontRole::Symbol, 16.0 * 0.9),
         (FontRole::Emoji, 16.0 * 0.9),
         (FontRole::Unknown, 16.0 * 0.9),
@@ -243,7 +243,7 @@ fn test_script_aware_font_metrics_normalizer_branches() {
 
     let latin = normalizer.normalize(&FontMetricsNormalizationInput {
         request: FontMetricsRequest {
-            role: FontRole::LatinText,
+            role: FontRole::WesternText,
             ..base_request.clone()
         },
         raw_metrics: RawFontMetrics::new(13.0, 3.0),

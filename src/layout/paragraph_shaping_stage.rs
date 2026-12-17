@@ -34,6 +34,8 @@ use icu_properties::{CodePointMapData, props::GeneralCategory};
 pub struct ParagraphShapingStageResult {
     pub shaping_results: Vec<Arc<ShapingResult>>,
     pub hyphen_offsets: HashSet<ScalarOffset>,
+    pub(crate) script_joins: Vec<ScalarOffset>,
+    pub(crate) mixed_word_width: f32,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
     #[cfg(feature = "debug-info")]
@@ -137,9 +139,9 @@ pub fn shape_paragraph(
                     Text::from(" "),
                     text_range(0, 1),
                     style_at(range.start()),
-                    FontRole::LatinText,
+                    FontRole::WesternText,
                 ));
-                let resolution = result.resolution(range, FontRole::LatinText);
+                let resolution = result.resolution(range, FontRole::WesternText);
                 for cluster in &mut result.shaping.clusters {
                     cluster.range = range;
                     cluster.text = source.clone();
@@ -171,7 +173,7 @@ pub fn shape_paragraph(
         let substituted = punctuation_glyph_substitutor.display_text_for_role(&source, role);
         let substituted_changed = substituted != source;
         let mut style = style_at(range.start());
-        if role == FontRole::LatinText && emphasis_italic_at(range.start()) {
+        if role == FontRole::WesternText && emphasis_italic_at(range.start()) {
             style.italic = true;
         }
         // 仅在发生显示替换时才可能触发回退重塑，常规字符直接移交 `style` 避免额外深拷贝。
@@ -246,6 +248,8 @@ pub fn shape_paragraph(
     let mut emergency = Vec::new();
     let mut progressive: HashMap<ScalarOffset, ProgressiveBreakOpportunity> = HashMap::new();
     let mut progressive_span_advance_cache: HashMap<TextRange, f32> = HashMap::new();
+    let mut script_joins = Vec::new();
+    let mut mixed_word_width = 0.0_f32;
     let mut cuts_by_segment: HashMap<TextRange, Vec<ScalarOffset>> = HashMap::new();
     let in_progressive_span = |range: TextRange| -> bool {
         !input.content.line_break_spans.is_empty()
@@ -277,16 +281,34 @@ pub fn shape_paragraph(
             continue;
         }
         for segment in shaping_segments(role, resolved.range, text) {
-            let shaped = shape_segment(role, segment);
             let word = text.slice_text(segment);
-            let latin = role == FontRole::LatinText && !segment.is_empty();
+            let latin = role == FontRole::WesternText && !segment.is_empty();
             let progressive_span = input.content.line_break_spans.iter().find(|span| {
                 span.policy == LineBreakPolicy::ProgressiveTechnical
                     && segment.start() >= span.range.start()
                     && segment.end() <= span.range.end()
             });
             let word_length = word.scalar_len().value();
-            let all_letters = latin && word.chars().all(char::is_alphabetic);
+            let non_ascii = latin && !word.as_str().is_ascii();
+            let mut script_cuts = Vec::new();
+            let mut non_latin = false;
+            if non_ascii {
+                let mut previous = None;
+                for (offset, ch) in word.scalar_indices() {
+                    if let Some(script) = crate::shaping::text_shaper::specific_script(ch) {
+                        non_latin |= script != icu_properties::props::Script::Latin;
+                        if previous.is_some_and(|p| p != script) {
+                            script_cuts.push(segment.start() + offset.value());
+                        }
+                        previous = Some(script);
+                    }
+                }
+            }
+            let graphemes = non_ascii.then(|| source_grapheme_boundaries(text, segment));
+            if let Some(bounds) = &graphemes {
+                script_cuts.retain(|cut| bounds.binary_search(cut).is_ok());
+            }
+            let all_letters = latin && !non_latin && word.chars().all(char::is_alphabetic);
             let all_caps =
                 all_letters && word_length >= 2 && word.chars().all(|c| !c.is_lowercase());
             let abbreviation = all_caps && word_length < LATIN_OPAQUE_TOKEN_MIN_LENGTH;
@@ -294,7 +316,17 @@ pub fn shape_paragraph(
                 && !all_caps
                 && !abbreviation
                 && word.chars().skip(1).any(char::is_uppercase);
-            let token_advance: f32 = shaped.clusters.iter().map(|c| c.advance).sum();
+            // 按文字分别测量，断词仍以整个词的宽度为准。
+            let mut token_advance = 0.0;
+            let mut start = segment.start();
+            for end in script_cuts.iter().copied().chain(core::iter::once(segment.end())) {
+                token_advance += shape_segment(role, TextRange::new(start, end))
+                    .clusters.iter().map(|c| c.advance).sum::<f32>();
+                start = end;
+            }
+            if !script_cuts.is_empty() {
+                mixed_word_width = mixed_word_width.max(token_advance);
+            }
             let strong = if latin {
                 strong_non_lexical_reason(&word)
             } else {
@@ -321,7 +353,7 @@ pub fn shape_paragraph(
                 all_letters && !abbreviation && !camel && longest >= LATIN_OPAQUE_TOKEN_MIN_LENGTH;
             let long_opaque = strong.is_some()
                 || long_letters
-                || (latin && !all_letters && word_length >= LATIN_OPAQUE_TOKEN_MIN_LENGTH);
+                || (latin && !non_latin && !all_letters && word_length >= LATIN_OPAQUE_TOKEN_MIN_LENGTH);
             let structural = if progressive_span.is_some() && latin {
                 progressive_structural_cuts(text, segment)
             } else {
@@ -496,7 +528,7 @@ pub fn shape_paragraph(
                     }
                 }
             }
-            let clean = if progressive_span.is_some() {
+            let mut clean = if progressive_span.is_some() {
                 [
                     structural.clone(),
                     technical_syllable.clone(),
@@ -534,6 +566,9 @@ pub fn shape_paragraph(
                     ));
                 }
             }
+            if let Some(bounds) = &graphemes {
+                clean.retain(|cut| bounds.binary_search(cut).is_ok());
+            }
             let hyphen = if progressive_span.is_none()
                 && all_letters
                 && !abbreviation
@@ -546,7 +581,10 @@ pub fn shape_paragraph(
             } else {
                 Vec::new()
             };
-            let opaque = if progressive_span.is_none()
+            let opaque = if progressive_span.is_none() && non_latin && token_advance > measure {
+                graphemes.iter().flatten().copied()
+                    .filter(|&offset| offset > segment.start() && offset < segment.end()).collect()
+            } else if progressive_span.is_none() && !non_latin
                 && latin
                 && (!all_letters || long_letters)
                 && (token_advance > measure || long_opaque)
@@ -594,13 +632,18 @@ pub fn shape_paragraph(
                     }
                 }
             }
-            if !clean.is_empty() || !hyphen.is_empty() || !opaque.is_empty() {
+            if !script_cuts.is_empty() || !clean.is_empty() || !hyphen.is_empty() || !opaque.is_empty() {
                 let mut all_cuts =
                     Vec::with_capacity(clean.len() + hyphen.len() + opaque.len());
                 all_cuts.extend_from_slice(&clean);
                 all_cuts.extend_from_slice(&hyphen);
                 all_cuts.extend_from_slice(&opaque);
                 all_cuts.sort();
+                script_joins.extend(script_cuts.iter().copied().filter(|cut| all_cuts.binary_search(cut).is_err()));
+                if !script_cuts.is_empty() {
+                    all_cuts.extend(script_cuts);
+                    all_cuts.sort();
+                }
                 all_cuts.dedup();
                 cuts_by_segment.insert(segment, all_cuts);
             }
@@ -678,6 +721,11 @@ pub fn shape_paragraph(
             && !cached_segment_shaping.contains_key(&resolved.range)
         {
             let run_style = style_at(resolved.range.start());
+            let is_hangul = |range: TextRange| text.code_point_at_or_none(range.start()).is_some_and(|cp| {
+                icu_properties::CodePointMapData::<icu_properties::props::Script>::new().get32(cp as u32)
+                    == icu_properties::props::Script::Hangul
+            });
+            let hangul = is_hangul(resolved.range);
             let mut end_index = range_index + 1;
             let mut prev_end = resolved.range.end();
             while end_index < cluster_ranges.len() {
@@ -687,6 +735,7 @@ pub fn shape_paragraph(
                     || next.zero_width_soft_break
                     || next.range.length() != 1
                     || next.range.start() != prev_end
+                    || is_hangul(next.range) != hangul
                     || in_progressive_span(next.range)
                     || inline_object_by_range.contains_key(&next.range)
                     || white_space_units.contains_key(&next.range)
@@ -784,6 +833,8 @@ pub fn shape_paragraph(
         .sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
     ParagraphShapingStageResult {
         shaping_results,
+        script_joins,
+        mixed_word_width,
         hyphen_offsets,
         hyphen_advance: hyphen_advance.unwrap_or(0.),
         hyphen_glyphs,
@@ -830,7 +881,7 @@ fn dash_ink_coverage_deficient(result: &ShapingResult, display: &Text, size: f32
     ink.right - ink.left < DASH_SUBSTITUTION_TARGET_EM * size * DASH_SUBSTITUTION_MIN_INK_COVERAGE
 }
 fn shaping_segments(role: FontRole, range: TextRange, text: &Text) -> Vec<TextRange> {
-    if role != FontRole::LatinText {
+    if role != FontRole::WesternText {
         return vec![range];
     }
     let mut out = Vec::new();
@@ -1765,6 +1816,14 @@ mod tests {
             #[cfg(feature = "debug-info")]
             &HashMap::new(),
         )
+    }
+
+    #[test]
+    fn cjk_batches_stop_at_hangul_script_changes() {
+        let backend = CjkBatchTestBackend::new(true, None);
+        let result = run_cjk_batch_shape(&backend, "中文한글");
+        assert_eq!(backend.calls(), 2);
+        assert_eq!(result.shaping_results.len(), 2);
     }
 
     #[test]

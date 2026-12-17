@@ -91,11 +91,11 @@ fn code_point_before_returns_supplementary_for_surrogate_pair() {
 #[test]
 fn quote_pair_aware_font_role_classifier_uses_override() {
     let classifier = CjkFontRoleClassifier;
-    let roles = HashMap::from([(scalar_offset(2), FontRole::LatinText)]);
+    let roles = HashMap::from([(scalar_offset(2), FontRole::WesternText)]);
     let override_classifier = QuotePairAwareFontRoleClassifier::new(&classifier, &roles);
     let text = Text::from("ab");
     let result = override_classifier.classify(&text, text_range(0, 2), &FontRoleContext::default());
-    assert_eq!(FontRole::LatinText, result);
+    assert_eq!(FontRole::WesternText, result);
 }
 
 #[test]

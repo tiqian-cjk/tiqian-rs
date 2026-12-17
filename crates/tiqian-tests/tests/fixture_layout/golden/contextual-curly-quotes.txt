@@ -16,14 +16,14 @@ cluster 11-12 '，' adv=8.0
 cluster 12-13 '‘' adv=16.0
 font 0-1 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkPunctuation key=cjk-primary display='‘' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 2-8 role=LatinText key=latin-primary display='that’s' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 2-8 role=WesternText key=latin-primary display='that’s' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 8-9 role=CjkPunctuation key=cjk-primary display='’' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-11 role=CjkPunctuation key=cjk-primary display='’' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkPunctuation key=cjk-primary display='，' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 12-13 role=CjkPunctuation key=cjk-primary display='‘' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 role-override 1-2 source='‘' CjkPunctuation->CjkPunctuation policy=PairedPunctuationOuterScriptContext reason=quote-pair-inherits-enclosing-level-script
-role-override 6-7 source='’' LatinText->LatinText policy=NonCjkInWordApostrophe reason=non-cjk-in-word-apostrophe
+role-override 6-7 source='’' WesternText->WesternText policy=NonCjkInWordApostrophe reason=non-cjk-in-word-apostrophe
 role-override 8-9 source='’' CjkPunctuation->CjkPunctuation policy=PairedPunctuationOuterScriptContext reason=quote-pair-inherits-enclosing-level-script
 role-override 10-11 source='’' CjkPunctuation->CjkPunctuation policy=UnmatchedQuoteSurroundingScriptContext reason=unmatched-quote-surrounding-script
 role-override 12-13 source='‘' CjkPunctuation->CjkPunctuation policy=UnmatchedQuoteSurroundingScriptContext reason=unmatched-quote-surrounding-script
@@ -55,14 +55,14 @@ cluster 11-12 '，' adv=8.0
 cluster 12-13 '‘' adv=16.0
 font 0-1 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkPunctuation key=cjk-primary display='‘' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 2-8 role=LatinText key=latin-primary display='that’s' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 2-8 role=WesternText key=latin-primary display='that’s' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 8-9 role=CjkPunctuation key=cjk-primary display='’' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-11 role=CjkPunctuation key=cjk-primary display='’' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkPunctuation key=cjk-primary display='，' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 12-13 role=CjkPunctuation key=cjk-primary display='‘' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 role-override 1-2 source='‘' CjkPunctuation->CjkPunctuation policy=PairedPunctuationOuterScriptContext reason=quote-pair-inherits-enclosing-level-script
-role-override 6-7 source='’' LatinText->LatinText policy=NonCjkInWordApostrophe reason=non-cjk-in-word-apostrophe
+role-override 6-7 source='’' WesternText->WesternText policy=NonCjkInWordApostrophe reason=non-cjk-in-word-apostrophe
 role-override 8-9 source='’' CjkPunctuation->CjkPunctuation policy=PairedPunctuationOuterScriptContext reason=quote-pair-inherits-enclosing-level-script
 role-override 10-11 source='’' CjkPunctuation->CjkPunctuation policy=UnmatchedQuoteSurroundingScriptContext reason=unmatched-quote-surrounding-script
 role-override 12-13 source='‘' CjkPunctuation->CjkPunctuation policy=UnmatchedQuoteSurroundingScriptContext reason=unmatched-quote-surrounding-script
@@ -94,14 +94,14 @@ cluster 11-12 '，' adv=8.0
 cluster 12-13 '‘' adv=16.0
 font 0-1 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 1-2 role=CjkPunctuation key=cjk-primary display='‘' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 2-8 role=LatinText key=latin-primary display='that’s' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 2-8 role=WesternText key=latin-primary display='that’s' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 8-9 role=CjkPunctuation key=cjk-primary display='’' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkText key=cjk-primary display='中' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-11 role=CjkPunctuation key=cjk-primary display='’' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 11-12 role=CjkPunctuation key=cjk-primary display='，' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 12-13 role=CjkPunctuation key=cjk-primary display='‘' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 role-override 1-2 source='‘' CjkPunctuation->CjkPunctuation policy=PairedPunctuationOuterScriptContext reason=quote-pair-inherits-enclosing-level-script
-role-override 6-7 source='’' LatinText->LatinText policy=NonCjkInWordApostrophe reason=non-cjk-in-word-apostrophe
+role-override 6-7 source='’' WesternText->WesternText policy=NonCjkInWordApostrophe reason=non-cjk-in-word-apostrophe
 role-override 8-9 source='’' CjkPunctuation->CjkPunctuation policy=PairedPunctuationOuterScriptContext reason=quote-pair-inherits-enclosing-level-script
 role-override 10-11 source='’' CjkPunctuation->CjkPunctuation policy=UnmatchedQuoteSurroundingScriptContext reason=unmatched-quote-surrounding-script
 role-override 12-13 source='‘' CjkPunctuation->CjkPunctuation policy=UnmatchedQuoteSurroundingScriptContext reason=unmatched-quote-surrounding-script

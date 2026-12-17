@@ -6,7 +6,8 @@ use alloc::{borrow::ToOwned, string::String, vec::Vec};
 
 use icu_properties::{
     CodePointMapData, CodePointSetData,
-    props::{EmojiPresentation, GeneralCategory},
+    props::{EastAsianWidth, EmojiPresentation, GeneralCategory, LineBreak, Script},
+    script::ScriptWithExtensions,
 };
 
 use super::super::core::geometry::TextRange;
@@ -24,7 +25,7 @@ pub struct FontRequest {
 pub enum FontRole {
     CjkText,
     CjkPunctuation,
-    LatinText,
+    WesternText,
     Symbol,
     Emoji,
     Unknown,
@@ -40,14 +41,14 @@ pub enum FontRole {
  */
 impl FontRole {
     pub fn uses_latin_face(self) -> bool {
-        self == Self::LatinText
+        self == Self::WesternText
     }
 
     fn from_name(name: &str) -> Option<Self> {
         match name {
             "CjkText" => Some(Self::CjkText),
             "CjkPunctuation" => Some(Self::CjkPunctuation),
-            "LatinText" => Some(Self::LatinText),
+            "WesternText" => Some(Self::WesternText),
             "Symbol" => Some(Self::Symbol),
             "Emoji" => Some(Self::Emoji),
             "Unknown" => Some(Self::Unknown),
@@ -132,38 +133,60 @@ impl FontRoleClassifier for CjkFontRoleClassifier {
         // Printable ASCII can never reach the CJK or curly-quote branches below,
         // so resolve it without touching the Unicode property tries.
         if is_typed_ascii_latin(first_code_point) {
-            FontRole::LatinText
-        } else if is_cjk_code_point(first_code_point) {
-            FontRole::CjkText
-        // 仅弯引号是 CJK/Western 共享码点，需由上下文决定。其他字符均为原生归属：
-        // 输入的 ASCII 属于 Latin，CJK 码点属于 CJK。
+            FontRole::WesternText
         } else if is_latin_curly_quote(first_code_point, text, range) {
-            FontRole::LatinText
+            FontRole::WesternText
         } else if is_cjk_punctuation_code_point(first_code_point) {
             FontRole::CjkPunctuation
-        } else if is_latin_code_point(first_code_point) {
-            FontRole::LatinText
         } else if is_emoji_code_point(first_code_point) {
             FontRole::Emoji
-        } else if is_symbol_code_point(first_code_point) {
-            FontRole::Symbol
         } else {
-            FontRole::Unknown
+            script_role(first_code_point)
         }
     }
 }
 
-fn is_cjk_code_point(code_point: i32) -> bool {
-    (0x3105..=0x312F).contains(&code_point)
-        || (0x31A0..=0x31BF).contains(&code_point)
-        || (0x3400..=0x4DBF).contains(&code_point)
-        || (0x4E00..=0x9FFF).contains(&code_point)
-        || (0xF900..=0xFAFF).contains(&code_point)
-        || (0x20000..=0x2A6DF).contains(&code_point)
-        || (0x2A700..=0x2B73F).contains(&code_point)
-        || (0x2B740..=0x2B81F).contains(&code_point)
-        || (0x2B820..=0x2CEAF).contains(&code_point)
-        || (0x30000..=0x3134F).contains(&code_point)
+fn east_asian(script: Script) -> bool {
+    matches!(script, Script::Bopomofo | Script::Han | Script::Hangul | Script::Hiragana
+        | Script::Jurchen | Script::Katakana | Script::KhitanSmallScript | Script::Nushu
+        | Script::Seal | Script::Tangut)
+}
+
+// ADR 0067 按整种文字划分方向，数字和标记沿用所属文字的方向。
+pub(crate) fn right_to_left(script: Script) -> bool {
+    matches!(script, Script::Adlam | Script::Arabic | Script::Avestan | Script::Chorasmian
+        | Script::Cypriot | Script::Elymaic | Script::Garay | Script::HanifiRohingya
+        | Script::Hatran | Script::Hebrew | Script::ImperialAramaic | Script::InscriptionalPahlavi
+        | Script::InscriptionalParthian | Script::Kharoshthi | Script::Lydian | Script::Mandaic
+        | Script::Manichaean | Script::MendeKikakui | Script::MeroiticCursive | Script::MeroiticHieroglyphs
+        | Script::Nabataean | Script::Nko | Script::OldHungarian | Script::OldNorthArabian
+        | Script::OldSogdian | Script::OldSouthArabian | Script::OldTurkic | Script::OldUyghur
+        | Script::Palmyrene | Script::Phoenician | Script::PsalterPahlavi | Script::Samaritan
+        | Script::Sidetic | Script::Sogdian | Script::Syriac | Script::Thaana | Script::Yezidi)
+}
+
+/// 标点与 emoji 优先，剩余字符按 Unicode 文字、宽度和断行属性分类。
+fn script_role(cp: i32) -> FontRole {
+    let Some(ch) = char::from_u32(cp as u32) else { return FontRole::Unknown };
+    let script = CodePointMapData::<Script>::new().get(ch);
+    if east_asian(script) {
+        return FontRole::CjkText;
+    }
+    if crate::core::unicode_word_character::unicode_word_character::contains(ch) {
+        if matches!(CodePointMapData::<EastAsianWidth>::new().get(ch), EastAsianWidth::Fullwidth | EastAsianWidth::Wide)
+            || (matches!(script, Script::Common | Script::Inherited)
+                && ScriptWithExtensions::new().get_script_extensions_val(ch).iter().any(east_asian))
+        {
+            return FontRole::CjkText;
+        }
+        if !matches!(script, Script::Common | Script::Inherited | Script::Unknown)
+            && !right_to_left(script)
+            && CodePointMapData::<LineBreak>::new().get(ch) != LineBreak::ComplexContext
+        {
+            return FontRole::WesternText;
+        }
+    }
+    if is_symbol_code_point(cp) { FontRole::Symbol } else { FontRole::Unknown }
 }
 
 fn is_cjk_punctuation_code_point(code_point: i32) -> bool {
@@ -207,20 +230,11 @@ fn is_ambiguous_curly_quote(code_point: i32) -> bool {
 }
 
 fn is_latin_run_code_point(code_point: i32) -> bool {
-    is_typed_ascii_latin(code_point)
-        || is_ambiguous_curly_quote(code_point)
-        || is_latin_code_point(code_point)
-}
-
-fn is_latin_code_point(code_point: i32) -> bool {
-    (0x0041..=0x005A).contains(&code_point)
-        || (0x0061..=0x007A).contains(&code_point)
-        || (0x0030..=0x0039).contains(&code_point)
-        || (0x00C0..=0x024F).contains(&code_point)
+    is_typed_ascii_latin(code_point) || script_role(code_point) == FontRole::WesternText
 }
 
 /**
- * 所有可打印 ASCII（U+0020..U+007E）均表示输入的 Latin 意图，归入 [`FontRole::LatinText`]。
+ * 所有可打印 ASCII（U+0020..U+007E）均表示输入的 Latin 意图，归入 [`FontRole::WesternText`]。
  * 唯一共享的 CJK/Western 码点是弯引号（U+2018–201D），由 `is_latin_curly_quote` 按上下文解析；
  * 真正的 CJK 码点（—、…、、和全宽 FF**）会先被 `is_cjk_punctuation_code_point` 捕获。因此 ASCII
  * `%`、`.`、`-`、`/` 使用 Western 渲染并与相邻 Latin 聚合，而不会落到 CJK face（ADR 0029：ASCII
@@ -319,7 +333,7 @@ impl FallbackResolver for PreferCjkForAmbiguousPunctuationResolver {
                     .unwrap_or_else(|| self.cjk_font_key.clone()),
                 role,
             },
-            FontRole::LatinText => FontCandidate {
+            FontRole::WesternText => FontCandidate {
                 key: self.latin_font_key.clone(),
                 family: self.latin_font_key.clone(),
                 role,

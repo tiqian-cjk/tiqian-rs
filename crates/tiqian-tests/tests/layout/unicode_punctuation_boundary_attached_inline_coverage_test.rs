@@ -142,7 +142,7 @@ fn resolve_attached_inline_inter_char_boundaries_punctuation_western_leading_not
         &[
             FontRole::CjkPunctuation,
             FontRole::CjkText,
-            FontRole::LatinText,
+            FontRole::WesternText,
         ],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
@@ -184,7 +184,7 @@ fn resolve_attached_inline_inter_char_boundaries_all_conditions_false() {
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Wide,
             trailing: EastAsianSpacingValue::Wide,
@@ -225,7 +225,7 @@ fn resolve_attached_inline_inter_char_boundaries_narrow_narrow_pair() {
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[
             EastAsianSpacingEdges {
                 leading: EastAsianSpacingValue::Wide,
@@ -280,7 +280,7 @@ fn resolve_attached_inline_inter_char_boundaries_virtual_from_cjk_punctuation_le
         ],
         &[
             FontRole::CjkPunctuation,
-            FontRole::LatinText,
+            FontRole::WesternText,
             FontRole::CjkText,
         ],
         &[
@@ -337,8 +337,8 @@ fn resolve_attached_inline_inter_char_boundaries_punctuation_western_leading_nar
         ],
         &[
             FontRole::CjkPunctuation,
-            FontRole::LatinText,
-            FontRole::LatinText,
+            FontRole::WesternText,
+            FontRole::WesternText,
         ],
         &[
             EastAsianSpacingEdges {
@@ -398,8 +398,8 @@ fn resolve_attached_inline_inter_char_boundaries_punctuation_western_trailing_na
             ),
         ],
         &[
-            FontRole::LatinText,
-            FontRole::LatinText,
+            FontRole::WesternText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
         ],
         &[
@@ -459,7 +459,7 @@ fn resolve_attached_inline_inter_char_boundaries_western_bracket_only() {
                 16.0,
             ),
         ],
-        &[FontRole::LatinText, FontRole::LatinText, FontRole::CjkText],
+        &[FontRole::WesternText, FontRole::WesternText, FontRole::CjkText],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Other,
             trailing: EastAsianSpacingValue::Other,

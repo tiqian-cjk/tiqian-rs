@@ -213,7 +213,7 @@ fn cjk_attached_ascii_point_marks_cannot_start_wrapped_lines_and_stay_latin() {
                     .resource_id()
             );
             assert_eq!(
-                FontRole::LatinText,
+                FontRole::WesternText,
                 result
                     .debug
                     .font_decisions

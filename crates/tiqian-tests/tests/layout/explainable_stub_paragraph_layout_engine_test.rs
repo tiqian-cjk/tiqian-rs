@@ -31,6 +31,22 @@ fn input(text: &str) -> LayoutInput {
 }
 
 #[test]
+fn script_changes_split_shaping_but_keep_words_together() {
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    let result = engine.layout(input("abcनमस्ते"));
+    assert_eq!(result.clusters.len(), 2);
+    assert_eq!(result.clusters[0].range, text_range(0, 3));
+    assert_eq!(result.clusters[1].range, text_range(3, 9));
+    let mut mixed = input("中abcΩ");
+    let wide = engine.layout(mixed.clone());
+    let word_width = wide.clusters[1].advance + wide.clusters[2].advance;
+    mixed.constraints = LayoutConstraints::with_defaults(word_width + 1.0);
+    let wrapped = engine.layout(mixed);
+    assert_eq!(wrapped.lines.len(), 2);
+    assert_eq!(wrapped.lines[1].range, text_range(1, 5));
+}
+
+#[test]
 fn returns_debuggable_single_line_result() {
     let mut greedy =
         ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
@@ -325,7 +341,7 @@ fn records_fallback_decisions_per_cluster() {
     }));
     assert!(result.debug.font_decisions.iter().any(|decision| {
         decision.source_text == "English"
-            && decision.role == FontRole::LatinText
+            && decision.role == FontRole::WesternText
             && decision.candidate_key == "latin-primary"
     }));
     assert!(result.debug.shaping_decisions.iter().any(|decision| {
@@ -336,7 +352,7 @@ fn records_fallback_decisions_per_cluster() {
     }));
     assert!(result.debug.font_decisions.iter().any(|decision| {
         decision.source_text == "English"
-            && decision.role == FontRole::LatinText
+            && decision.role == FontRole::WesternText
             && decision.candidate_key == "latin-primary"
     }));
     assert_eq!(
@@ -521,7 +537,7 @@ fn records_unicode_emoji_sequence_role_promotions() {
             ),
             (
                 text_range(3, 6),
-                FontRole::LatinText,
+                FontRole::WesternText,
                 FontRole::Emoji,
                 "KeycapSequence"
             ),
@@ -547,16 +563,16 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
     let cases = vec![
         (
             "a1️⃣",
-            vec![("a", FontRole::LatinText), ("1️⃣", FontRole::Emoji)],
+            vec![("a", FontRole::WesternText), ("1️⃣", FontRole::Emoji)],
         ),
         (
             "1️⃣a",
-            vec![("1️⃣", FontRole::Emoji), ("a", FontRole::LatinText)],
+            vec![("1️⃣", FontRole::Emoji), ("a", FontRole::WesternText)],
         ),
         (
             "a😀中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("😀", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -564,7 +580,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a❤️中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("❤️", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -572,7 +588,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a©️中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("©️", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -580,7 +596,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a⌚︎中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("⌚︎", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -588,7 +604,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a1⃣中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("1⃣", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -596,7 +612,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a👍🏽中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("👍🏽", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -604,7 +620,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a👩🏽‍💻中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("👩🏽‍💻", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -612,7 +628,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a🏳️‍⚧️中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("🏳️‍⚧️", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -620,7 +636,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "a🇨🇳中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("🇨🇳", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -628,32 +644,32 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             tag_flag_case.as_str(),
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 (tag_flag, FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
         ),
         ("中\u{FE0F}", vec![("中\u{FE0F}", FontRole::CjkText)]),
-        ("a\u{FE0F}", vec![("a\u{FE0F}", FontRole::LatinText)]),
+        ("a\u{FE0F}", vec![("a\u{FE0F}", FontRole::WesternText)]),
         (
             "a⃣中",
-            vec![("a⃣", FontRole::LatinText), ("中", FontRole::CjkText)],
+            vec![("a⃣", FontRole::WesternText), ("中", FontRole::CjkText)],
         ),
         (
             "a1\u{FE0F}中",
             vec![
-                ("a1\u{FE0F}", FontRole::LatinText),
+                ("a1\u{FE0F}", FontRole::WesternText),
                 ("中", FontRole::CjkText),
             ],
         ),
         (
             "中🏽",
-            vec![("中", FontRole::CjkText), ("🏽", FontRole::Emoji)],
+            vec![("中🏽", FontRole::CjkText)],
         ),
         (
             "a👩‍中",
             vec![
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
                 ("👩‍", FontRole::Emoji),
                 ("中", FontRole::CjkText),
             ],
@@ -661,10 +677,9 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
         (
             "中‍👩a",
             vec![
-                ("中", FontRole::CjkText),
-                ("‍", FontRole::Unknown),
+                ("中‍", FontRole::CjkText),
                 ("👩", FontRole::Emoji),
-                ("a", FontRole::LatinText),
+                ("a", FontRole::WesternText),
             ],
         ),
     ];

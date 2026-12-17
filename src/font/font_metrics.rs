@@ -84,7 +84,7 @@ impl FontMetricsNormalizer for ScriptAwareFontMetricsNormalizer {
                     ),
                 }
             }
-            FontRole::LatinText => LayoutFontMetrics {
+            FontRole::WesternText => LayoutFontMetrics {
                 ascent: input.raw_metrics.ascent,
                 descent: input.raw_metrics.descent,
                 baseline_offset: 0.0,

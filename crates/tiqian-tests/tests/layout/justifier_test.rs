@@ -128,12 +128,12 @@ fn western_dominant_line_does_not_stretch_around_cjk_punctuation() {
         cluster(7, 9, "Hi", 48.0, "latin"),
     ];
     let roles = vec![
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkPunctuation,
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkPunctuation,
         FontRole::CjkPunctuation,
-        FontRole::LatinText,
+        FontRole::WesternText,
     ];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + 2.0 * EM, |_| {});
@@ -157,7 +157,7 @@ fn typed_sino_western_space_stretches_in_tier_two() {
         cluster(1, 2, " ", 0.25 * EM, "latin"),
         cluster(2, 4, "Hi", 2.0 * EM, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + 0.2 * EM, |_| {});
 
@@ -179,8 +179,8 @@ fn typed_sino_western_space_is_capped_before_final_uniform_spacing() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
         FontRole::CjkText,
         FontRole::CjkText,
     ];
@@ -233,7 +233,7 @@ fn inseparable_number_symbol_boundary_never_stretches() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkPunctuation,
         FontRole::CjkText,
         FontRole::CjkText,
@@ -265,7 +265,7 @@ fn fixed_sino_western_gap_does_not_join_final_uniform_spacing() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkText,
         FontRole::CjkText,
     ];
@@ -434,7 +434,7 @@ fn mixed_cjk_line_still_stretches_punctuation_western_boundary() {
         cluster(3, 4, "中", EM, "cjk"),
     ];
     let roles = vec![
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkPunctuation,
         FontRole::CjkText,
     ];
@@ -463,9 +463,9 @@ fn final_uniform_spacing_includes_word_and_sino_western_gaps_once_each() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
         FontRole::CjkText,
         FontRole::CjkText,
     ];
@@ -530,9 +530,9 @@ fn western_brackets_touching_cjk_share_tier_three_stretch() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkText,
-        FontRole::LatinText,
+        FontRole::WesternText,
         FontRole::CjkText,
     ];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
@@ -572,9 +572,9 @@ fn attached_reference_uses_the_virtual_prose_boundary_for_stretching() {
     ];
     let roles = vec![
         FontRole::CjkText,
-        FontRole::LatinText,
-        FontRole::LatinText,
-        FontRole::LatinText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+        FontRole::WesternText,
         FontRole::CjkText,
     ];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
@@ -609,7 +609,7 @@ fn virtual_sino_western_stretch_requires_alpha_numeric_boundary_char() {
         cluster(1, 4, "/Hi", 2.0 * EM, "latin"),
         cluster(4, 5, "中", EM, "cjk"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText, FontRole::CjkText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::CjkText];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + 0.2 * EM, |_| {});
 
@@ -633,7 +633,7 @@ fn typed_space_before_slash_led_latin_run_is_not_sino_western_gap() {
         cluster(1, 2, " ", 0.25 * EM, "latin"),
         cluster(2, 5, "/Hi", 2.0 * EM, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + 0.2 * EM, |_| {});
 
@@ -651,7 +651,7 @@ fn sino_western_stretch_respects_third_em_cap_when_style_sets_it() {
         cluster(1, 2, " ", 0.25 * EM, "latin"),
         cluster(2, 4, "Hi", 2.0 * EM, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::LatinText, FontRole::LatinText];
+    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + EM, |request| {
         request.cjk_latin_space_max_em = 1.0 / 3.0;

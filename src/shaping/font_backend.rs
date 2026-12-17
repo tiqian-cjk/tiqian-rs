@@ -19,6 +19,8 @@ pub struct FontBackendRequest {
     pub display_text: Text,
     pub style: TextStyle,
     pub role: FontRole,
+    /// 原文对应的 ISO 15924 文字代码，参与塑造计划缓存。
+    pub script: Option<&'static str>,
     pub open_type_features: Vec<String>,
 }
 
@@ -28,6 +30,7 @@ impl FontBackendRequest {
         Self {
             text,
             range,
+            script: super::text_shaper::shaping_script(&display_text, role),
             display_text,
             style,
             role,

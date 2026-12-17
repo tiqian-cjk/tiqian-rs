@@ -57,7 +57,7 @@ pub fn inline_object_attached_marks(
         let c = &clusters[mark];
         let cjk =
             roles.get(mark) == Some(&FontRole::CjkPunctuation) && rule.forbidden_at_line_start(c);
-        let ascii = roles.get(mark) == Some(&FontRole::LatinText)
+        let ascii = roles.get(mark) == Some(&FontRole::WesternText)
             && c.text
                 .chars()
                 .next()
@@ -199,7 +199,7 @@ pub fn attached_ascii_point_mark_kinsoku(
     while index < clusters.len() {
         let c = &clusters[index];
         let p = &clusters[index - 1];
-        let begins = roles.get(index) == Some(&FontRole::LatinText)
+        let begins = roles.get(index) == Some(&FontRole::WesternText)
             && c.text
                 .chars()
                 .next()
@@ -215,7 +215,7 @@ pub fn attached_ascii_point_mark_kinsoku(
         let start = index;
         let mut end = index;
         while end + 1 < clusters.len()
-            && roles.get(end + 1) == Some(&FontRole::LatinText)
+            && roles.get(end + 1) == Some(&FontRole::WesternText)
             && clusters[end + 1]
                 .text
                 .chars()

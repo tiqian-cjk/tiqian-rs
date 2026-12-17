@@ -24,6 +24,19 @@ fn request(text: &str, display_text: &str, role: FontRole) -> FontBackendRequest
     .build()
 }
 
+#[test]
+fn request_uses_source_script_even_when_display_text_changes() {
+    for (source, role, expected) in [
+        ("한", FontRole::CjkText, "Hang"),
+        ("中", FontRole::CjkText, "Hani"),
+        ("50%Привет", FontRole::WesternText, "Cyrl"),
+        ("नमस्ते", FontRole::WesternText, "Deva"),
+        ("50%", FontRole::WesternText, "Latn"),
+    ] {
+        assert_eq!(request(source, "x", role).script, Some(expected));
+    }
+}
+
 fn face(resource_id: &str) -> FontFaceId {
     FontFaceId::new(resource_id.to_owned(), 0, FontVariationInstance::default())
 }
@@ -34,7 +47,7 @@ fn stub_backend_shapes_display_text_with_the_role_selected_controlled_face() {
     for (role, expected_face) in [
         (FontRole::CjkText, "cjk-primary"),
         (FontRole::CjkPunctuation, "cjk-primary"),
-        (FontRole::LatinText, "latin-primary"),
+        (FontRole::WesternText, "latin-primary"),
         (FontRole::Symbol, "symbol-fallback"),
         (FontRole::Emoji, "symbol-fallback"),
         (FontRole::Unknown, "symbol-fallback"),
@@ -91,7 +104,7 @@ fn stub_backend_exposes_catalog_and_metrics_for_the_same_controlled_face() {
     let latin = backend.metrics(&FontMetricsRequest::new(
         face("latin-primary"),
         20.0,
-        FontRole::LatinText,
+        FontRole::WesternText,
         "en".to_owned(),
     ));
     assert!((cjk.typo_ascent.unwrap() - 17.6).abs() < 1e-5);
@@ -133,7 +146,7 @@ fn font_backend_result_uses_the_first_complete_candidate_and_preserves_all_missi
     assert_eq!(
         fallback,
         fallback_result
-            .resolution(text_range(0, 1), FontRole::LatinText)
+            .resolution(text_range(0, 1), FontRole::WesternText)
             .selected_attempt()
             .unwrap()
             .face
@@ -161,7 +174,7 @@ fn font_backend_result_uses_the_first_complete_candidate_and_preserves_all_missi
     assert_eq!(
         scalar_offset(0),
         all_missing
-            .resolution(text_range(0, 1), FontRole::LatinText)
+            .resolution(text_range(0, 1), FontRole::WesternText)
             .range
             .start()
     );
@@ -192,7 +205,7 @@ fn font_backend_result_allows_missing_selected_evidence() {
     assert_eq!(
         None,
         empty_evidence
-            .resolution(text_range(0, 1), FontRole::LatinText)
+            .resolution(text_range(0, 1), FontRole::WesternText)
             .selected_attempt(),
     );
 

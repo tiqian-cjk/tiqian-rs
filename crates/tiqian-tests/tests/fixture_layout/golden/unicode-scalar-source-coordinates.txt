@@ -40,7 +40,7 @@ font 3-4 role=CjkText key=cjk-primary display='𠀋' sub=CjkPunctuationGlyphPoli
 font 4-5 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 5-6 role=Emoji key=symbol-fallback display='😀' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 6-7 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 7-9 role=LatinText key=latin-primary display='é' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 7-9 role=WesternText key=latin-primary display='é' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-12 role=Emoji key=symbol-fallback display='❤️' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 12-13 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -55,7 +55,7 @@ font 26-27 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationG
 font 27-34 role=Emoji key=symbol-fallback display='🏴󠁧󠁢󠁥󠁮󠁧󠁿' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 34-35 role=CjkPunctuation key=cjk-primary display='。' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 role-override 10-12 source='❤️' Symbol->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=EmojiStyleVariationSequence
-role-override 23-26 source='1️⃣' LatinText->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=KeycapSequence
+role-override 23-26 source='1️⃣' WesternText->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=KeycapSequence
 punct 2-3 '：' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
 punct 4-5 '、' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
 punct 6-7 '、' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
@@ -120,7 +120,7 @@ font 3-4 role=CjkText key=cjk-primary display='𠀋' sub=CjkPunctuationGlyphPoli
 font 4-5 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 5-6 role=Emoji key=symbol-fallback display='😀' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 6-7 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 7-9 role=LatinText key=latin-primary display='é' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 7-9 role=WesternText key=latin-primary display='é' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-12 role=Emoji key=symbol-fallback display='❤️' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 12-13 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -135,7 +135,7 @@ font 26-27 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationG
 font 27-34 role=Emoji key=symbol-fallback display='🏴󠁧󠁢󠁥󠁮󠁧󠁿' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 34-35 role=CjkPunctuation key=cjk-primary display='。' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 role-override 10-12 source='❤️' Symbol->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=EmojiStyleVariationSequence
-role-override 23-26 source='1️⃣' LatinText->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=KeycapSequence
+role-override 23-26 source='1️⃣' WesternText->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=KeycapSequence
 punct 2-3 '：' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
 punct 4-5 '、' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
 punct 6-7 '、' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
@@ -200,7 +200,7 @@ font 3-4 role=CjkText key=cjk-primary display='𠀋' sub=CjkPunctuationGlyphPoli
 font 4-5 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 5-6 role=Emoji key=symbol-fallback display='😀' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 6-7 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
-font 7-9 role=LatinText key=latin-primary display='é' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
+font 7-9 role=WesternText key=latin-primary display='é' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 9-10 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 10-12 role=Emoji key=symbol-fallback display='❤️' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 12-13 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
@@ -215,7 +215,7 @@ font 26-27 role=CjkPunctuation key=cjk-primary display='、' sub=CjkPunctuationG
 font 27-34 role=Emoji key=symbol-fallback display='🏴󠁧󠁢󠁥󠁮󠁧󠁿' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 font 34-35 role=CjkPunctuation key=cjk-primary display='。' sub=CjkPunctuationGlyphPolicy:PreferClreqRecommendedCodepoints:preserve
 role-override 10-12 source='❤️' Symbol->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=EmojiStyleVariationSequence
-role-override 23-26 source='1️⃣' LatinText->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=KeycapSequence
+role-override 23-26 source='1️⃣' WesternText->Emoji policy=UnicodeEmojiSequenceRolePromotion reason=KeycapSequence
 punct 2-3 '：' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
 punct 4-5 '、' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds
 punct 6-7 '、' class=PauseOrStop adv=16.0 body=8.0 lead=0.0 trail=8.0 anchor=Leading source=ProfileGlueFallbackWithoutFontGeometry fallback=shaper-no-ink-bounds

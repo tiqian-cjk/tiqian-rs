@@ -225,8 +225,8 @@ fn attached_mark_walk_stops_mid_run_at_a_gap() {
             &gapped,
             &[
                 FontRole::Unknown,
-                FontRole::LatinText,
-                FontRole::LatinText,
+                FontRole::WesternText,
+                FontRole::WesternText,
                 FontRole::CjkPunctuation
             ],
             KinsokuLevel::Basic,
@@ -250,8 +250,8 @@ fn attached_mark_walk_stops_mid_run_at_a_gap() {
         &contiguous,
         &[
             FontRole::Unknown,
-            FontRole::LatinText,
-            FontRole::LatinText,
+            FontRole::WesternText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
         ],
         KinsokuLevel::Basic,
@@ -276,7 +276,7 @@ fn empty_text_clusters_cannot_be_attached_marks() {
     assert!(
         inline_object_attached_marks(
             &clusters,
-            &[FontRole::Unknown, FontRole::LatinText],
+            &[FontRole::Unknown, FontRole::WesternText],
             KinsokuLevel::Basic,
             &tiqian::layout::kinsoku_rule::ClreqKinsokuRule::default()
         )
@@ -305,7 +305,7 @@ fn ascii_point_mark_kinsoku_skips_empty_text_clusters() {
     let kinsoku = |clusters: &[Cluster]| {
         attached_ascii_point_mark_kinsoku(
             clusters,
-            &vec![FontRole::LatinText; clusters.len()],
+            &vec![FontRole::WesternText; clusters.len()],
             clusters,
             KinsokuLevel::Basic,
             100.0,
@@ -327,7 +327,7 @@ fn ascii_point_mark_kinsoku_skips_empty_text_clusters() {
         cluster(",", 1, 8.0, "latin"),
         display_cluster("", "x", 2, EM, "latin"),
     ];
-    let roles = [FontRole::CjkText, FontRole::LatinText, FontRole::LatinText];
+    let roles = [FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
     let result = attached_ascii_point_mark_kinsoku(
         &empty_next,
         &roles,

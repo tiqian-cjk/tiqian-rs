@@ -31,7 +31,7 @@ fn resolve_unicode_punctuation_boundaries_with_has_authored_break() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -43,7 +43,7 @@ fn resolve_unicode_punctuation_boundaries_with_next_content_cluster() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(!result.unbreakable_ranges.is_empty());
@@ -104,7 +104,7 @@ fn resolve_unicode_punctuation_boundaries_with_infix_numeric_separator_rule() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     let infix = result
@@ -136,7 +136,7 @@ fn resolve_unicode_punctuation_boundaries_with_next_content_cluster_has_authored
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.unbreakable_ranges.is_empty());
@@ -153,7 +153,7 @@ fn resolve_unicode_punctuation_boundaries_with_is_whitespace_code_point_non_bmp(
             FontFaceId::with_resource_id("latin"),
             8.0,
         )],
-        &[FontRole::LatinText],
+        &[FontRole::WesternText],
         &[],
     );
     assert!(result.decisions.is_empty());
@@ -165,7 +165,7 @@ fn resolve_unicode_punctuation_boundaries_with_has_authored_break_both() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(!result.decisions.is_empty());
@@ -177,7 +177,7 @@ fn resolve_unicode_punctuation_boundaries_with_follows_authored_boundary_whitesp
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -190,7 +190,7 @@ fn resolve_unicode_punctuation_boundaries_with_follows_authored_boundary_whitesp
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(!result.decisions.is_empty() || !result.forbidden_line_start_clusters.is_empty());
@@ -207,7 +207,7 @@ fn resolve_unicode_punctuation_boundaries_with_previous_content_cluster_empty() 
             FontFaceId::with_resource_id("latin"),
             16.0,
         )],
-        &[FontRole::LatinText],
+        &[FontRole::WesternText],
         &[],
     );
     assert!(
@@ -223,7 +223,7 @@ fn resolve_unicode_punctuation_boundaries_with_next_content_cluster_empty() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(
@@ -250,7 +250,7 @@ fn resolve_unicode_punctuation_boundaries_with_code_point_at_or_null_surrogate()
                 16.0,
             ),
         ],
-        &[FontRole::LatinText, FontRole::Emoji],
+        &[FontRole::WesternText, FontRole::Emoji],
         &[],
     );
     assert!(!result.decisions.is_empty() || !result.forbidden_line_start_clusters.is_empty());
@@ -299,7 +299,7 @@ fn resolve_unicode_punctuation_boundaries_with_follows_authored_boundary_mandato
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -311,7 +311,7 @@ fn resolve_unicode_punctuation_boundaries_with_follows_authored_boundary_zwsp() 
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -349,10 +349,10 @@ fn resolve_unicode_punctuation_boundaries_with_decimal_mark_following_inside_dig
             ),
         ],
         &[
-            FontRole::LatinText,
-            FontRole::LatinText,
+            FontRole::WesternText,
+            FontRole::WesternText,
             FontRole::CjkPunctuation,
-            FontRole::LatinText,
+            FontRole::WesternText,
         ],
         &[],
     );
@@ -390,7 +390,7 @@ fn resolve_unicode_punctuation_boundaries_with_decimal_mark_following_outside_di
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 4],
+        &[FontRole::WesternText; 4],
         &[],
     );
     assert!(!result.decisions.is_empty() || !result.forbidden_line_start_clusters.is_empty());
@@ -402,7 +402,7 @@ fn resolve_unicode_punctuation_boundaries_with_previous_content_cluster_has_auth
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -419,7 +419,7 @@ fn resolve_unicode_punctuation_boundaries_decimal_mark_at_cluster_zero_forbidden
             FontFaceId::with_resource_id("latin"),
             16.0,
         )],
-        &[FontRole::LatinText],
+        &[FontRole::WesternText],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -444,7 +444,7 @@ fn resolve_unicode_punctuation_boundaries_decimal_mark_after_letter_cluster_forb
                 16.0,
             ),
         ],
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -475,7 +475,7 @@ fn resolve_unicode_punctuation_boundaries_decimal_mark_followed_by_letter_forbid
                 16.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -506,7 +506,7 @@ fn resolve_unicode_punctuation_boundaries_decimal_mark_alone_after_space_forbidd
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -537,7 +537,7 @@ fn resolve_unicode_punctuation_boundaries_astral_tail_keeps_pair_as_last_signifi
                 16.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -563,7 +563,7 @@ fn resolve_unicode_punctuation_boundaries_authored_break_inside_previous_cluster
                 16.0,
             ),
         ],
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -589,7 +589,7 @@ fn resolve_unicode_punctuation_boundaries_apostrophe_at_text_start_no_left_conte
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -614,7 +614,7 @@ fn resolve_unicode_punctuation_boundaries_apostrophe_left_neighbour_supplementar
                 16.0,
             ),
         ],
-        &[FontRole::Emoji, FontRole::LatinText],
+        &[FontRole::Emoji, FontRole::WesternText],
         &[],
     );
     assert!(
@@ -650,7 +650,7 @@ fn resolve_unicode_punctuation_boundaries_decimal_mark_after_empty_cluster_forbi
                 16.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert_eq!(1, result.forbidden_line_start_clusters.len());
@@ -667,7 +667,7 @@ fn resolve_unicode_punctuation_boundaries_apostrophe_right_neighbour_supplementa
             FontFaceId::with_resource_id("latin"),
             32.0,
         )],
-        &[FontRole::LatinText],
+        &[FontRole::WesternText],
         &[],
     );
     assert!(result.decisions.is_empty());
@@ -720,7 +720,7 @@ fn resolve_unicode_punctuation_boundaries_with_is_whitespace_code_point() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(
@@ -737,7 +737,7 @@ fn resolve_unicode_punctuation_boundaries_with_has_authored_break_mandatory_only
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -762,7 +762,7 @@ fn resolve_unicode_punctuation_boundaries_with_code_point_before_surrogate_pair(
                 16.0,
             ),
         ],
-        &[FontRole::Emoji, FontRole::LatinText],
+        &[FontRole::Emoji, FontRole::WesternText],
         &[],
     );
     assert!(!result.decisions.is_empty() || !result.forbidden_line_start_clusters.is_empty());
@@ -787,7 +787,7 @@ fn resolve_unicode_punctuation_boundaries_with_code_point_at_or_null_supplementa
                 16.0,
             ),
         ],
-        &[FontRole::Emoji, FontRole::LatinText],
+        &[FontRole::Emoji, FontRole::WesternText],
         &[],
     );
     assert!(!result.decisions.is_empty() || !result.forbidden_line_start_clusters.is_empty());
@@ -799,7 +799,7 @@ fn resolve_unicode_punctuation_boundaries_is_decimal_mark_after_space_index_zero
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -830,7 +830,7 @@ fn resolve_unicode_punctuation_boundaries_is_decimal_mark_after_space_non_whites
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(!result.forbidden_line_start_clusters.is_empty());
@@ -861,7 +861,7 @@ fn resolve_unicode_punctuation_boundaries_is_decimal_mark_after_space_empty_prev
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(!result.forbidden_line_start_clusters.is_empty());
@@ -873,7 +873,7 @@ fn resolve_unicode_punctuation_boundaries_follows_authored_boundary_non_whitespa
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(
@@ -890,7 +890,7 @@ fn resolve_unicode_punctuation_boundaries_previous_content_cluster_returns_conte
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(!result.unbreakable_ranges.is_empty());
@@ -915,7 +915,7 @@ fn resolve_unicode_punctuation_boundaries_previous_content_cluster_empty_only() 
                 16.0,
             ),
         ],
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(!result.forbidden_line_end_clusters.is_empty());
@@ -946,7 +946,7 @@ fn resolve_unicode_punctuation_boundaries_next_content_cluster_returns_content()
                 16.0,
             ),
         ],
-        &[FontRole::LatinText, FontRole::LatinText, FontRole::CjkText],
+        &[FontRole::WesternText, FontRole::WesternText, FontRole::CjkText],
         &[],
     );
     assert!(!result.unbreakable_ranges.is_empty());
@@ -977,7 +977,7 @@ fn resolve_unicode_punctuation_boundaries_has_authored_break_with_code_point() {
                 8.0,
             ),
         ],
-        &[FontRole::LatinText; 3],
+        &[FontRole::WesternText; 3],
         &[],
     );
     assert!(result.forbidden_line_start_clusters.is_empty());
@@ -994,7 +994,7 @@ fn resolve_unicode_punctuation_boundaries_has_authored_break_null_code_point() {
             FontFaceId::with_resource_id("latin"),
             16.0,
         )],
-        &[FontRole::LatinText],
+        &[FontRole::WesternText],
         &[],
     );
     assert!(!result.forbidden_line_end_clusters.is_empty());
@@ -1006,7 +1006,7 @@ fn resolve_unicode_punctuation_boundaries_first_code_point_length_bmp() {
     let result = resolve_unicode_punctuation_boundaries(
         &text,
         &clusters(text.as_str(), "latin", 8.0),
-        &[FontRole::LatinText; 2],
+        &[FontRole::WesternText; 2],
         &[],
     );
     assert!(!result.decisions.is_empty());
@@ -1031,7 +1031,7 @@ fn resolve_unicode_punctuation_boundaries_first_code_point_length_surrogate() {
                 16.0,
             ),
         ],
-        &[FontRole::Emoji, FontRole::LatinText],
+        &[FontRole::Emoji, FontRole::WesternText],
         &[],
     );
     assert!(!result.decisions.is_empty());
@@ -1056,7 +1056,7 @@ fn resolve_unicode_punctuation_boundaries_code_point_at_or_null_surrogate_pair()
                 16.0,
             ),
         ],
-        &[FontRole::Emoji, FontRole::LatinText],
+        &[FontRole::Emoji, FontRole::WesternText],
         &[],
     );
     assert!(!result.decisions.is_empty());
