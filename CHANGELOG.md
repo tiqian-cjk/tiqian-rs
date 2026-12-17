@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.11.0 (2026-12-17)
+
+### Chore
+
+ - <csr-id-826173aa49b1f7d7f0710ca4e8165b69d965689c/> drop ICU metadata constants and update data provenance
+
+### New Features
+
+ - <csr-id-0b14a7aa443a9fb6e9b5fbfe5fe6dda3998cb221/> derive script tags from source text
+ - <csr-id-40671ad5872c33950f33ec8ef0d3b70cd6e9e0a7/> apply UAX #14 boundaries to paragraph breaking and line repair
+ - <csr-id-f816c09c7edf6d4d1011f53ff4454a0eb7f35043/> analyze Unicode 18 source boundaries with UAX #14
+ - <csr-id-d4ad871834a4ea9c1b4d8bcb0ac2b4178420138e/> use Unicode 18 ideographic and word properties
+ - <csr-id-22bcfc19e77b4727546e463dd2989bef8dbc5cd8/> implement Unicode 18 grapheme segmentation
+
+### Bug Fixes
+
+ - <csr-id-1da2b02b2f33cd34fddce51511e6baef6d16afaf/> preserve grapheme boundaries and remove repeated token scans
+
+### New Features (BREAKING)
+
+ - <csr-id-e03c28abde1c62ae189b4b5d54372bbb2d696574/> classify WesternText and shape words by script
+
+### Commit Statistics
+
+<csr-read-only-do-not-edit/>
+
+ - 8 commits contributed to the release.
+ - 9 days passed between releases.
+ - 8 commits were understood as [conventional](https://www.conventionalcommits.org).
+ - 0 issues like '(#ID)' were seen in commit messages
+
+### Commit Details
+
+<csr-read-only-do-not-edit/>
+
+<details><summary>view details</summary>
+
+ * **Uncategorized**
+    - Drop ICU metadata constants and update data provenance ([`826173a`](https://github.com/tiqian-cjk/tiqian-rs/commit/826173aa49b1f7d7f0710ca4e8165b69d965689c))
+    - Derive script tags from source text ([`0b14a7a`](https://github.com/tiqian-cjk/tiqian-rs/commit/0b14a7aa443a9fb6e9b5fbfe5fe6dda3998cb221))
+    - Preserve grapheme boundaries and remove repeated token scans ([`1da2b02`](https://github.com/tiqian-cjk/tiqian-rs/commit/1da2b02b2f33cd34fddce51511e6baef6d16afaf))
+    - Apply UAX #14 boundaries to paragraph breaking and line repair ([`40671ad`](https://github.com/tiqian-cjk/tiqian-rs/commit/40671ad5872c33950f33ec8ef0d3b70cd6e9e0a7))
+    - Analyze Unicode 18 source boundaries with UAX #14 ([`f816c09`](https://github.com/tiqian-cjk/tiqian-rs/commit/f816c09c7edf6d4d1011f53ff4454a0eb7f35043))
+    - Classify WesternText and shape words by script ([`e03c28a`](https://github.com/tiqian-cjk/tiqian-rs/commit/e03c28abde1c62ae189b4b5d54372bbb2d696574))
+    - Use Unicode 18 ideographic and word properties ([`d4ad871`](https://github.com/tiqian-cjk/tiqian-rs/commit/d4ad871834a4ea9c1b4d8bcb0ac2b4178420138e))
+    - Implement Unicode 18 grapheme segmentation ([`22bcfc1`](https://github.com/tiqian-cjk/tiqian-rs/commit/22bcfc19e77b4727546e463dd2989bef8dbc5cd8))
+</details>
+
 ## 0.10.0 (2026-12-08)
 
 ### Performance

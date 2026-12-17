@@ -2005,7 +2005,7 @@ dependencies = [
 
 [[package]]
 name = "tiqian"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "hashbrown 0.17.2",
  "icu_properties",
