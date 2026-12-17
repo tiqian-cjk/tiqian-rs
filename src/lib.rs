@@ -70,6 +70,7 @@ pub mod linebreak {
     pub mod english_hyphenation;
     pub mod hyphenation;
     pub mod line_break;
+    pub mod uax14;
     pub mod unicode_punctuation_line_break;
 }
 

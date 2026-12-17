@@ -7,8 +7,24 @@ use alloc::{borrow::ToOwned, string::String};
 use super::super::core::geometry::{ScalarOffset, TextRange};
 use super::super::core::text::Text;
 
+/// 约束作用的一侧，供布局裁剪使用，避免依赖诊断文本。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BreakConstraint {
+    General,
+    BeforeMandatory,
+    BeforeSpace,
+    BeforeClosing,
+    BeforeInfix,
+    AfterOpening,
+    BeforePunctuation,
+    BeforeQuote,
+    AfterQuote,
+    BetweenQuotes,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BreakOpportunity {
+    pub constraint: BreakConstraint,
     pub index: ScalarOffset,
     pub kind: BreakKind,
     pub penalty: i32,
@@ -25,6 +41,7 @@ impl BreakOpportunity {
         Self {
             index,
             kind,
+            constraint: BreakConstraint::General,
             penalty: 0,
             #[cfg(feature = "debug-info")]
             reason,
@@ -40,6 +57,7 @@ impl BreakOpportunity {
         Self {
             index,
             kind,
+            constraint: BreakConstraint::General,
             penalty,
             #[cfg(feature = "debug-info")]
             reason,
