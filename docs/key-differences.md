@@ -48,7 +48,7 @@ fixture 和 golden 不参与 Rust 日常验证。
 
 ### Unicode 数据源
 
-Haxe 上游在仓库中维护 Unicode 属性表，tiqian-rs 使用 ICU4X 2.4 编译期属性数据。当前两边均使用 Unicode 18。后续升级时对照上游版本和一致性用例。
+Haxe 上游在仓库中维护 Unicode 属性表，tiqian-rs 使用 ICU4X 编译期属性数据。属性封装不再维护独立的 Unicode 文件版本、URL 和 SHA 常量。后续同步按行为及一致性用例核对，保留 Rust 本地生成表和测试快照各自的来源信息。
 
 ### 统一字体后端
 

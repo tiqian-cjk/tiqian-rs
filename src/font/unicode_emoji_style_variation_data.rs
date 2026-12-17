@@ -1,7 +1,7 @@
 /*
- * GENERATED from Unicode 17.0.0 emoji-variation-sequences.txt by the Tiqian Unicode emoji generator.
- * Source: https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-variation-sequences.txt
- * SHA-256: bb3d09ef03f206012c7532dd52dc0a21c9efddba0135ea4cf0d9201b8b9bba7e
+ * 根据 Unicode 18.0.0 emoji-variation-sequences.txt 生成变体基字符区间。
+ * 来源：https://www.unicode.org/Public/18.0.0/ucd/emoji/emoji-variation-sequences.txt
+ * SHA-256：ff1707564aa1f1b2fcf4ec92d609d4cb26940bc0d4dcf07f5328ad6879e84da3
  * Copyright © 2025 Unicode, Inc.
  * Terms of Use: https://www.unicode.org/terms_of_use.html
  */

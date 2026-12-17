@@ -69,8 +69,7 @@ git diff --check
 
 `crates/tiqian-tests/tests/fixture_layout/` 保存 Rust 本地 57 项 deterministic stub fixture 与每项完整 dump golden。测试入口同时检查 fixture ID 与 golden 文件名集合，新增或移植 fixture 时必须同步更新两者，避免清单漂移。
 
-涉及 Unicode 属性源时，标准 Unicode 属性固定使用 `icu_properties` 2.4.x 的编译期 Unicode 18
-数据；emoji style variation base 集合和 UTR #59 `East_Asian_Spacing` 仍是 Rust 本地数据。
+标准 Unicode 属性使用 `icu_properties` 的编译期数据，属性封装不重复维护外部属性文件的版本、URL 和 SHA。emoji style variation base 集合和 UTR #59 `East_Asian_Spacing` 继续使用 Rust 本地数据并保留来源；一致性测试快照保留各自的版本和来源。
 
 ### 处理大跨度同步
 

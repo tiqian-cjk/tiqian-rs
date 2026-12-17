@@ -23,11 +23,6 @@ pub(crate) fn is_east_asian_script(script: Script) -> bool {
 pub mod unicode_script_evidence_classifier {
     use super::*;
 
-    pub const DATA_REVISION: &str = "18.0.0";
-    pub const DATA_SOURCE: &str = "https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt";
-    pub const DATA_SHA256: &str =
-        "0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a";
-
     pub fn classify(character: char) -> UnicodeScriptEvidence {
         match CodePointMapData::<Script>::new().get(character) {
             script if is_east_asian_script(script) => UnicodeScriptEvidence::EastAsian,

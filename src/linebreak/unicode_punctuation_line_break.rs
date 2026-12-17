@@ -24,15 +24,10 @@ pub enum UnicodePunctuationLineBreakClass {
     Other,
 }
 
-/// 与原文断行共用 Unicode 18.0.0 的 Line_Break 属性。
+/// 与原文断行共用 Line_Break 属性。
 #[allow(clippy::module_inception)]
 pub mod unicode_punctuation_line_break {
     use super::*;
-
-    pub const DATA_REVISION: &str = "18.0.0";
-    pub const DATA_SOURCE: &str = "https://www.unicode.org/Public/18.0.0/ucd/LineBreak.txt";
-    pub const DATA_SHA256: &str =
-        "ae8cf1970c73f3f1a12d77852df96c4b2b1723ca8b388e36bb5739250c6849de";
 
     pub fn class_of(character: char) -> UnicodePunctuationLineBreakClass {
         match CodePointMapData::<LineBreak>::new().get(character) {
