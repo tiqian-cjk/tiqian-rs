@@ -4,6 +4,17 @@ maxWidth: 64.0
 == greedy ==
 size 64.0x60.0
 kinsoku measure=4.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:4字→Basic+Hang
+break-opportunity 0-1 source='甲' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='乙' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='丙' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='丁' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='戊' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='己' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='庚' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='辛' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='壬' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='癸' offsets=10 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 10-11 source='子' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-4 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[1] 4-8 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[2] 8-12 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
@@ -40,6 +51,17 @@ ruby 4-5 'wù' line=1 centerX=8.0 baselineY=23.4 size=8.0 box=6.4/1.6 width=16.0
 == lookahead ==
 size 64.0x60.0
 kinsoku measure=4.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:4字→Basic+Hang
+break-opportunity 0-1 source='甲' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='乙' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='丙' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='丁' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='戊' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='己' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='庚' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='辛' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='壬' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='癸' offsets=10 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 10-11 source='子' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-4 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[1] 4-8 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[2] 8-12 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
@@ -76,6 +98,17 @@ ruby 4-5 'wù' line=1 centerX=8.0 baselineY=23.4 size=8.0 box=6.4/1.6 width=16.0
 == paragraph-dp ==
 size 64.0x60.0
 kinsoku measure=4.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:4字→Basic+Hang
+break-opportunity 0-1 source='甲' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='乙' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='丙' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='丁' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='戊' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='己' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='庚' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='辛' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='壬' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='癸' offsets=10 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 10-11 source='子' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-4 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[1] 4-8 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[2] 8-12 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-

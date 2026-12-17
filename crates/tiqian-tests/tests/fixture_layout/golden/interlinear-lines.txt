@@ -4,6 +4,21 @@ maxWidth: 224.0
 == greedy ==
 size 224.0x48.0
 kinsoku measure=14.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:14字→Basic
+break-opportunity 0-1 source='屈' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='原' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='写' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='下' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='离' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='骚' offsets=6 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 6-7 source='，' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='顾' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='炎' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='武' offsets=10 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 10-11 source='王' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='夫' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 12-13 source='之' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='并' offsets=14 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 14-15 source='称' offsets=15 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-14 natural=224.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=-
 line[1] 14-16 natural=32.0 adjusted=24.0 visual=24.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=224.0 occupied=0.0,0.0,224.0,24.0
@@ -53,6 +68,21 @@ decobox 10-13 kind=ProperNoun line=0 rect=161.0,21.0,208.0,21.0 open=-/- reason=
 == lookahead ==
 size 224.0x48.0
 kinsoku measure=14.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:14字→Basic
+break-opportunity 0-1 source='屈' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='原' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='写' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='下' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='离' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='骚' offsets=6 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 6-7 source='，' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='顾' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='炎' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='武' offsets=10 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 10-11 source='王' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='夫' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 12-13 source='之' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='并' offsets=14 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 14-15 source='称' offsets=15 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-14 natural=224.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=-
 line[1] 14-16 natural=32.0 adjusted=24.0 visual=24.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=224.0 occupied=0.0,0.0,224.0,24.0
@@ -102,6 +132,21 @@ decobox 10-13 kind=ProperNoun line=0 rect=161.0,21.0,208.0,21.0 open=-/- reason=
 == paragraph-dp ==
 size 224.0x48.0
 kinsoku measure=14.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:14字→Basic
+break-opportunity 0-1 source='屈' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='原' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='写' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='下' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='离' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='骚' offsets=6 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 6-7 source='，' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='顾' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='炎' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='武' offsets=10 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 10-11 source='王' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='夫' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 12-13 source='之' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='并' offsets=14 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 14-15 source='称' offsets=15 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-14 natural=224.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=-
 line[1] 14-16 natural=32.0 adjusted=24.0 visual=24.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=224.0 occupied=0.0,0.0,224.0,24.0

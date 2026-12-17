@@ -4,6 +4,37 @@ maxWidth: 240.0
 == greedy ==
 size 240.0x96.0
 kinsoku measure=15.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:15字→Basic
+break-opportunity 0-1 source='他' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='引' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='用' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='了' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='一' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='句' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='话' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 7-8 source='：' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-11 source='The' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 11-12 source=' ' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 12-17 source='quick' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 17-18 source=' ' offsets=18 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 18-23 source='brown' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 23-24 source=' ' offsets=24 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 24-27 source='fox' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 27-28 source=' ' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 28-33 source='jumps' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 33-34 source=' ' offsets=34 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 34-38 source='over' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 38-39 source=' ' offsets=39 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 39-42 source='the' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 42-43 source=' ' offsets=43 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 43-47 source='lazy' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 47-48 source=' ' offsets=48 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 48-51 source='dog' offsets=51 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 51-52 source='，' offsets=52 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 52-53 source='然' offsets=53 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 53-54 source='后' offsets=54 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 54-55 source='继' offsets=55 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 55-56 source='续' offsets=56 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 56-57 source='讲' offsets=57 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-12 natural=184.0 adjusted=176.0 visual=240.0 repair=- candidates=- justify=deficit=64.0->0.0 CjkInterChar@0+8.0,CjkInterChar@1+8.0,CjkInterChar@2+8.0,CjkInterChar@3+8.0,CjkInterChar@4+8.0,CjkInterChar@5+8.0,CjkInterChar@6+8.0,CjkInterChar@7+8.0
 line[1] 12-28 natural=232.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=deficit=16.0->16.0
 line[2] 28-43 natural=216.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=deficit=32.0->32.0
@@ -98,9 +129,40 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 240.0x96.0
 kinsoku measure=15.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:15字→Basic
-line[0] 0-12 natural=184.0 adjusted=176.0 visual=240.0 repair=PushIn(LineAdjustmentPushIn shrink=-0.0) candidates=PushIn+ justify=deficit=64.0->0.0 CjkInterChar@0+8.0,CjkInterChar@1+8.0,CjkInterChar@2+8.0,CjkInterChar@3+8.0,CjkInterChar@4+8.0,CjkInterChar@5+8.0,CjkInterChar@6+8.0,CjkInterChar@7+8.0
-line[1] 12-28 natural=232.0 adjusted=224.0 visual=224.0 repair=PushIn(LineAdjustmentPushIn shrink=-0.0) candidates=PushIn+ justify=deficit=16.0->16.0
-line[2] 28-43 natural=216.0 adjusted=208.0 visual=208.0 repair=PushIn(LineAdjustmentPushIn shrink=-0.0) candidates=PushIn+ justify=deficit=32.0->32.0
+break-opportunity 0-1 source='他' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='引' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='用' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='了' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='一' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='句' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='话' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 7-8 source='：' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-11 source='The' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 11-12 source=' ' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 12-17 source='quick' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 17-18 source=' ' offsets=18 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 18-23 source='brown' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 23-24 source=' ' offsets=24 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 24-27 source='fox' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 27-28 source=' ' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 28-33 source='jumps' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 33-34 source=' ' offsets=34 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 34-38 source='over' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 38-39 source=' ' offsets=39 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 39-42 source='the' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 42-43 source=' ' offsets=43 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 43-47 source='lazy' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 47-48 source=' ' offsets=48 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 48-51 source='dog' offsets=51 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 51-52 source='，' offsets=52 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 52-53 source='然' offsets=53 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 53-54 source='后' offsets=54 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 54-55 source='继' offsets=55 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 55-56 source='续' offsets=56 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 56-57 source='讲' offsets=57 tier=CLREQ reason=Uax14BaseBoundary:LB13
+line[0] 0-12 natural=184.0 adjusted=176.0 visual=240.0 repair=- candidates=- justify=deficit=64.0->0.0 CjkInterChar@0+8.0,CjkInterChar@1+8.0,CjkInterChar@2+8.0,CjkInterChar@3+8.0,CjkInterChar@4+8.0,CjkInterChar@5+8.0,CjkInterChar@6+8.0,CjkInterChar@7+8.0
+line[1] 12-28 natural=232.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=deficit=16.0->16.0
+line[2] 28-43 natural=216.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=deficit=32.0->32.0
 line[3] 43-58 natural=232.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=-
 whitespace 11-12 kind=Space action=Preserve
 whitespace 17-18 kind=Space action=Preserve
@@ -192,10 +254,41 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 240.0x96.0
 kinsoku measure=15.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:15字→Basic
-line[0] 0-11 natural=176.0 adjusted=176.0 visual=240.0 repair=- candidates=- justify=deficit=64.0->0.0 CjkInterChar@0+8.0,CjkInterChar@1+8.0,CjkInterChar@2+8.0,CjkInterChar@3+8.0,CjkInterChar@4+8.0,CjkInterChar@5+8.0,CjkInterChar@6+8.0,CjkInterChar@7+8.0
-line[1] 11-27 natural=232.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=deficit=16.0->16.0
-line[2] 27-42 natural=216.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=deficit=32.0->32.0
-line[3] 42-58 natural=240.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=-
+break-opportunity 0-1 source='他' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='引' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='用' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='了' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='一' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='句' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='话' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 7-8 source='：' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-11 source='The' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 11-12 source=' ' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 12-17 source='quick' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 17-18 source=' ' offsets=18 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 18-23 source='brown' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 23-24 source=' ' offsets=24 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 24-27 source='fox' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 27-28 source=' ' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 28-33 source='jumps' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 33-34 source=' ' offsets=34 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 34-38 source='over' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 38-39 source=' ' offsets=39 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 39-42 source='the' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 42-43 source=' ' offsets=43 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 43-47 source='lazy' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 47-48 source=' ' offsets=48 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 48-51 source='dog' offsets=51 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 51-52 source='，' offsets=52 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 52-53 source='然' offsets=53 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 53-54 source='后' offsets=54 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 54-55 source='继' offsets=55 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 55-56 source='续' offsets=56 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 56-57 source='讲' offsets=57 tier=CLREQ reason=Uax14BaseBoundary:LB13
+line[0] 0-12 natural=184.0 adjusted=176.0 visual=240.0 repair=- candidates=- justify=deficit=64.0->0.0 CjkInterChar@0+8.0,CjkInterChar@1+8.0,CjkInterChar@2+8.0,CjkInterChar@3+8.0,CjkInterChar@4+8.0,CjkInterChar@5+8.0,CjkInterChar@6+8.0,CjkInterChar@7+8.0
+line[1] 12-28 natural=232.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=deficit=16.0->16.0
+line[2] 28-43 natural=216.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=deficit=32.0->32.0
+line[3] 43-58 natural=232.0 adjusted=224.0 visual=224.0 repair=- candidates=- justify=-
 whitespace 11-12 kind=Space action=Preserve
 whitespace 17-18 kind=Space action=Preserve
 whitespace 23-24 kind=Space action=Preserve
@@ -204,9 +297,9 @@ whitespace 33-34 kind=Space action=Preserve
 whitespace 38-39 kind=Space action=Preserve
 whitespace 42-43 kind=Space action=Preserve
 whitespace 47-48 kind=Space action=Preserve
-line-whitespace line=1 cluster=9 action=RemoveStart occupied=0.0 hanging=0.0
-line-whitespace line=2 cluster=15 action=RemoveStart occupied=0.0 hanging=0.0
-line-whitespace line=3 cluster=21 action=RemoveStart occupied=0.0 hanging=0.0
+line-whitespace line=0 cluster=9 action=RemoveEnd occupied=0.0 hanging=0.0
+line-whitespace line=1 cluster=15 action=RemoveEnd occupied=0.0 hanging=0.0
+line-whitespace line=2 cluster=21 action=RemoveEnd occupied=0.0 hanging=0.0
 line-geometry[0] alignment=240.0 occupied=0.0,0.0,240.0,24.0
 line-geometry[1] alignment=224.0 occupied=0.0,24.0,224.0,48.0
 line-geometry[2] alignment=208.0 occupied=0.0,48.0,208.0,72.0

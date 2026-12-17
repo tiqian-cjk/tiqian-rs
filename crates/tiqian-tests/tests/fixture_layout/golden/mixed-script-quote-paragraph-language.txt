@@ -4,6 +4,11 @@ maxWidth: 192.0
 == greedy ==
 size 122.0x24.0
 kinsoku measure=12.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:12字→Basic+Hang
+break-opportunity 0-1 source='“' offsets=1 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 1-5 source='Json' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='是' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='谁' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 7-8 source='？' offsets=8 tier=CLREQ reason=Uax14BaseBoundary:LB15b
 line[0] 0-9 natural=146.0 adjusted=122.0 visual=122.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=122.0 occupied=0.0,0.0,122.0,24.0
 cluster 0-1 '“' adv=8.0
@@ -34,6 +39,11 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 122.0x24.0
 kinsoku measure=12.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:12字→Basic+Hang
+break-opportunity 0-1 source='“' offsets=1 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 1-5 source='Json' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='是' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='谁' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 7-8 source='？' offsets=8 tier=CLREQ reason=Uax14BaseBoundary:LB15b
 line[0] 0-9 natural=146.0 adjusted=122.0 visual=122.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=122.0 occupied=0.0,0.0,122.0,24.0
 cluster 0-1 '“' adv=8.0
@@ -64,6 +74,11 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 122.0x24.0
 kinsoku measure=12.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:12字→Basic+Hang
+break-opportunity 0-1 source='“' offsets=1 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 1-5 source='Json' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='是' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='谁' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 7-8 source='？' offsets=8 tier=CLREQ reason=Uax14BaseBoundary:LB15b
 line[0] 0-9 natural=146.0 adjusted=122.0 visual=122.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=122.0 occupied=0.0,0.0,122.0,24.0
 cluster 0-1 '“' adv=8.0

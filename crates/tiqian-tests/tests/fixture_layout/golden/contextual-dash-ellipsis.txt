@@ -4,6 +4,47 @@ maxWidth: 1024.0
 == greedy ==
 size 1024.0x96.0
 kinsoku measure=64.0字 level=Strict hang=Disabled reason=MeasureAdaptiveKinsoku:64字→Strict
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='—' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='下' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='句' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 5-6 source='；' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='等' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB22
+break-opportunity 7-8 source='…' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='真' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 9-10 source='。' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 10-11 source=' ' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 11-18 source='English' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 18-19 source=' ' offsets=19 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 19-20 source='—' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 20-21 source=' ' offsets=21 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 21-26 source='next;' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 26-27 source=' ' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 27-35 source='ellipsis' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB22
+break-opportunity 35-36 source='…' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 36-37 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB13
+break-opportunity 37-38 source='/' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 38-39 source=' ' offsets=39 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 39-45 source='slash.' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 45-46 source=' ' offsets=46 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 46-47 source='A' offsets=47 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 47-49 source='——' offsets=49 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 49-51 source='B;' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 51-52 source=' ' offsets=52 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 52-56 source='Wait' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB22
+break-opportunity 56-58 source='……' offsets=58 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 58-63 source='what?' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 63-64 source=' ' offsets=64 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 64-65 source='中' offsets=65 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 65-66 source='文' offsets=66 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 66-67 source='—' offsets=67 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 67-74 source='English' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 74-75 source='\n' offsets=75 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 75-77 source='——' offsets=77 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 77-78 source='中' offsets=78 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 78-79 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 79-80 source='\n' offsets=80 tier=Authored reason=Uax14BaseBoundary:LB5
 line[0] 0-67 natural=1000.0 adjusted=1000.0 visual=1024.0 repair=- candidates=- justify=deficit=24.0->0.0 CjkInterChar@0+2.4,CjkInterChar@3+2.4,CjkInterChar@4+2.4,CjkInterChar@5+2.4,CjkInterChar@8+2.4,CjkInterChar@64+2.4,CjkInterChar@26+2.4,CjkInterChar@45+2.4,CjkInterChar@51+2.4,CjkInterChar@63+2.4
 line[1] 67-75 natural=112.0 adjusted=112.0 visual=112.0 repair=- candidates=- justify=-
 line[2] 75-80 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
@@ -135,6 +176,47 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 1024.0x96.0
 kinsoku measure=64.0字 level=Strict hang=Disabled reason=MeasureAdaptiveKinsoku:64字→Strict
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='—' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='下' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='句' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 5-6 source='；' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='等' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB22
+break-opportunity 7-8 source='…' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='真' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 9-10 source='。' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 10-11 source=' ' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 11-18 source='English' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 18-19 source=' ' offsets=19 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 19-20 source='—' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 20-21 source=' ' offsets=21 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 21-26 source='next;' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 26-27 source=' ' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 27-35 source='ellipsis' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB22
+break-opportunity 35-36 source='…' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 36-37 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB13
+break-opportunity 37-38 source='/' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 38-39 source=' ' offsets=39 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 39-45 source='slash.' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 45-46 source=' ' offsets=46 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 46-47 source='A' offsets=47 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 47-49 source='——' offsets=49 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 49-51 source='B;' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 51-52 source=' ' offsets=52 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 52-56 source='Wait' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB22
+break-opportunity 56-58 source='……' offsets=58 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 58-63 source='what?' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 63-64 source=' ' offsets=64 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 64-65 source='中' offsets=65 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 65-66 source='文' offsets=66 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 66-67 source='—' offsets=67 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 67-74 source='English' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 74-75 source='\n' offsets=75 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 75-77 source='——' offsets=77 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 77-78 source='中' offsets=78 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 78-79 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 79-80 source='\n' offsets=80 tier=Authored reason=Uax14BaseBoundary:LB5
 line[0] 0-67 natural=1000.0 adjusted=1000.0 visual=1024.0 repair=- candidates=- justify=deficit=24.0->0.0 CjkInterChar@0+2.4,CjkInterChar@3+2.4,CjkInterChar@4+2.4,CjkInterChar@5+2.4,CjkInterChar@8+2.4,CjkInterChar@64+2.4,CjkInterChar@26+2.4,CjkInterChar@45+2.4,CjkInterChar@51+2.4,CjkInterChar@63+2.4
 line[1] 67-75 natural=112.0 adjusted=112.0 visual=112.0 repair=- candidates=- justify=-
 line[2] 75-80 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
@@ -266,6 +348,47 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 1024.0x96.0
 kinsoku measure=64.0字 level=Strict hang=Disabled reason=MeasureAdaptiveKinsoku:64字→Strict
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='—' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='下' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='句' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 5-6 source='；' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='等' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB22
+break-opportunity 7-8 source='…' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='真' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 9-10 source='。' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 10-11 source=' ' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 11-18 source='English' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 18-19 source=' ' offsets=19 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 19-20 source='—' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 20-21 source=' ' offsets=21 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 21-26 source='next;' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 26-27 source=' ' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 27-35 source='ellipsis' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB22
+break-opportunity 35-36 source='…' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 36-37 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB13
+break-opportunity 37-38 source='/' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 38-39 source=' ' offsets=39 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 39-45 source='slash.' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 45-46 source=' ' offsets=46 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 46-47 source='A' offsets=47 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 47-49 source='——' offsets=49 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 49-51 source='B;' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 51-52 source=' ' offsets=52 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 52-56 source='Wait' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB22
+break-opportunity 56-58 source='……' offsets=58 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 58-63 source='what?' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 63-64 source=' ' offsets=64 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 64-65 source='中' offsets=65 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 65-66 source='文' offsets=66 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 66-67 source='—' offsets=67 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 67-74 source='English' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 74-75 source='\n' offsets=75 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 75-77 source='——' offsets=77 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 77-78 source='中' offsets=78 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 78-79 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 79-80 source='\n' offsets=80 tier=Authored reason=Uax14BaseBoundary:LB5
 line[0] 0-67 natural=1000.0 adjusted=1000.0 visual=1024.0 repair=- candidates=- justify=deficit=24.0->0.0 CjkInterChar@0+2.4,CjkInterChar@3+2.4,CjkInterChar@4+2.4,CjkInterChar@5+2.4,CjkInterChar@8+2.4,CjkInterChar@64+2.4,CjkInterChar@26+2.4,CjkInterChar@45+2.4,CjkInterChar@51+2.4,CjkInterChar@63+2.4
 line[1] 67-75 natural=112.0 adjusted=112.0 visual=112.0 repair=- candidates=- justify=-
 line[2] 75-80 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-

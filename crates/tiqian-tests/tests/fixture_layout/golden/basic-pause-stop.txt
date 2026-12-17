@@ -4,6 +4,11 @@ maxWidth: 160.0
 == greedy ==
 size 88.0x24.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 2-3 source='，' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='中' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='文' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-6 natural=96.0 adjusted=88.0 visual=88.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=88.0 occupied=0.0,0.0,88.0,24.0
 cluster 0-1 '中' adv=16.0
@@ -27,6 +32,11 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 88.0x24.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 2-3 source='，' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='中' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='文' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-6 natural=96.0 adjusted=88.0 visual=88.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=88.0 occupied=0.0,0.0,88.0,24.0
 cluster 0-1 '中' adv=16.0
@@ -50,6 +60,11 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 88.0x24.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 2-3 source='，' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='中' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='文' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-6 natural=96.0 adjusted=88.0 visual=88.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=88.0 occupied=0.0,0.0,88.0,24.0
 cluster 0-1 '中' adv=16.0

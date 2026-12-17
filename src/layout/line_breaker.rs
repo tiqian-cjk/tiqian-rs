@@ -283,6 +283,7 @@ impl GreedyLineBreaker {
                     after_unbreak,
                     line_start,
                     &config.forbidden_line_end_clusters,
+                    &config.unbreakable_ranges,
                 );
                 if let Some(measurement) = &config.measurement {
                     break_at = measurement.next_boundary(break_at, segment_end);
@@ -552,17 +553,7 @@ pub fn find_greedy_end(
     end_exclusive
 }
 
-pub fn adjust_break_for_line_end(
-    break_at: i32,
-    line_start: i32,
-    forbidden_line_end_clusters: &HashSet<i32>,
-) -> i32 {
-    let mut boundary = break_at;
-    while boundary - 1 > line_start && forbidden_line_end_clusters.contains(&(boundary - 1)) {
-        boundary -= 1;
-    }
-    boundary
-}
+pub use super::progressive_break_decisions::adjust_break_for_line_end;
 
 pub fn rebuild_line(
     range: IntRange,
@@ -1055,6 +1046,7 @@ impl LineBreaker for LookaheadLineBreaker {
                 best_end,
                 line_start,
                 &config.forbidden_line_end_clusters,
+                &config.unbreakable_ranges,
             );
             if let Some(measurement) = &config.measurement {
                 committed_end = measurement.next_boundary(committed_end, segment_end_exclusive);

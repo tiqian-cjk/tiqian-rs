@@ -48,7 +48,7 @@ fixture 和 golden 不参与 Rust 日常验证。
 
 ### Unicode 数据源
 
-不同于 Kotlin 版本在仓库中直接维护 Unicode 属性表，tiqian-rs 依赖 ICU4X 的 Unicode 数据源。当前两边均使用对应 Unicode 17 的数据，其不应出现差异。若将来上游版本更新为 Unicode 18，tiqian-rs 也应当同步更新到 ICU4X 的 Unicode 18 版本。
+Haxe 上游在仓库中维护 Unicode 属性表，tiqian-rs 使用 ICU4X 2.4 编译期属性数据。当前两边均使用 Unicode 18。后续升级时对照上游版本和一致性用例。
 
 ### 统一字体后端
 
@@ -209,7 +209,7 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 ### Rust 本地 layout fixture 与 golden
 
 Rust 在 `crates/tiqian-tests/tests/fixture_layout/` 维护 57 项 deterministic stub fixture 与完整 layout dump golden。
-它们由 `cargo test -p tiqian-tests --test tiqian layout_fixture_golden_test` 执行，并作为 Rust 日常排版回归测试。
+它们由 `cargo test -p tiqian-tests --test layout_fixture_golden_test` 执行，并作为 Rust 日常排版回归测试。
 Kotlin fixture、golden、recorded shaping evidence 和相邻 checkout 不属于 Rust 测试依赖。
 
 ### Kotlin Paragraph-DP 实验与调优探针

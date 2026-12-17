@@ -73,17 +73,28 @@ pub fn apply_kinsoku_repairs(
         let previous = previous.clone();
         #[cfg(feature = "debug-info")]
         let mut candidates = Vec::new();
-        let pushed = try_push_in(
-            &previous,
-            &curr,
-            natural,
-            adjusted,
-            line_limit(max_width, first_line_indent, previous.cluster_range.first()),
-            opportunities,
-            push_in_penalty,
-            None,
-            RepairReasonCode::ForbiddenAtLineStart,
-        );
+        let pushed = if let Some(end) = unbreakable.group_end(first, curr.cluster_range.last()) {
+            try_push_in(
+                &previous, &curr, natural, adjusted,
+                line_limit(max_width, first_line_indent, previous.cluster_range.first()),
+                opportunities, push_in_penalty, Some(end), RepairReasonCode::ForbiddenAtLineStart,
+            )
+        } else {
+            PushInResult {
+                previous: previous.clone(), current: Some(curr.clone()), accepted: false, shrink: 0.,
+                #[cfg(feature = "debug-info")]
+                candidate: RepairCandidate {
+                    kind: RepairKind::PushIn,
+                    reason_code: RepairReasonCode::ForbiddenAtLineStart,
+                    offender_cluster_index: first,
+                    penalty: push_in_penalty,
+                    accepted: false,
+                    rejection_reason: Some(RepairRejection::GroupCrossesCurrentLine),
+                    target_cluster_index: Some(first), carried_cluster_index: None,
+                    shrink: 0., required_shrink: 0., available_capacity: 0.,
+                },
+            }
+        };
         #[cfg(feature = "debug-info")]
         candidates.push(pushed.candidate.clone());
         if pushed.accepted {
@@ -107,6 +118,7 @@ pub fn apply_kinsoku_repairs(
                         .all(|index| range.contains(*index))
             });
         if hangable.contains(&offender) && (previous.hanging_cluster_indices.is_empty() || extends)
+            && unbreakable.allows_hang_after(offender, extendable_hang)
         {
             let end = mandatory_break_tail_end(&curr, offender, adjusted);
             let end = previous.measurement.as_ref().map_or(end, |measurement| {
@@ -837,13 +849,7 @@ fn fill_push_in_group_end(
 ) -> Option<i32> {
     let mut end = current.cluster_range.first();
     while end <= current.cluster_range.last() {
-        if let Some(range) = unbreakable.containing_from_closed_start_or_null(end) {
-            end = range.last();
-            if end > current.cluster_range.last() {
-                return None;
-            }
-            continue;
-        }
+        end = unbreakable.group_end(end, current.cluster_range.last())?;
         if forbidden_end.contains(&end) {
             end += 1;
             continue;

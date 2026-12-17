@@ -4,6 +4,9 @@ maxWidth: 128.0
 == greedy ==
 size 128.0x48.0
 kinsoku measure=8.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:8字→Basic+Hang
+break-opportunity 0-1 source='用' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-6 source='Power' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-11 source='Point' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-6 natural=98.0 adjusted=98.0 visual=128.0 repair=- candidates=- justify=deficit=30.0->0.0 CjkLatinSpace@0+3.3,CjkInterChar@0+26.7
 line[1] 6-12 natural=98.0 adjusted=98.0 visual=98.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=128.0 occupied=0.0,0.0,128.0,24.0
@@ -23,6 +26,9 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 128.0x48.0
 kinsoku measure=8.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:8字→Basic+Hang
+break-opportunity 0-1 source='用' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-6 source='Power' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-11 source='Point' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-6 natural=98.0 adjusted=98.0 visual=128.0 repair=PushIn(LineAdjustmentPushIn shrink=-0.0) candidates=PushIn+ justify=deficit=30.0->0.0 CjkLatinSpace@0+3.3,CjkInterChar@0+26.7
 line[1] 6-12 natural=98.0 adjusted=98.0 visual=98.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=128.0 occupied=0.0,0.0,128.0,24.0
@@ -42,6 +48,9 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 128.0x48.0
 kinsoku measure=8.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:8字→Basic+Hang
+break-opportunity 0-1 source='用' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-6 source='Power' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-11 source='Point' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-6 natural=98.0 adjusted=98.0 visual=128.0 repair=- candidates=- justify=deficit=30.0->0.0 CjkLatinSpace@0+3.3,CjkInterChar@0+26.7
 line[1] 6-12 natural=98.0 adjusted=98.0 visual=98.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=128.0 occupied=0.0,0.0,128.0,24.0

@@ -360,8 +360,37 @@ fn assert_cached_and_uncached_match(
 }
 
 #[test]
+fn cached_unicode_decisions_follow_strictness_and_reshaping() {
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    for (width, strict) in [(960., true), (64., false), (960., true), (240., false)] {
+        let result = engine.layout(input("中ゃ甲 abcनमस्ते中文", width));
+        let points: Vec<_> = result.debug.break_opportunity_decisions.iter()
+            .filter(|d| d.boundary_source.is_some()).collect();
+        assert_eq!(points.len(), result.clusters.len() - 1);
+        assert_eq!(points[0].range, text_range(0, 1));
+        assert_eq!(points[0].reason, if strict { "Uax14BaseBoundary:LB21" } else { "Uax14BaseBoundary:LB31" });
+        assert_eq!(points[0].break_offsets.is_empty(), strict);
+        assert_eq!(points[0].boundary_source, Some(if strict { "Forbidden" } else { "Allowed" }));
+    }
+}
+
+#[test]
+fn unicode_glue_and_joiners_keep_adjacent_clusters_together() {
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    for separator in ['\u{2060}', '\u{00A0}', '\u{202F}'] {
+        let text = format!("甲乙丙{separator}丁");
+        let wide = engine.layout(input(&text, 400.0));
+        let width = wide.clusters[2..].iter().map(|c| c.advance).sum::<f32>();
+        let narrow = engine.layout(input(&text, width + 1.0));
+        assert_eq!(narrow.lines.len(), 2, "{text:?}");
+        assert_eq!(narrow.lines[1].range, text_range(2, 5), "{text:?}");
+    }
+}
+
+#[test]
 fn cached_and_uncached_engines_produce_identical_layout_results_across_widths() {
     let fixtures = [
+        "中文ぁ中文ぁ中文ぁ中文ぁ中文ぁ中文ぁ abcनमस्ते 中文\u{2060}段落\u{00A0}结束",
         "提椠是一个面向中文正文的段落排版引擎，遵循中文排版需求规范，支持两端对齐与标点挤压。",
         "在《中文排版需求》（CLREQ）中，要求正文「两端对齐」；当遇到『标点符号』与西文（如 OpenType / CSS Grid）混排时，应正确执行挤压与推入推出——即使在 120Hz 高频拖拽下也是如此！",
         "第一行缩进两个字身框。标点符号如……省略号、破折号——不应出现在行首，逗号、句号。也不得出现在行首。这就是避头尾（Kinsoku）规则的严格要求。",

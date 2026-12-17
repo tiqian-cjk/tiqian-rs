@@ -4,6 +4,10 @@ maxWidth: 160.0
 == greedy ==
 size 16.0x96.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='甲' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 1-2 source='\n' offsets=2 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 2-3 source='\n' offsets=3 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 3-4 source='乙' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
 line[0] 0-2 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
 line[1] 2-3 natural=0.0 adjusted=0.0 visual=0.0 repair=- candidates=- justify=-
 line[2] 3-5 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
@@ -29,6 +33,10 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 16.0x96.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='甲' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 1-2 source='\n' offsets=2 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 2-3 source='\n' offsets=3 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 3-4 source='乙' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
 line[0] 0-2 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
 line[1] 2-3 natural=0.0 adjusted=0.0 visual=0.0 repair=- candidates=- justify=-
 line[2] 3-5 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
@@ -54,6 +62,10 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 16.0x96.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='甲' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 1-2 source='\n' offsets=2 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 2-3 source='\n' offsets=3 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 3-4 source='乙' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
 line[0] 0-2 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
 line[1] 2-3 natural=0.0 adjusted=0.0 visual=0.0 repair=- candidates=- justify=-
 line[2] 3-5 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-

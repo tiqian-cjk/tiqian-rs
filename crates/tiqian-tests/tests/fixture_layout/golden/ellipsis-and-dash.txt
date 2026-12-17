@@ -5,6 +5,13 @@ maxWidth: 220.0
 size 208.0x48.0
 grid container=220.0 measure=208.0(13字) slack=12.0 body=Start@0.0
 kinsoku measure=13.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:13字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB22
+break-opportunity 2-4 source='……' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-11 source='English' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-13 source='——' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='中' offsets=14 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 14-15 source='文' offsets=15 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-13 natural=208.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=-
 line[1] 13-16 natural=48.0 adjusted=40.0 visual=40.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=208.0 occupied=0.0,0.0,208.0,24.0
@@ -40,6 +47,13 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 size 208.0x48.0
 grid container=220.0 measure=208.0(13字) slack=12.0 body=Start@0.0
 kinsoku measure=13.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:13字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB22
+break-opportunity 2-4 source='……' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-11 source='English' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-13 source='——' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='中' offsets=14 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 14-15 source='文' offsets=15 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-13 natural=208.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=-
 line[1] 13-16 natural=48.0 adjusted=40.0 visual=40.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=208.0 occupied=0.0,0.0,208.0,24.0
@@ -75,6 +89,13 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 size 208.0x48.0
 grid container=220.0 measure=208.0(13字) slack=12.0 body=Start@0.0
 kinsoku measure=13.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:13字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB22
+break-opportunity 2-4 source='……' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-11 source='English' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-13 source='——' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='中' offsets=14 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 14-15 source='文' offsets=15 tier=CLREQ reason=Uax14BaseBoundary:LB13
 line[0] 0-13 natural=208.0 adjusted=208.0 visual=208.0 repair=- candidates=- justify=-
 line[1] 13-16 natural=48.0 adjusted=40.0 visual=40.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=208.0 occupied=0.0,0.0,208.0,24.0

@@ -34,7 +34,7 @@ use icu_properties::{CodePointMapData, props::GeneralCategory};
 pub struct ParagraphShapingStageResult {
     pub shaping_results: Vec<Arc<ShapingResult>>,
     pub hyphen_offsets: HashSet<ScalarOffset>,
-    pub(crate) script_joins: Vec<ScalarOffset>,
+    pub(crate) segment_breaks: HashSet<ScalarOffset>,
     pub(crate) mixed_word_width: f32,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
@@ -248,7 +248,7 @@ pub fn shape_paragraph(
     let mut emergency = Vec::new();
     let mut progressive: HashMap<ScalarOffset, ProgressiveBreakOpportunity> = HashMap::new();
     let mut progressive_span_advance_cache: HashMap<TextRange, f32> = HashMap::new();
-    let mut script_joins = Vec::new();
+    let mut segment_breaks = HashSet::new();
     let mut mixed_word_width = 0.0_f32;
     let mut cuts_by_segment: HashMap<TextRange, Vec<ScalarOffset>> = HashMap::new();
     let in_progressive_span = |range: TextRange| -> bool {
@@ -638,12 +638,9 @@ pub fn shape_paragraph(
                 all_cuts.extend_from_slice(&clean);
                 all_cuts.extend_from_slice(&hyphen);
                 all_cuts.extend_from_slice(&opaque);
+                segment_breaks.extend(all_cuts.iter().copied());
+                all_cuts.extend(script_cuts);
                 all_cuts.sort();
-                script_joins.extend(script_cuts.iter().copied().filter(|cut| all_cuts.binary_search(cut).is_err()));
-                if !script_cuts.is_empty() {
-                    all_cuts.extend(script_cuts);
-                    all_cuts.sort();
-                }
                 all_cuts.dedup();
                 cuts_by_segment.insert(segment, all_cuts);
             }
@@ -833,7 +830,7 @@ pub fn shape_paragraph(
         .sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
     ParagraphShapingStageResult {
         shaping_results,
-        script_joins,
+        segment_breaks,
         mixed_word_width,
         hyphen_offsets,
         hyphen_advance: hyphen_advance.unwrap_or(0.),

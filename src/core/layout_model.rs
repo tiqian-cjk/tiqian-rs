@@ -798,8 +798,9 @@ pub struct BreakOpportunityDecisionInfo {
     pub range: TextRange,
     pub source_text: Text,
     pub break_offsets: Vec<ScalarOffset>,
-    /// 内置标签，取值有限。
-    pub reason: &'static str,
+    pub reason: alloc::borrow::Cow<'static, str>,
+    /// Unicode 基础断点的裁剪来源，与技术断词层级独立。
+    pub boundary_source: Option<&'static str>,
     /// 当此 decision 属于 progressive break span 时的有序 policy tier。
     pub tier: Option<ProgressiveBreakTier>,
 }
@@ -814,7 +815,8 @@ impl BreakOpportunityDecisionInfo {
             range,
             source_text,
             break_offsets,
-            reason,
+            reason: reason.into(),
+            boundary_source: None,
             tier: None,
         }
     }
@@ -829,7 +831,8 @@ impl BreakOpportunityDecisionInfo {
             range,
             source_text,
             break_offsets,
-            reason,
+            reason: reason.into(),
+            boundary_source: None,
             tier,
         }
     }
@@ -1267,6 +1270,7 @@ pub enum Uax14BoundaryRule {
     PairedOpeningQuote,
     /// UAX #14 的 LB19（引号）。
     Lb19,
+    TerminalOpening,
     /// UAX #14 的 LB14（开括号后不断行）。
     Lb14,
     /// UAX #14 的 LB13（闭括号、感叹号前不断行，含普通标点）。
@@ -1282,6 +1286,7 @@ impl Uax14BoundaryRule {
             Self::PairedClosingQuote => "PairedClosingQuote",
             Self::PairedOpeningQuote => "PairedOpeningQuote",
             Self::Lb19 => "LB19",
+            Self::TerminalOpening => "TerminalOpening",
             Self::Lb14 => "LB14",
             Self::Lb13 => "LB13",
             Self::Lb15d => "LB15d",

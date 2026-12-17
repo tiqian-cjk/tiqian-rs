@@ -5,6 +5,8 @@ maxWidth: 15.0
 size 15.0x48.0
 kinsoku measure=0.9字 level=Basic hang=Disabled reason=Fixed:Basic
 context-kinsoku 1-2 source=',' cluster=1 forbid=LineStart reason=AttachedAsciiPointMarkKinsoku fallback=AttachedAsciiPointMarkImpossibleMeasureHang
+break-opportunity 0-1 source='中' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB15d
+break-opportunity 1-2 source=',' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-2 natural=32.0 adjusted=16.0 visual=32.0 repair=Hang(ForbiddenAtLineStart shrink=0.0) candidates=PushIn-,Hang+ justify=-
 line[1] 2-3 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=16.0 occupied=0.0,0.0,32.0,24.0
@@ -20,6 +22,8 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 size 15.0x48.0
 kinsoku measure=0.9字 level=Basic hang=Disabled reason=Fixed:Basic
 context-kinsoku 1-2 source=',' cluster=1 forbid=LineStart reason=AttachedAsciiPointMarkKinsoku fallback=AttachedAsciiPointMarkImpossibleMeasureHang
+break-opportunity 0-1 source='中' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB15d
+break-opportunity 1-2 source=',' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-2 natural=32.0 adjusted=16.0 visual=32.0 repair=Hang(ForbiddenAtLineStart shrink=0.0) candidates=PushIn-,Hang+ justify=-
 line[1] 2-3 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=16.0 occupied=0.0,0.0,32.0,24.0
@@ -35,6 +39,8 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 size 15.0x48.0
 kinsoku measure=0.9字 level=Basic hang=Disabled reason=Fixed:Basic
 context-kinsoku 1-2 source=',' cluster=1 forbid=LineStart reason=AttachedAsciiPointMarkKinsoku fallback=AttachedAsciiPointMarkImpossibleMeasureHang
+break-opportunity 0-1 source='中' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB15d
+break-opportunity 1-2 source=',' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-2 natural=32.0 adjusted=16.0 visual=32.0 repair=Hang(ForbiddenAtLineStart shrink=0.0) candidates=PushIn-,Hang+ justify=-
 line[1] 2-3 natural=16.0 adjusted=16.0 visual=16.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=16.0 occupied=0.0,0.0,32.0,24.0

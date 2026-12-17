@@ -53,7 +53,7 @@ use super::quote_pair_analyzer::QuotePair;
 use super::unicode_punctuation_boundary_resolver::{
     AttachedInlineInterCharBoundaries, UnicodePunctuationBoundaries,
     resolve_attached_inline_inter_char_boundaries, resolve_attached_inline_virtual_boundaries,
-    resolve_unicode_punctuation_boundaries, resolve_western_bracket_cjk_inter_char_boundaries,
+    resolve_with_source_breaks, resolve_western_bracket_cjk_inter_char_boundaries,
 };
 use super::width_independent_annotation_cache::{StyleLookup, containing_items};
 
@@ -87,7 +87,7 @@ pub struct ParagraphLayoutPrep {
     /// 对应 `sorted_font_resolutions` 的源 `font_resolutions` 指针，用于检测外部替换。
     pub(crate) sorted_font_resolutions_source: usize,
     pub hyphen_offsets: HashSet<ScalarOffset>,
-    pub(crate) script_joins: Vec<ScalarOffset>,
+    pub(crate) base_groups: Arc<BaseBoundaryPlan>,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
     #[cfg(feature = "debug-info")]
@@ -97,7 +97,7 @@ pub struct ParagraphLayoutPrep {
     pub substitutions:
         HashMap<TextRange, super::super::clreq::clreq_profile::CjkPunctuationGlyphSubstitution>,
     #[cfg(feature = "debug-info")]
-    pub break_opportunity_decisions: Vec<BreakOpportunityDecisionInfo>,
+    pub break_opportunity_decisions: Arc<Vec<BreakOpportunityDecisionInfo>>,
     pub emergency_tracking_eligibility_decisions: Vec<EmergencyTrackingEligibilityDecisionInfo>,
     pub progressive_break_offsets: HashMap<ScalarOffset, ProgressiveBreakOpportunity>,
     pub shaped_glyphs_by_cluster_range: Arc<HashMap<TextRange, Vec<Glyph>>>,
@@ -151,13 +151,88 @@ pub struct ShapedPrep {
     pub(crate) punctuation_budgets: HashMap<i32, GlueBudget>,
     pub ruby_and_bopomofo_spread: HashMap<i32, f32>,
     pub natural_inline_attachments: Vec<InlineAttachment>,
+    pub(crate) base_groups: [Arc<once_cell::race::OnceBox<Arc<BaseBoundaryPlan>>>; 2],
     pub(crate) boundary_memo: Option<Arc<once_cell::race::OnceBox<PlanningBoundaryData>>>,
     /// 缓存宽度无关的按簇度量决策索引映射（仅依赖自然簇与字体解析 range）。
     pub(crate) metric_memo: Option<Arc<once_cell::race::OnceBox<Arc<Vec<Option<usize>>>>>>,
 }
 
+pub(crate) struct BaseBoundaryPlan {
+    groups: Arc<super::progressive_break_decisions::BaseGroups>,
+    punctuation: UnicodePunctuationBoundaries,
+    #[cfg(feature = "debug-info")]
+    pub(crate) decisions: Arc<Vec<BreakOpportunityDecisionInfo>>,
+}
+
+/// 将原文断点映射到自然簇，按顺序合并共享簇的禁断区间。
+pub(crate) fn project_source_breaks(
+    points: &[crate::linebreak::line_break::BreakOpportunity],
+    shaped: &ShapedPrep,
+    shaping: &super::paragraph_shaping_stage::ParagraphShapingStageResult,
+    spaces: &HashMap<TextRange, super::white_space::WhiteSpaceUnit>,
+    mode: crate::core::text_model::WhiteSpaceMode,
+    text: &Text,
+    quotes: &[QuotePair],
+) -> Arc<BaseBoundaryPlan> {
+    use crate::linebreak::line_break::{BreakConstraint::*, BreakKind};
+    use super::paragraph_shaping_stage::{is_mandatory_break_cluster, is_zero_width_soft_break_cluster};
+    use crate::core::text_model::WhiteSpaceMode;
+    let mut groups = super::progressive_break_decisions::BaseGroups::default();
+    #[cfg(feature = "debug-info")]
+    let mut decisions = shaping.break_opportunity_decisions.clone();
+    for (left, pair) in shaped.natural_clusters.windows(2).enumerate() {
+        let offset = pair[1].range.start();
+        let Some(point) = points.get((offset.value() - 1) as usize) else { continue };
+        let authored = is_mandatory_break_cluster(&pair[0]) || is_zero_width_soft_break_cluster(&pair[0]);
+        let explicit = shaping.segment_breaks.contains(&offset) || shaping.hyphen_offsets.contains(&offset)
+            || shaping.progressive_break_offsets.contains_key(&offset);
+        let punctuation = |i| shaped.cluster_roles.get(i) == Some(&FontRole::CjkPunctuation);
+        let tailored = match point.constraint {
+            BeforeClosing | BeforeInfix | BeforePunctuation | BeforeQuote => punctuation(left + 1),
+            AfterOpening | AfterQuote => punctuation(left),
+            BetweenQuotes => punctuation(left) || punctuation(left + 1),
+            _ => false,
+        };
+        // 保留逐空格换行，并让折叠后的换行符与制表符遵循有效空格的行为。
+        let space = spaces.contains_key(&pair[0].range)
+            && (mode == WhiteSpaceMode::BreakSpaces || point.constraint == BeforeSpace);
+        let blocked = point.kind == BreakKind::Forbidden && !authored && !explicit && !tailored && !space;
+        #[cfg(feature = "debug-info")]
+        {
+            let source = if authored { "Authored" } else if explicit { "SegmentBreak" }
+                else if tailored { "CLREQ" } else if space { "WhiteSpace" }
+                else if blocked { "Forbidden" } else if point.kind == BreakKind::Required { "Required" }
+                else { "Allowed" };
+            decisions.push(BreakOpportunityDecisionInfo {
+                range: pair[0].range, source_text: pair[0].text.clone(),
+                break_offsets: if blocked { Vec::new() } else { alloc::vec![offset] },
+                reason: alloc::format!("Uax14BaseBoundary:{}", point.reason).into(),
+                boundary_source: Some(source), tier: None,
+            });
+        }
+        let index = left as i32;
+        if is_mandatory_break_cluster(&pair[1]) {
+            groups.before_mandatory.insert(index + 1);
+        }
+        if !blocked { continue; }
+        if point.constraint == BeforeSpace {
+            groups.before_spaces.insert(index + 1);
+        }
+        if let Some(last) = groups.ranges.last_mut() && last.last() == index {
+            *last = IntRange::new(last.first(), index + 1);
+        } else {
+            groups.ranges.push(IntRange::new(index, index + 1));
+        }
+    }
+    Arc::new(BaseBoundaryPlan {
+        groups: Arc::new(groups),
+        punctuation: resolve_with_source_breaks(text, &shaped.natural_clusters, &shaped.cluster_roles, quotes, points),
+        #[cfg(feature = "debug-info")]
+        decisions: Arc::new(decisions),
+    })
+}
+
 pub(crate) struct PlanningBoundaryData {
-    unicode: UnicodePunctuationBoundaries,
     attached: AttachedInlineInterCharBoundaries,
     attached_forbidden: HashSet<i32>,
     hyphen: HashSet<i32>,
@@ -207,12 +282,6 @@ impl core::ops::DerefMut for ParagraphLayoutPrep {
 }
 
 fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
-    let unicode = resolve_unicode_punctuation_boundaries(
-        &prep.text,
-        &prep.natural_clusters,
-        &prep.cluster_roles,
-        &prep.quote_pairs,
-    );
     let western_bracket = resolve_western_bracket_cjk_inter_char_boundaries(
         &prep.text,
         &prep.natural_clusters,
@@ -365,7 +434,6 @@ fn paragraph_boundary_data(prep: &ParagraphLayoutPrep) -> PlanningBoundaryData {
             })
             .collect();
     PlanningBoundaryData {
-        unicode,
         attached,
         attached_forbidden,
         hyphen,
@@ -655,7 +723,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         .extend(&ascii_point_mark_kinsoku.impossible_measure_hang_eligible_clusters);
     resolved_hangable_clusters
         .extend(&inline_object_kinsoku.impossible_measure_hang_eligible_clusters);
-    let unicode_punctuation_boundaries = &boundary_data.unicode;
+    let unicode_punctuation_boundaries = &prep.base_groups.punctuation;
     let attached_inline = &boundary_data.attached;
     let forbidden_line_start_clusters: HashSet<_> = prep
         .natural_clusters
@@ -865,13 +933,6 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         cluster_index_range_for_source_range(&prep.natural_clusters, ruby.base_range)
     }));
     unbreakable_ranges.extend(attached_inline_unbreakable_ranges.iter().copied());
-    // 文字切换只拆分塑造请求，不引入新的断行机会。
-    for &offset in &prep.script_joins {
-        let next = prep.natural_clusters.partition_point(|cluster| cluster.range.start() < offset);
-        if next > 0 && prep.natural_clusters.get(next).is_some_and(|c| c.range.start() == offset) {
-            unbreakable_ranges.push(IntRange::new(next as i32 - 1, next as i32));
-        }
-    }
     unbreakable_ranges.extend(number_symbol_unbreakable_ranges);
     unbreakable_ranges.extend(
         unicode_punctuation_boundaries
@@ -901,7 +962,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     } else {
         let mut config = LineBreakerConfig {
             shrink_opportunities: prep.shrink_opportunities.clone(),
-            unbreakable_ranges: UnbreakableRanges::new(unbreakable_ranges),
+            unbreakable_ranges: UnbreakableRanges::with_base(unbreakable_ranges, prep.base_groups.groups.clone()),
             first_line_indent: first_line_indent - block_indent,
             hangable_clusters: resolved_hangable_clusters,
             extendable_hang_ranges: ascii_point_mark_kinsoku

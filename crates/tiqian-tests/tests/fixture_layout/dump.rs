@@ -139,6 +139,7 @@ fn dump_result(label: &str, result: LayoutResult) -> String {
                 .tier
                 .as_ref()
                 .map(|value| format!(" tier={value:?}"))
+                .or_else(|| decision.boundary_source.map(|source| format!(" tier={source}")))
                 .unwrap_or_default(),
             decision.reason
         ));

@@ -4,6 +4,31 @@ maxWidth: 96.0
 == greedy ==
 size 96.0x168.0
 kinsoku measure=6.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:6字→Basic+Hang
+break-opportunity 0-2 source='01' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='基' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='础' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='组' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='件' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 7-8 source=' ' offsets=8 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 8-9 source=' ' offsets=9 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 9-10 source='A' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='	' offsets=11 tier=WhiteSpace reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='B' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 12-13 source=' ' offsets=13 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 13-14 source=' ' offsets=14 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 14-15 source=' ' offsets=15 tier=WhiteSpace reason=Uax14BaseBoundary:LB6
+break-opportunity 15-17 source='\r\n' offsets=17 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 17-19 source='02' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 19-20 source=' ' offsets=20 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 20-25 source='Input' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 25-26 source=' ' offsets=26 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 26-27 source='输' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 27-28 source='入' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 28-29 source='框' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 29-30 source=' ' offsets=30 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 30-31 source=' ' offsets=31 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 31-32 source=' ' offsets=32 tier=WhiteSpace reason=Uax14BaseBoundary:LB6
 line[0] 0-6 natural=88.0 adjusted=88.0 visual=96.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@3+2.7,CjkInterChar@4+2.7,CjkInterChar@2+2.7
 line[1] 6-14 natural=96.0 adjusted=96.0 visual=96.0 repair=- candidates=- justify=-
 line[2] 14-17 natural=8.0 adjusted=8.0 visual=8.0 repair=- candidates=- justify=-
@@ -88,6 +113,31 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 96.0x168.0
 kinsoku measure=6.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:6字→Basic+Hang
+break-opportunity 0-2 source='01' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='基' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='础' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='组' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='件' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 7-8 source=' ' offsets=8 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 8-9 source=' ' offsets=9 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 9-10 source='A' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='	' offsets=11 tier=WhiteSpace reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='B' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 12-13 source=' ' offsets=13 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 13-14 source=' ' offsets=14 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 14-15 source=' ' offsets=15 tier=WhiteSpace reason=Uax14BaseBoundary:LB6
+break-opportunity 15-17 source='\r\n' offsets=17 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 17-19 source='02' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 19-20 source=' ' offsets=20 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 20-25 source='Input' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 25-26 source=' ' offsets=26 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 26-27 source='输' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 27-28 source='入' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 28-29 source='框' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 29-30 source=' ' offsets=30 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 30-31 source=' ' offsets=31 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 31-32 source=' ' offsets=32 tier=WhiteSpace reason=Uax14BaseBoundary:LB6
 line[0] 0-6 natural=88.0 adjusted=88.0 visual=96.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@3+2.7,CjkInterChar@4+2.7,CjkInterChar@2+2.7
 line[1] 6-14 natural=96.0 adjusted=96.0 visual=96.0 repair=- candidates=- justify=-
 line[2] 14-17 natural=8.0 adjusted=8.0 visual=8.0 repair=- candidates=- justify=-
@@ -172,6 +222,31 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 96.0x168.0
 kinsoku measure=6.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:6字→Basic+Hang
+break-opportunity 0-2 source='01' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='基' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='础' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='组' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='件' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 7-8 source=' ' offsets=8 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 8-9 source=' ' offsets=9 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 9-10 source='A' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='	' offsets=11 tier=WhiteSpace reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='B' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 12-13 source=' ' offsets=13 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 13-14 source=' ' offsets=14 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 14-15 source=' ' offsets=15 tier=WhiteSpace reason=Uax14BaseBoundary:LB6
+break-opportunity 15-17 source='\r\n' offsets=17 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 17-19 source='02' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 19-20 source=' ' offsets=20 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 20-25 source='Input' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 25-26 source=' ' offsets=26 tier=WhiteSpace reason=Uax14BaseBoundary:LB18
+break-opportunity 26-27 source='输' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 27-28 source='入' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 28-29 source='框' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 29-30 source=' ' offsets=30 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 30-31 source=' ' offsets=31 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 31-32 source=' ' offsets=32 tier=WhiteSpace reason=Uax14BaseBoundary:LB6
 line[0] 0-6 natural=88.0 adjusted=88.0 visual=96.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@3+2.7,CjkInterChar@4+2.7,CjkInterChar@2+2.7
 line[1] 6-14 natural=96.0 adjusted=96.0 visual=96.0 repair=- candidates=- justify=-
 line[2] 14-17 natural=8.0 adjusted=8.0 visual=8.0 repair=- candidates=- justify=-

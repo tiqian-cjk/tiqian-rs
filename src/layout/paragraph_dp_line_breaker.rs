@@ -1090,6 +1090,7 @@ impl ParagraphDpLineBreaker {
                 *chosen_end,
                 line_start,
                 context.forbidden_line_end_clusters,
+                context.unbreakable_ranges,
             );
             if hard_break_after_clusters.contains(&committed_end) && line_start < committed_end {
                 let mut hard_line = context.build_line(

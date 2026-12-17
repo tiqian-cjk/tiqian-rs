@@ -4,9 +4,34 @@ maxWidth: 96.0
 == greedy ==
 size 96.0x96.0
 kinsoku measure=6.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:6字→Basic+Hang
+break-opportunity 0-2 source='01' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='基' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='础' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='组' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='件' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 7-8 source=' ' offsets=8 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 8-9 source=' ' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 9-10 source='A' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='	' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='B' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 12-13 source=' ' offsets=13 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 13-14 source=' ' offsets=14 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 14-15 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 15-17 source='\r\n' offsets=17 tier=Required reason=Uax14BaseBoundary:LB5
+break-opportunity 17-19 source='02' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 19-20 source=' ' offsets=20 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 20-25 source='Input' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 25-26 source=' ' offsets=26 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 26-27 source='输' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 27-28 source='入' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 28-29 source='框' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 29-30 source=' ' offsets=30 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 30-31 source=' ' offsets=31 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 31-32 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
 line[0] 0-6 natural=88.0 adjusted=88.0 visual=96.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@3+2.7,CjkInterChar@4+2.7,CjkInterChar@2+2.7
-line[1] 6-19 natural=104.0 adjusted=92.0 visual=92.0 repair=PushIn(LineAdjustmentPushIn shrink=12.0) candidates=PushIn+ justify=deficit=4.0->4.0
-line[2] 19-26 natural=96.0 adjusted=80.0 visual=80.0 repair=PushIn(LineAdjustmentPushIn shrink=-0.0) candidates=PushIn+,PushIn+ justify=deficit=16.0->16.0
+line[1] 6-20 natural=112.0 adjusted=92.0 visual=92.0 repair=PushIn(LineAdjustmentPushIn shrink=12.0) candidates=PushIn+ justify=deficit=4.0->4.0
+line[2] 20-26 natural=88.0 adjusted=80.0 visual=80.0 repair=- candidates=- justify=deficit=16.0->16.0
 line[3] 26-33 natural=56.0 adjusted=48.0 visual=48.0 repair=- candidates=- justify=-
 whitespace 2-3 kind=Space action=Preserve
 whitespace 7-8 kind=Space action=Preserve
@@ -22,8 +47,8 @@ whitespace 29-30 kind=Space action=Preserve
 whitespace 30-31 kind=Space action=Collapse
 whitespace 31-32 kind=Space action=Collapse
 whitespace 32-33 kind=SegmentBreak action=Collapse
+line-whitespace line=1 cluster=16 action=RemoveEnd occupied=0.0 hanging=0.0
 line-whitespace line=2 cluster=18 action=RemoveEnd occupied=0.0 hanging=0.0
-line-whitespace line=2 cluster=16 action=RemoveStart occupied=0.0 hanging=0.0
 line-whitespace line=3 cluster=22 action=RemoveEnd occupied=0.0 hanging=0.0
 line-geometry[0] alignment=96.0 occupied=0.0,0.0,96.0,24.0
 line-geometry[1] alignment=92.0 occupied=0.0,24.0,92.0,48.0
@@ -78,9 +103,34 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 96.0x96.0
 kinsoku measure=6.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:6字→Basic+Hang
+break-opportunity 0-2 source='01' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='基' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='础' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='组' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='件' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 7-8 source=' ' offsets=8 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 8-9 source=' ' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 9-10 source='A' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='	' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='B' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 12-13 source=' ' offsets=13 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 13-14 source=' ' offsets=14 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 14-15 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 15-17 source='\r\n' offsets=17 tier=Required reason=Uax14BaseBoundary:LB5
+break-opportunity 17-19 source='02' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 19-20 source=' ' offsets=20 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 20-25 source='Input' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 25-26 source=' ' offsets=26 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 26-27 source='输' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 27-28 source='入' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 28-29 source='框' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 29-30 source=' ' offsets=30 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 30-31 source=' ' offsets=31 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 31-32 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
 line[0] 0-6 natural=88.0 adjusted=88.0 visual=96.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@3+2.7,CjkInterChar@4+2.7,CjkInterChar@2+2.7
-line[1] 6-19 natural=104.0 adjusted=92.0 visual=92.0 repair=PushIn(LineAdjustmentPushIn shrink=12.0) candidates=PushIn+ justify=deficit=4.0->4.0
-line[2] 19-26 natural=96.0 adjusted=80.0 visual=80.0 repair=PushIn(LineAdjustmentPushIn shrink=-0.0) candidates=PushIn+,PushIn+ justify=deficit=16.0->16.0
+line[1] 6-20 natural=112.0 adjusted=92.0 visual=92.0 repair=PushIn(LineAdjustmentPushIn shrink=12.0) candidates=PushIn+ justify=deficit=4.0->4.0
+line[2] 20-26 natural=88.0 adjusted=80.0 visual=80.0 repair=- candidates=- justify=deficit=16.0->16.0
 line[3] 26-33 natural=56.0 adjusted=48.0 visual=48.0 repair=- candidates=- justify=-
 whitespace 2-3 kind=Space action=Preserve
 whitespace 7-8 kind=Space action=Preserve
@@ -96,8 +146,8 @@ whitespace 29-30 kind=Space action=Preserve
 whitespace 30-31 kind=Space action=Collapse
 whitespace 31-32 kind=Space action=Collapse
 whitespace 32-33 kind=SegmentBreak action=Collapse
+line-whitespace line=1 cluster=16 action=RemoveEnd occupied=0.0 hanging=0.0
 line-whitespace line=2 cluster=18 action=RemoveEnd occupied=0.0 hanging=0.0
-line-whitespace line=2 cluster=16 action=RemoveStart occupied=0.0 hanging=0.0
 line-whitespace line=3 cluster=22 action=RemoveEnd occupied=0.0 hanging=0.0
 line-geometry[0] alignment=96.0 occupied=0.0,0.0,96.0,24.0
 line-geometry[1] alignment=92.0 occupied=0.0,24.0,92.0,48.0
@@ -152,10 +202,35 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 96.0x96.0
 kinsoku measure=6.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:6字→Basic+Hang
+break-opportunity 0-2 source='01' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='基' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='础' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='组' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='件' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 7-8 source=' ' offsets=8 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 8-9 source=' ' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 9-10 source='A' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='	' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='B' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 12-13 source=' ' offsets=13 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 13-14 source=' ' offsets=14 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 14-15 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 15-17 source='\r\n' offsets=17 tier=Required reason=Uax14BaseBoundary:LB5
+break-opportunity 17-19 source='02' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 19-20 source=' ' offsets=20 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 20-25 source='Input' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 25-26 source=' ' offsets=26 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 26-27 source='输' offsets=27 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 27-28 source='入' offsets=28 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 28-29 source='框' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 29-30 source=' ' offsets=30 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 30-31 source=' ' offsets=31 tier=WhiteSpace reason=Uax14BaseBoundary:LB7
+break-opportunity 31-32 source=' ' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
 line[0] 0-6 natural=88.0 adjusted=88.0 visual=96.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@3+2.7,CjkInterChar@4+2.7,CjkInterChar@2+2.7
-line[1] 6-19 natural=104.0 adjusted=92.0 visual=92.0 repair=PushIn(LineAdjustmentPushIn shrink=12.0) candidates=- justify=deficit=4.0->4.0
-line[2] 19-25 natural=88.0 adjusted=80.0 visual=80.0 repair=- candidates=- justify=deficit=16.0->16.0
-line[3] 25-33 natural=64.0 adjusted=48.0 visual=48.0 repair=- candidates=- justify=-
+line[1] 6-20 natural=112.0 adjusted=92.0 visual=92.0 repair=PushIn(LineAdjustmentPushIn shrink=12.0) candidates=- justify=deficit=4.0->4.0
+line[2] 20-26 natural=88.0 adjusted=80.0 visual=80.0 repair=- candidates=- justify=deficit=16.0->16.0
+line[3] 26-33 natural=56.0 adjusted=48.0 visual=48.0 repair=- candidates=- justify=-
 whitespace 2-3 kind=Space action=Preserve
 whitespace 7-8 kind=Space action=Preserve
 whitespace 8-9 kind=Space action=Collapse
@@ -170,9 +245,9 @@ whitespace 29-30 kind=Space action=Preserve
 whitespace 30-31 kind=Space action=Collapse
 whitespace 31-32 kind=Space action=Collapse
 whitespace 32-33 kind=SegmentBreak action=Collapse
-line-whitespace line=2 cluster=16 action=RemoveStart occupied=0.0 hanging=0.0
+line-whitespace line=1 cluster=16 action=RemoveEnd occupied=0.0 hanging=0.0
+line-whitespace line=2 cluster=18 action=RemoveEnd occupied=0.0 hanging=0.0
 line-whitespace line=3 cluster=22 action=RemoveEnd occupied=0.0 hanging=0.0
-line-whitespace line=3 cluster=18 action=RemoveStart occupied=0.0 hanging=0.0
 line-geometry[0] alignment=96.0 occupied=0.0,0.0,96.0,24.0
 line-geometry[1] alignment=92.0 occupied=0.0,24.0,92.0,48.0
 line-geometry[2] alignment=80.0 occupied=0.0,48.0,80.0,72.0

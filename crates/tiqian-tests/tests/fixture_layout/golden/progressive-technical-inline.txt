@@ -6,6 +6,31 @@ size 160.0x72.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
 break-opportunity 3-23 source='internationalization' offsets=4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22 tier=Emergency reason=CurrentLineTechnicalEmergencyBreak
 break-opportunity 3-23 source='internationalization' offsets=3 tier=WholeToken reason=ProgressiveTechnicalWholeTokenWrap
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=SegmentBreak reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='i' offsets=4 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 4-5 source='n' offsets=5 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 5-6 source='t' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-7 source='e' offsets=7 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 7-8 source='r' offsets=8 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 8-9 source='n' offsets=9 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 9-10 source='a' offsets=10 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 10-11 source='t' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 11-12 source='i' offsets=12 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 12-13 source='o' offsets=13 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 13-14 source='n' offsets=14 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 14-15 source='a' offsets=15 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 15-16 source='l' offsets=16 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 16-17 source='i' offsets=17 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 17-18 source='z' offsets=18 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 18-19 source='a' offsets=19 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 19-20 source='t' offsets=20 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 20-21 source='i' offsets=21 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 21-22 source='o' offsets=22 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 22-23 source='n' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 23-24 source=' ' offsets=24 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 24-25 source='命' offsets=25 tier=Allowed reason=Uax14BaseBoundary:LB31
 tracking-eligibility 3-23 source='internationalization' reason=CurrentLineTechnicalTierRejection:Syllable
 line[0] 0-10 natural=152.0 adjusted=152.0 visual=160.0 repair=- candidates=- justify=deficit=8.0->0.0 EmergencyGraphemeTracking@3+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@4+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@5+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@6+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@7+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@8+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable)
 line[1] 10-20 natural=160.0 adjusted=160.0 visual=160.0 repair=- candidates=- justify=-
@@ -81,6 +106,31 @@ size 160.0x72.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
 break-opportunity 3-23 source='internationalization' offsets=4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22 tier=Emergency reason=CurrentLineTechnicalEmergencyBreak
 break-opportunity 3-23 source='internationalization' offsets=3 tier=WholeToken reason=ProgressiveTechnicalWholeTokenWrap
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=SegmentBreak reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='i' offsets=4 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 4-5 source='n' offsets=5 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 5-6 source='t' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-7 source='e' offsets=7 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 7-8 source='r' offsets=8 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 8-9 source='n' offsets=9 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 9-10 source='a' offsets=10 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 10-11 source='t' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 11-12 source='i' offsets=12 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 12-13 source='o' offsets=13 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 13-14 source='n' offsets=14 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 14-15 source='a' offsets=15 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 15-16 source='l' offsets=16 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 16-17 source='i' offsets=17 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 17-18 source='z' offsets=18 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 18-19 source='a' offsets=19 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 19-20 source='t' offsets=20 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 20-21 source='i' offsets=21 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 21-22 source='o' offsets=22 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 22-23 source='n' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 23-24 source=' ' offsets=24 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 24-25 source='命' offsets=25 tier=Allowed reason=Uax14BaseBoundary:LB31
 tracking-eligibility 3-23 source='internationalization' reason=CurrentLineTechnicalTierRejection:Syllable
 line[0] 0-10 natural=152.0 adjusted=152.0 visual=160.0 repair=- candidates=- justify=deficit=8.0->0.0 EmergencyGraphemeTracking@3+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@4+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@5+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@6+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@7+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@8+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable)
 line[1] 10-20 natural=160.0 adjusted=160.0 visual=160.0 repair=- candidates=- justify=-
@@ -156,6 +206,31 @@ size 160.0x72.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
 break-opportunity 3-23 source='internationalization' offsets=4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22 tier=Emergency reason=CurrentLineTechnicalEmergencyBreak
 break-opportunity 3-23 source='internationalization' offsets=3 tier=WholeToken reason=ProgressiveTechnicalWholeTokenWrap
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=SegmentBreak reason=Uax14BaseBoundary:LB18
+break-opportunity 3-4 source='i' offsets=4 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 4-5 source='n' offsets=5 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 5-6 source='t' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-7 source='e' offsets=7 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 7-8 source='r' offsets=8 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 8-9 source='n' offsets=9 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 9-10 source='a' offsets=10 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 10-11 source='t' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 11-12 source='i' offsets=12 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 12-13 source='o' offsets=13 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 13-14 source='n' offsets=14 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 14-15 source='a' offsets=15 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 15-16 source='l' offsets=16 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 16-17 source='i' offsets=17 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 17-18 source='z' offsets=18 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 18-19 source='a' offsets=19 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 19-20 source='t' offsets=20 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 20-21 source='i' offsets=21 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 21-22 source='o' offsets=22 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 22-23 source='n' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 23-24 source=' ' offsets=24 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 24-25 source='命' offsets=25 tier=Allowed reason=Uax14BaseBoundary:LB31
 tracking-eligibility 3-23 source='internationalization' reason=CurrentLineTechnicalTierRejection:Syllable
 line[0] 0-10 natural=152.0 adjusted=152.0 visual=160.0 repair=- candidates=- justify=deficit=8.0->0.0 EmergencyGraphemeTracking@3+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@4+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@5+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@6+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@7+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable),EmergencyGraphemeTracking@8+1.3(TerminalTechnicalEmergencyTracking:CurrentLineTechnicalTierRejection:Syllable)
 line[1] 10-20 natural=160.0 adjusted=160.0 visual=160.0 repair=- candidates=- justify=-

@@ -4,6 +4,32 @@ maxWidth: 160.0
 == greedy ==
 size 160.0x144.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='链' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='接' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 3-10 source='https:/' offsets=10 tier=SegmentBreak reason=Uax14BaseBoundary:LB13
+break-opportunity 10-11 source='/' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 11-19 source='example.' offsets=19 tier=SegmentBreak reason=Uax14BaseBoundary:LB29
+break-opportunity 19-23 source='com/' offsets=23 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 23-28 source='path/' offsets=28 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 28-31 source='to/' offsets=31 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 31-32 source='a' offsets=32 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 32-33 source='b' offsets=33 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 33-34 source='c' offsets=34 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 34-35 source='1' offsets=35 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 35-36 source='2' offsets=36 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 36-37 source='3' offsets=37 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 37-38 source='d' offsets=38 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 38-39 source='e' offsets=39 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 39-40 source='f' offsets=40 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 40-41 source='4' offsets=41 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 41-42 source='5' offsets=42 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 42-43 source='6' offsets=43 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 43-44 source='g' offsets=44 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 44-45 source='h' offsets=45 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 45-46 source='i' offsets=46 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 46-47 source='7' offsets=47 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 47-48 source='8' offsets=48 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
 tracking-eligibility 31-49 source='abc123def456ghi789' reason=LongMixedAlphaNumericIdentifier
 line[0] 0-10 natural=152.0 adjusted=152.0 visual=160.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@0+4.0,CjkInterChar@2+4.0
 line[1] 10-19 natural=144.0 adjusted=144.0 visual=144.0 repair=- candidates=- justify=deficit=16.0->16.0
@@ -79,6 +105,32 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 160.0x144.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='链' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='接' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 3-10 source='https:/' offsets=10 tier=SegmentBreak reason=Uax14BaseBoundary:LB13
+break-opportunity 10-11 source='/' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 11-19 source='example.' offsets=19 tier=SegmentBreak reason=Uax14BaseBoundary:LB29
+break-opportunity 19-23 source='com/' offsets=23 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 23-28 source='path/' offsets=28 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 28-31 source='to/' offsets=31 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 31-32 source='a' offsets=32 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 32-33 source='b' offsets=33 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 33-34 source='c' offsets=34 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 34-35 source='1' offsets=35 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 35-36 source='2' offsets=36 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 36-37 source='3' offsets=37 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 37-38 source='d' offsets=38 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 38-39 source='e' offsets=39 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 39-40 source='f' offsets=40 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 40-41 source='4' offsets=41 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 41-42 source='5' offsets=42 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 42-43 source='6' offsets=43 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 43-44 source='g' offsets=44 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 44-45 source='h' offsets=45 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 45-46 source='i' offsets=46 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 46-47 source='7' offsets=47 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 47-48 source='8' offsets=48 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
 tracking-eligibility 31-49 source='abc123def456ghi789' reason=LongMixedAlphaNumericIdentifier
 line[0] 0-10 natural=152.0 adjusted=152.0 visual=160.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@0+4.0,CjkInterChar@2+4.0
 line[1] 10-19 natural=144.0 adjusted=144.0 visual=144.0 repair=- candidates=- justify=deficit=16.0->16.0
@@ -154,6 +206,32 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 160.0x144.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='链' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='接' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 2-3 source=' ' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 3-10 source='https:/' offsets=10 tier=SegmentBreak reason=Uax14BaseBoundary:LB13
+break-opportunity 10-11 source='/' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 11-19 source='example.' offsets=19 tier=SegmentBreak reason=Uax14BaseBoundary:LB29
+break-opportunity 19-23 source='com/' offsets=23 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 23-28 source='path/' offsets=28 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 28-31 source='to/' offsets=31 tier=SegmentBreak reason=Uax14BaseBoundary:LB31
+break-opportunity 31-32 source='a' offsets=32 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 32-33 source='b' offsets=33 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 33-34 source='c' offsets=34 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 34-35 source='1' offsets=35 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 35-36 source='2' offsets=36 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 36-37 source='3' offsets=37 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 37-38 source='d' offsets=38 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 38-39 source='e' offsets=39 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 39-40 source='f' offsets=40 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 40-41 source='4' offsets=41 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 41-42 source='5' offsets=42 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 42-43 source='6' offsets=43 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 43-44 source='g' offsets=44 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 44-45 source='h' offsets=45 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 45-46 source='i' offsets=46 tier=SegmentBreak reason=Uax14BaseBoundary:LB23
+break-opportunity 46-47 source='7' offsets=47 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
+break-opportunity 47-48 source='8' offsets=48 tier=SegmentBreak reason=Uax14BaseBoundary:LB25
 tracking-eligibility 31-49 source='abc123def456ghi789' reason=LongMixedAlphaNumericIdentifier
 line[0] 0-10 natural=152.0 adjusted=152.0 visual=160.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@0+4.0,CjkInterChar@2+4.0
 line[1] 10-19 natural=144.0 adjusted=144.0 visual=144.0 repair=- candidates=- justify=deficit=16.0->16.0

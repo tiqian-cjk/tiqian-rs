@@ -4,6 +4,13 @@ maxWidth: 192.0
 == greedy ==
 size 192.0x24.0
 kinsoku measure=12.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:12字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 1-2 source='‘' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 2-8 source='that’s' offsets=8 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 8-9 source='’' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 9-10 source='中' offsets=10 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 10-11 source='’' offsets=11 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 11-12 source='，' offsets=12 tier=CLREQ reason=Uax14BaseBoundary:LB19a
 line[0] 0-13 natural=208.0 adjusted=192.0 visual=192.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=192.0 occupied=0.0,0.0,192.0,24.0
 cluster 0-1 '中' adv=16.0
@@ -43,6 +50,13 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 192.0x24.0
 kinsoku measure=12.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:12字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 1-2 source='‘' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 2-8 source='that’s' offsets=8 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 8-9 source='’' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 9-10 source='中' offsets=10 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 10-11 source='’' offsets=11 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 11-12 source='，' offsets=12 tier=CLREQ reason=Uax14BaseBoundary:LB19a
 line[0] 0-13 natural=208.0 adjusted=192.0 visual=192.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=192.0 occupied=0.0,0.0,192.0,24.0
 cluster 0-1 '中' adv=16.0
@@ -82,6 +96,13 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 192.0x24.0
 kinsoku measure=12.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:12字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 1-2 source='‘' offsets=2 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 2-8 source='that’s' offsets=8 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 8-9 source='’' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 9-10 source='中' offsets=10 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 10-11 source='’' offsets=11 tier=CLREQ reason=Uax14BaseBoundary:LB13
+break-opportunity 11-12 source='，' offsets=12 tier=CLREQ reason=Uax14BaseBoundary:LB19a
 line[0] 0-13 natural=208.0 adjusted=192.0 visual=192.0 repair=- candidates=- justify=-
 line-geometry[0] alignment=192.0 occupied=0.0,0.0,192.0,24.0
 cluster 0-1 '中' adv=16.0

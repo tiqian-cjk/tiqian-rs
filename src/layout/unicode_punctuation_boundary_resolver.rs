@@ -9,7 +9,7 @@ use super::super::core::layout_model::{
 use super::super::core::text::Text;
 use super::super::font::font_policy::FontRole;
 use super::super::linebreak::line_break::{
-    is_mandatory_break_code_point, is_zero_width_space_code_point,
+    is_mandatory_break_code_point, is_zero_width_space_code_point, BreakConstraint, BreakOpportunity, LineBreakAnalyzer,
 };
 use super::super::linebreak::unicode_punctuation_line_break::{
     UnicodePunctuationLineBreakClass, unicode_punctuation_line_break,
@@ -210,13 +210,26 @@ fn is_western_bracket(character: char) -> bool {
     )
 }
 
-/** `Uax14WesternPunctuationBoundary`：仅补足可裁剪 UAX #14 标点规则；数字、word、combining mark 和 script 规则继续由既有 pipeline 处理。 */
+/// 独立查询使用默认规则，布局复用已按语言和禁则档位解析的原文断点。
 pub fn resolve_unicode_punctuation_boundaries(
     text: &Text,
     clusters: &[Cluster],
     roles: &[FontRole],
     quote_pairs: &[QuotePair],
 ) -> UnicodePunctuationBoundaries {
+    let points = crate::linebreak::uax14::Uax14LineBreakAnalyzer { chinese: false, strict: false }.analyze(text);
+    resolve_with_source_breaks(text, clusters, roles, quote_pairs, &points)
+}
+
+pub(crate) fn resolve_with_source_breaks(
+    text: &Text,
+    clusters: &[Cluster],
+    roles: &[FontRole],
+    quote_pairs: &[QuotePair],
+    points: &[BreakOpportunity],
+) -> UnicodePunctuationBoundaries {
+    let constraint_at = |offset: ScalarOffset| points.get((offset.value() - 1) as usize)
+        .map_or(BreakConstraint::General, |point| point.constraint);
     let opens: HashSet<ScalarOffset> = quote_pairs.iter().map(|p| p.open_index).collect();
     let closes: HashSet<ScalarOffset> = quote_pairs.iter().map(|p| p.close_index).collect();
     let mut starts = HashSet::new();
@@ -244,22 +257,14 @@ pub fn resolve_unicode_punctuation_boundaries(
         let last_dir = quote_direction(text, last_offset, lc, last_class);
         let paired_close = closes.contains(&first_offset);
         let authored = follows_authored_boundary(text, first_offset);
-        let decimal = first_class == UnicodePunctuationLineBreakClass::InfixNumericSeparator
-            && decimal_mark_after_space(index, clusters, text);
+        let before = constraint_at(first_offset);
         let forbid_start = !authored
             && (paired_close
                 || matches!(
                     first_dir,
                     QuoteDirection::Final | QuoteDirection::Unresolved
                 )
-                || (!decimal
-                    && matches!(
-                        first_class,
-                        UnicodePunctuationLineBreakClass::ClosePunctuation
-                            | UnicodePunctuationLineBreakClass::CloseParenthesis
-                            | UnicodePunctuationLineBreakClass::Exclamation
-                            | UnicodePunctuationLineBreakClass::InfixNumericSeparator
-                    )));
+                || matches!(before, BreakConstraint::BeforeClosing | BreakConstraint::BeforeInfix));
         if forbid_start {
             starts.insert(index as i32);
             if let Some(prev) = previous_content_cluster(index, clusters, text) {
@@ -277,22 +282,23 @@ pub fn resolve_unicode_punctuation_boundaries(
                     QuoteDirection::Final | QuoteDirection::Unresolved
                 ) {
                     Uax14BoundaryRule::Lb19
+                } else if before == BreakConstraint::BeforeInfix {
+                    Uax14BoundaryRule::Lb15d
                 } else {
-                    rule_for_start(first_class)
+                    Uax14BoundaryRule::Lb13
                 }),
                 impossible_measure_fallback: None,
             });
         }
         let paired_open = opens.contains(&last_offset);
-        let forbid_end = paired_open
-            || matches!(
-                last_dir,
-                QuoteDirection::Initial | QuoteDirection::Unresolved
-            )
-            || last_class == UnicodePunctuationLineBreakClass::OpenPunctuation;
-        if forbid_end {
+        let opening_quote = paired_open || matches!(last_dir, QuoteDirection::Initial | QuoteDirection::Unresolved);
+        if !opening_quote && last_class != UnicodePunctuationLineBreakClass::OpenPunctuation {
+            continue;
+        }
+        let next = next_content_cluster(index, clusters, text);
+        if opening_quote || next.is_none_or(|i| constraint_at(clusters[i as usize].range.start()) == BreakConstraint::AfterOpening) {
             ends.insert(index as i32);
-            if let Some(next) = next_content_cluster(index, clusters, text) {
+            if let Some(next) = next {
                 ranges.push((index as i32, next));
             }
             decisions.push(ContextualKinsokuDecisionInfo {
@@ -307,6 +313,8 @@ pub fn resolve_unicode_punctuation_boundaries(
                     QuoteDirection::Initial | QuoteDirection::Unresolved
                 ) {
                     Uax14BoundaryRule::Lb19
+                } else if next.is_none() {
+                    Uax14BoundaryRule::TerminalOpening
                 } else {
                     Uax14BoundaryRule::Lb14
                 }),
@@ -369,12 +377,6 @@ fn latin_word(cp: i32) -> bool {
         || (0x30..=0x39).contains(&cp)
         || (0xc0..=0x24f).contains(&cp)
 }
-fn rule_for_start(c: UnicodePunctuationLineBreakClass) -> Uax14BoundaryRule {
-    match c {
-        UnicodePunctuationLineBreakClass::InfixNumericSeparator => Uax14BoundaryRule::Lb15d,
-        _ => Uax14BoundaryRule::Lb13,
-    }
-}
 fn cluster_text(text: &Text, c: &Cluster) -> Option<Text> {
     Some(text.slice_text(c.range))
 }
@@ -430,21 +432,4 @@ fn next_content_cluster(index: usize, clusters: &[Cluster], text: &Text) -> Opti
         }
     }
     None
-}
-fn decimal_mark_after_space(index: usize, clusters: &[Cluster], text: &Text) -> bool {
-    if index == 0 {
-        return false;
-    }
-    let Some(prev) = cluster_text(text, &clusters[index - 1]) else {
-        return false;
-    };
-    if prev.is_empty() || prev.chars().any(|c| !c.is_whitespace()) {
-        return false;
-    }
-    let current = cluster_text(text, &clusters[index]).unwrap_or_default();
-    let following = current.chars().nth(1).map(|c| c as i32).or_else(|| {
-        cluster_text(text, clusters.get(index + 1)?)
-            .and_then(|s| s.chars().next().map(|c| c as i32))
-    });
-    following.is_some_and(|c| (0x30..=0x39).contains(&c))
 }

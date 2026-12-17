@@ -44,7 +44,7 @@ fn ordinary_letters_are_outside_the_punctuation_subset() {
 
 #[test]
 fn test_unicode_punctuation_line_break() {
-    assert_eq!("17.0.0", unicode_punctuation_line_break::DATA_REVISION);
+    assert_eq!("18.0.0", unicode_punctuation_line_break::DATA_REVISION);
     assert!(!unicode_punctuation_line_break::DATA_SOURCE.is_empty());
     assert!(!unicode_punctuation_line_break::DATA_SHA256.is_empty());
 

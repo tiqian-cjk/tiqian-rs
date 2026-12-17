@@ -1,6 +1,6 @@
 // 对应 Kotlin 源文件：engine/src/commonMain/kotlin/org/tiqian/layout/ProgressiveBreakDecisions.kt
 
-use crate::common::{HashMap, HashSet};
+use crate::common::{Arc, HashMap, HashSet};
 use alloc::vec::Vec;
 
 use super::super::core::geometry::TextRange;
@@ -401,10 +401,11 @@ pub fn adjust_break_for_line_end(
     break_at: i32,
     line_start: i32,
     forbidden_line_end_clusters: &HashSet<i32>,
+    ranges: &UnbreakableRanges,
 ) -> i32 {
     let mut boundary = break_at;
     while boundary - 1 > line_start && forbidden_line_end_clusters.contains(&(boundary - 1)) {
-        boundary -= 1;
+        boundary = adjust_break_for_unbreakables(boundary - 1, line_start, ranges);
     }
     boundary
 }
@@ -460,60 +461,117 @@ pub enum ShrinkChannel {
     RawAdvance,
 }
 
-/// Kotlin `UnbreakableRanges`: indexed containment retains source-list priority.
+#[derive(Debug, Default)]
+pub(crate) struct BaseGroups {
+    pub ranges: Vec<IntRange>,
+    pub before_mandatory: HashSet<i32>,
+    pub before_spaces: HashSet<i32>,
+}
+
+/// 项目规则保留原始查询优先级，Unicode 基础区间按起点有序且互不重叠。
 #[derive(Clone, Debug, Default)]
 pub struct UnbreakableRanges {
+    base: Arc<BaseGroups>,
     ranges: Vec<IntRange>,
-    starts_sorted: Vec<i32>,
-    prefix_max_last: Vec<i32>,
+    project: Vec<IntRange>,
 }
 
 impl UnbreakableRanges {
     pub fn new(ranges: Vec<IntRange>) -> Self {
-        let mut by_start = ranges.clone();
-        by_start.sort_by_key(|range| range.first());
-        let starts_sorted = by_start.iter().map(|range| range.first()).collect();
-        let mut running = i32::MIN;
-        let prefix_max_last = by_start
-            .iter()
-            .map(|range| {
-                running = running.max(range.last());
-                running
-            })
-            .collect();
-        Self {
-            ranges,
-            starts_sorted,
-            prefix_max_last,
-        }
+        Self::with_base(ranges, Arc::default())
+    }
+
+    pub(crate) fn with_base(ranges: Vec<IntRange>, base: Arc<BaseGroups>) -> Self {
+        let mut project = ranges.clone();
+        project.sort_unstable_by_key(|range| range.first());
+        project.retain(|range| range.first() < range.last());
+        project.dedup_by(|next, prev| {
+            if next.first() > prev.last() {
+                return false;
+            }
+            *prev = IntRange::new(prev.first(), prev.last().max(next.last()));
+            true
+        });
+        Self { base, ranges, project }
     }
 
     pub fn contains_boundary(&self, candidate: i32) -> bool {
-        let index = self
-            .starts_sorted
-            .partition_point(|start| *start < candidate);
-        index > 0 && self.prefix_max_last[index - 1] >= candidate
+        self.across(candidate).is_some()
+    }
+
+    fn across(&self, candidate: i32) -> Option<IntRange> {
+        Self::lookup(&self.project, candidate).or_else(|| Self::lookup(&self.base.ranges, candidate))
+    }
+
+    fn lookup(ranges: &[IntRange], candidate: i32) -> Option<IntRange> {
+        let end = ranges.partition_point(|range| range.first() < candidate);
+        end.checked_sub(1).map(|i| ranges[i]).filter(|range| candidate <= range.last())
+    }
+
+    /// 两层保护区间可能交错，持续扩展到第一个合法边界。强制换行尾部由行修复单独处理。
+    pub(crate) fn group_end(&self, mut end: i32, line_end: i32) -> Option<i32> {
+        while end <= line_end {
+            if self.base.before_mandatory.contains(&(end + 1)) {
+                return Some(end);
+            }
+            let Some(group) = self.across(end + 1) else { return Some(end) };
+            end = group.last();
+        }
+        None
+    }
+
+    pub(crate) fn allows_hang_after(&self, index: i32, attachments: &[IntRange]) -> bool {
+        let next = index + 1;
+        !self.contains_boundary(next) || self.base.before_mandatory.contains(&next)
+            || attachments.iter().any(|run| {
+                (run.first() <= index && index < run.last())
+                    || (index == run.last() && self.base.before_spaces.contains(&next)
+                        && Self::lookup(&self.project, next).is_none())
+            })
     }
 
     pub fn containing_or_null(&self, candidate: i32) -> Option<IntRange> {
-        self.contains_boundary(candidate).then(|| {
-            self.ranges
-                .iter()
-                .copied()
-                .find(|range| candidate > range.first() && candidate <= range.last())
-                .expect("indexed unbreakable boundary must have a containing range")
-        })
+        self.ranges.iter().copied()
+            .find(|range| candidate > range.first() && candidate <= range.last())
+            .or_else(|| Self::lookup(&self.base.ranges, candidate))
     }
 
     pub fn containing_from_closed_start_or_null(&self, index: i32) -> Option<IntRange> {
-        let position = self.starts_sorted.partition_point(|start| *start <= index);
-        if position == 0 || self.prefix_max_last[position - 1] <= index {
-            return None;
-        }
-        self.ranges
-            .iter()
-            .copied()
-            .find(|range| range.contains(index) && range.last() > index)
+        self.containing_or_null(index.checked_add(1)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec;
+
+    #[test]
+    fn repair_and_retreat_follow_overlapping_groups() {
+        let base = BaseGroups { ranges: vec![IntRange::new(3, 5)], ..Default::default() };
+        let ranges = UnbreakableRanges::with_base(
+            vec![IntRange::new(5, 6), IntRange::new(4, 5)], Arc::new(base),
+        );
+        assert_eq!(adjust_break_for_unbreakables(6, 0, &ranges), 3);
+        assert_eq!(adjust_break_for_unbreakables(6, 3, &ranges), 4);
+        assert_eq!(ranges.group_end(3, 5), None);
+        assert_eq!(ranges.group_end(3, 6), Some(6));
+        assert!(!ranges.allows_hang_after(3, &[]));
+        assert_eq!(adjust_break_for_line_end(7, 0, &[6].into_iter().collect(), &ranges), 3);
+    }
+
+    #[test]
+    fn hanging_exception_requires_attachment_or_mandatory_suffix() {
+        let mut base = BaseGroups::default();
+        base.ranges.push(IntRange::new(1, 4));
+        base.before_spaces.insert(3);
+        base.before_mandatory.insert(4);
+        let ranges = UnbreakableRanges::with_base(Vec::new(), Arc::new(base));
+        assert!(!ranges.allows_hang_after(1, &[IntRange::new(0, 1)]));
+        assert!(ranges.allows_hang_after(1, &[IntRange::new(1, 2)]));
+        assert!(ranges.allows_hang_after(2, &[IntRange::new(1, 2)]));
+        assert!(ranges.allows_hang_after(3, &[]));
+        assert_eq!(ranges.group_end(3, 4), Some(3));
     }
 }
 
@@ -524,12 +582,15 @@ pub fn adjust_break_for_unbreakables(
 ) -> i32 {
     let mut candidate = break_at;
     loop {
-        let Some(containing) = unbreakable_ranges.containing_or_null(candidate) else {
+        let Some(containing) = unbreakable_ranges.across(candidate) else {
             return candidate;
         };
         let first = containing.first();
         if first <= line_start {
-            return break_at;
+            // 整组超宽时先放宽基础约束，尽量避免让右括号等标点落在行首。
+            return UnbreakableRanges::lookup(&unbreakable_ranges.project, break_at)
+                .filter(|group| group.first() > line_start)
+                .map_or(break_at, |group| group.first());
         }
         candidate = first;
     }

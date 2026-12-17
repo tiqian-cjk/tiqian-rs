@@ -166,6 +166,7 @@ pub struct WidthIndependentParagraphAnnotation {
     /// 三份 shaping 缓存只在 `base_shaping_stage` 中保存一份，避免同一数据被拥有两次。
     pub ruby_font_geometry_by_span: HashMap<RubySpan, RubyFontGeometry>,
     pub base_shaping_stage: ParagraphShapingStageResult,
+    source_breaks: [OnceBox<Vec<crate::linebreak::line_break::BreakOpportunity>>; 2],
     pub base_glyph_indexes: ShapedGlyphIndexes,
     /// 触发动态重塑的最小行宽阈值：仅当 `measure < 该阈值` 或存在 `rejected` 时才需重跑 `shape_paragraph`。
     pub(crate) dynamic_shaping_width_threshold: f32,
@@ -688,6 +689,7 @@ pub fn prepare_width_independent_annotation(
         inline_object_by_range,
         ruby_font_geometry_by_span: ruby_geometry,
         base_shaping_stage: base,
+        source_breaks: Default::default(),
         base_glyph_indexes,
         dynamic_shaping_width_threshold,
         bopomofo_shapes: (!bopomofo_shapes.is_empty()).then(|| Arc::new(bopomofo_shapes)),
@@ -1326,6 +1328,7 @@ fn build_shaped_prep(
         ruby_and_bopomofo_spread: ruby_spread,
         natural_inline_attachments: natural_attachments,
         boundary_memo: cache_boundaries.then(|| Arc::new(once_cell::race::OnceBox::new())),
+        base_groups: Default::default(),
         metric_memo: cache_boundaries.then(|| Arc::new(once_cell::race::OnceBox::new())),
     }
 }
@@ -1348,6 +1351,20 @@ fn finish_layout_prep(
     kinsoku_rule: ClreqKinsokuRule,
 ) -> ParagraphLayoutPrep {
     let font_size = input.text_style.font_size;
+    let strict = resolved_kinsoku.level == crate::clreq::clreq_profile::KinsokuLevel::Strict;
+    let slot = usize::from(strict);
+    let base_groups = shaped_prep.base_groups[slot].get_or_init(|| {
+        use crate::linebreak::{line_break::LineBreakAnalyzer, uax14::Uax14LineBreakAnalyzer};
+        use crate::core::east_asian_spacing::unicode_east_asian_spacing;
+        let points = annotation.source_breaks[slot].get_or_init(|| {
+            let chinese = unicode_east_asian_spacing::is_chinese_language_context(&input.text_style.locale);
+            alloc::boxed::Box::new(Uax14LineBreakAnalyzer { chinese, strict }.analyze(&annotation.text))
+        });
+        alloc::boxed::Box::new(super::line_break_planning_stage::project_source_breaks(
+            points, &shaped_prep, shaping_stage, &annotation.white_space_units, input.paragraph_style.white_space,
+            &annotation.text, &annotation.quote_pairs,
+        ))
+    }).clone();
     let natural = &shaped_prep.natural_clusters;
     let cluster_roles = &shaped_prep.cluster_roles;
     let inline_object_by_cluster_index = &shaped_prep.inline_object_by_cluster_index;
@@ -1591,7 +1608,9 @@ fn finish_layout_prep(
         sorted_font_resolutions: shaping_stage.sorted_font_resolutions.clone(),
         sorted_font_resolutions_source: Arc::as_ptr(&shaping_stage.segment_font_resolutions)
             as usize,
-        script_joins: shaping_stage.script_joins.clone(),
+        #[cfg(feature = "debug-info")]
+        break_opportunity_decisions: base_groups.decisions.clone(),
+        base_groups,
         hyphen_offsets: shaping_stage.hyphen_offsets.clone(),
         hyphen_advance: shaping_stage.hyphen_advance,
         hyphen_glyphs: shaping_stage.hyphen_glyphs.clone(),
@@ -1599,8 +1618,6 @@ fn finish_layout_prep(
         substitution_rollbacks: shaping_stage.substitution_rollbacks.clone(),
         #[cfg(feature = "debug-info")]
         substitutions: shaping_stage.substitutions.clone(),
-        #[cfg(feature = "debug-info")]
-        break_opportunity_decisions: shaping_stage.break_opportunity_decisions.clone(),
         emergency_tracking_eligibility_decisions: shaping_stage
             .emergency_tracking_eligibility_decisions
             .clone(),

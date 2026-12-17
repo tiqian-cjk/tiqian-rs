@@ -24,15 +24,15 @@ pub enum UnicodePunctuationLineBreakClass {
     Other,
 }
 
-/// layout layer 使用的 Unicode 17.0.0 标点属性，使可裁剪的 UAX #14 标点边界独立于字体选择。
+/// 与原文断行共用 Unicode 18.0.0 的 Line_Break 属性。
 #[allow(clippy::module_inception)]
 pub mod unicode_punctuation_line_break {
     use super::*;
 
-    pub const DATA_REVISION: &str = "17.0.0";
-    pub const DATA_SOURCE: &str = "https://www.unicode.org/Public/17.0.0/ucd/LineBreak.txt";
+    pub const DATA_REVISION: &str = "18.0.0";
+    pub const DATA_SOURCE: &str = "https://www.unicode.org/Public/18.0.0/ucd/LineBreak.txt";
     pub const DATA_SHA256: &str =
-        "e6a18fa91f8f6a6f8e534b1d3f128c21ada45bfe152eb6b1bcc5e15fd8ac92e6";
+        "ae8cf1970c73f3f1a12d77852df96c4b2b1723ca8b388e36bb5739250c6849de";
 
     pub fn class_of(character: char) -> UnicodePunctuationLineBreakClass {
         match CodePointMapData::<LineBreak>::new().get(character) {

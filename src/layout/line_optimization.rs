@@ -72,6 +72,7 @@ impl RepairReasonCode {
 /// 某个 repair 未采用时的具名原因。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RepairRejection {
+    GroupCrossesCurrentLine,
     InsufficientCapacity,
     NoRoomToCarry,
     CarryWouldSplitMourningSpan,
@@ -81,6 +82,7 @@ pub enum RepairRejection {
 impl RepairRejection {
     pub fn name(self) -> &'static str {
         match self {
+            Self::GroupCrossesCurrentLine => "group-crosses-current-line",
             Self::InsufficientCapacity => "insufficient-capacity",
             Self::NoRoomToCarry => "no-room-to-carry",
             Self::CarryWouldSplitMourningSpan => "carry-would-split-mourning-span",

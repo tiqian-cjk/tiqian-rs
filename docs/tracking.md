@@ -63,13 +63,13 @@ Unicode 数据源、缓存 API 和测试目录布局等实现差异，按实际�
 
 ```shell
 cargo test --all-targets
-cargo test -p tiqian-tests --test tiqian layout_fixture_golden_test
+cargo test -p tiqian-tests --test layout_fixture_golden_test
 git diff --check
 ```
 
-`crates/tiqian-tests/tests/fixture_layout/` 保存 Rust 本地 52 项 deterministic stub fixture 与每项完整 dump golden。测试入口同时检查 fixture ID 与 golden 文件名集合，新增或移植 fixture 时必须同步更新两者，避免清单漂移。
+`crates/tiqian-tests/tests/fixture_layout/` 保存 Rust 本地 57 项 deterministic stub fixture 与每项完整 dump golden。测试入口同时检查 fixture ID 与 golden 文件名集合，新增或移植 fixture 时必须同步更新两者，避免清单漂移。
 
-涉及 Unicode 属性源时，标准 Unicode 属性固定使用 `icu_properties` 2.3.x 的编译期 Unicode 17
+涉及 Unicode 属性源时，标准 Unicode 属性固定使用 `icu_properties` 2.4.x 的编译期 Unicode 18
 数据；emoji style variation base 集合和 UTR #59 `East_Asian_Spacing` 仍是 Rust 本地数据。
 
 ### 处理大跨度同步
@@ -118,15 +118,17 @@ git diff --check
 | --- | --- |
 | 上游仓库 | `tiqian` |
 | Rust 仓库 | 本仓库 |
-| 最近审计区间 | `246f36d581b6aed825884751be15e19bbd58fef5..bb2c6974a84f2f21340721edef0ff54ec2394bf9` |
-| Rust 基线 | `4fa03a30866ccf33772d4064758532bb831982af` |
-| 同步状态 | 四组性能候选均已评估，获选改动已实施并验证 |
-| 已跟进终点 | `246f36d581b6aed825884751be15e19bbd58fef5` |
+| 最近审计区间 | `246f36d581b6aed825884751be15e19bbd58fef5..2416abf5ef5de3679f35c26c3317cb24422465de` |
+| Rust 基线 | `ed1bb9ddff5be6fa97f4b906eb9cfe71db0f0f3a` |
+| 同步状态 | Unicode 18 字素、选词、塑造、断行与行修复已实施并验证 |
+| 已跟进终点 | `2416abf5ef5de3679f35c26c3317cb24422465de` |
 
 上游历史清洗后，PR #29 的合并提交由 `f8ba83d1` 对应到 `246f36d5`，两者的全仓文件快照相同。
-新终点是 `origin/main` 的祖先，但不在第一父提交链上；按提交查看同步范围时使用完整历史。
+`246f36d5` 是 `origin/main` 的祖先，但不在第一父提交链上；按提交查看同步范围时使用完整历史。
 
 ## 日志摘要
+
+- [2026-12-17 `246f36d5..2416abf5`](tracking/2026-12-17-246f36d5-2416abf5.md)：同步 ADR 0067 和 0026 修订。完成 Unicode 18 字素、选词、字体分类、跨文字塑造、UAX #14 断行及行修复。1482 项测试通过。
 
 - [2026-12-07 `246f36d5..bb2c6974`](tracking/2026-12-07-246f36d5-bb2c6974.md)：补齐自动间距切换回归；实施跨重排缓存、按需装饰查找、注音塑造缓存和按簇读取度量索引。四组性能候选均已评估，重排热路径每页累计申请减少约 41%，后续两项再减少约 1.00 MB。已跟进终点不变。
 

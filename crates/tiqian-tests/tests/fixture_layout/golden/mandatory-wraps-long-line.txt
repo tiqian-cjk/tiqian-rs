@@ -4,6 +4,18 @@ maxWidth: 64.0
 == greedy ==
 size 64.0x96.0
 kinsoku measure=4.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:4字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='中' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='文' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='中' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='文' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='中' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='文' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='中' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 10-11 source='\n' offsets=11 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 11-12 source='尾' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-4 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[1] 4-8 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[2] 8-11 natural=32.0 adjusted=32.0 visual=32.0 repair=- candidates=- justify=-
@@ -43,6 +55,18 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 64.0x96.0
 kinsoku measure=4.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:4字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='中' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='文' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='中' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='文' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='中' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='文' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='中' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 10-11 source='\n' offsets=11 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 11-12 source='尾' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-4 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[1] 4-8 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[2] 8-11 natural=32.0 adjusted=32.0 visual=32.0 repair=- candidates=- justify=-
@@ -82,6 +106,18 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 64.0x96.0
 kinsoku measure=4.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:4字→Basic+Hang
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='中' offsets=3 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 3-4 source='文' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='中' offsets=5 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 5-6 source='文' offsets=6 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 6-7 source='中' offsets=7 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 7-8 source='文' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='中' offsets=9 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 9-10 source='文' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB6
+break-opportunity 10-11 source='\n' offsets=11 tier=Authored reason=Uax14BaseBoundary:LB5
+break-opportunity 11-12 source='尾' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-4 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[1] 4-8 natural=64.0 adjusted=64.0 visual=64.0 repair=- candidates=- justify=-
 line[2] 8-11 natural=32.0 adjusted=32.0 visual=32.0 repair=- candidates=- justify=-

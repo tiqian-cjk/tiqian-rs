@@ -4,6 +4,31 @@ maxWidth: 320.0
 == greedy ==
 size 320.0x48.0
 kinsoku measure=20.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:20字→Basic
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='“' offsets=3 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 3-4 source='对' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='A' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 5-6 source='”' offsets=6 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 6-7 source='“' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 7-8 source='波' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='霸' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 9-10 source='”' offsets=10 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='；' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='中' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 12-13 source='文' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='“' offsets=14 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 14-15 source='欧' offsets=15 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 15-16 source='派' offsets=16 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 16-17 source='”' offsets=17 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 17-18 source='“' offsets=18 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 18-24 source='double' offsets=24 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 24-25 source='”' offsets=25 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 25-26 source='“' offsets=26 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 26-32 source='double' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 32-33 source=' ' offsets=33 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 33-36 source='may' offsets=36 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 36-37 source='”' offsets=37 tier=CLREQ reason=Uax14BaseBoundary:LB19a
 line[0] 0-17 natural=274.0 adjusted=250.0 visual=320.0 repair=CarryNext(ForbiddenAtLineEnd shrink=0.0) candidates=- justify=deficit=70.0->0.0 CjkLatinSpace@3+3.3,CjkInterChar@0+4.2,CjkInterChar@1+4.2,CjkInterChar@2+4.2,CjkInterChar@3+4.2,CjkInterChar@4+4.2,CjkInterChar@5+4.2,CjkInterChar@6+4.2,CjkInterChar@7+4.2,CjkInterChar@8+4.2,CjkInterChar@9+4.2,CjkInterChar@10+4.2,CjkInterChar@11+4.2,CjkInterChar@12+4.2,CjkInterChar@13+4.2,CjkInterChar@14+4.2,CjkInterChar@15+4.2
 line[1] 17-38 natural=328.0 adjusted=312.0 visual=312.0 repair=- candidates=- justify=-
 whitespace 32-33 kind=Space action=Preserve
@@ -103,6 +128,31 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 320.0x48.0
 kinsoku measure=20.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:20字→Basic
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='“' offsets=3 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 3-4 source='对' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='A' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 5-6 source='”' offsets=6 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 6-7 source='“' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 7-8 source='波' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='霸' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 9-10 source='”' offsets=10 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='；' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='中' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 12-13 source='文' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='“' offsets=14 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 14-15 source='欧' offsets=15 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 15-16 source='派' offsets=16 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 16-17 source='”' offsets=17 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 17-18 source='“' offsets=18 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 18-24 source='double' offsets=24 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 24-25 source='”' offsets=25 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 25-26 source='“' offsets=26 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 26-32 source='double' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 32-33 source=' ' offsets=33 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 33-36 source='may' offsets=36 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 36-37 source='”' offsets=37 tier=CLREQ reason=Uax14BaseBoundary:LB19a
 line[0] 0-17 natural=274.0 adjusted=250.0 visual=320.0 repair=CarryNext(ForbiddenAtLineEnd shrink=0.0) candidates=- justify=deficit=70.0->0.0 CjkLatinSpace@3+3.3,CjkInterChar@0+4.2,CjkInterChar@1+4.2,CjkInterChar@2+4.2,CjkInterChar@3+4.2,CjkInterChar@4+4.2,CjkInterChar@5+4.2,CjkInterChar@6+4.2,CjkInterChar@7+4.2,CjkInterChar@8+4.2,CjkInterChar@9+4.2,CjkInterChar@10+4.2,CjkInterChar@11+4.2,CjkInterChar@12+4.2,CjkInterChar@13+4.2,CjkInterChar@14+4.2,CjkInterChar@15+4.2
 line[1] 17-38 natural=328.0 adjusted=312.0 visual=312.0 repair=- candidates=- justify=-
 whitespace 32-33 kind=Space action=Preserve
@@ -202,6 +252,31 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 320.0x48.0
 kinsoku measure=20.0字 level=Basic hang=Disabled reason=MeasureAdaptiveKinsoku:20字→Basic
+break-opportunity 0-1 source='中' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='文' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='“' offsets=3 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 3-4 source='对' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 4-5 source='A' offsets=5 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 5-6 source='”' offsets=6 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 6-7 source='“' offsets=7 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 7-8 source='波' offsets=8 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 8-9 source='霸' offsets=9 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 9-10 source='”' offsets=10 tier=CLREQ reason=Uax14BaseBoundary:LB21
+break-opportunity 10-11 source='；' offsets=11 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 11-12 source='中' offsets=12 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 12-13 source='文' offsets=13 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 13-14 source='“' offsets=14 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 14-15 source='欧' offsets=15 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 15-16 source='派' offsets=16 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 16-17 source='”' offsets=17 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 17-18 source='“' offsets=18 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 18-24 source='double' offsets=24 tier=CLREQ reason=Uax14BaseBoundary:LB15b
+break-opportunity 24-25 source='”' offsets=25 tier=CLREQ reason=Uax14BaseBoundary:LB19a
+break-opportunity 25-26 source='“' offsets=26 tier=CLREQ reason=Uax14BaseBoundary:LB15a
+break-opportunity 26-32 source='double' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 32-33 source=' ' offsets=33 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 33-36 source='may' offsets=36 tier=CLREQ reason=Uax14BaseBoundary:LB19
+break-opportunity 36-37 source='”' offsets=37 tier=CLREQ reason=Uax14BaseBoundary:LB19a
 line[0] 0-17 natural=274.0 adjusted=250.0 visual=320.0 repair=- candidates=- justify=deficit=70.0->0.0 CjkLatinSpace@3+3.3,CjkInterChar@0+4.2,CjkInterChar@1+4.2,CjkInterChar@2+4.2,CjkInterChar@3+4.2,CjkInterChar@4+4.2,CjkInterChar@5+4.2,CjkInterChar@6+4.2,CjkInterChar@7+4.2,CjkInterChar@8+4.2,CjkInterChar@9+4.2,CjkInterChar@10+4.2,CjkInterChar@11+4.2,CjkInterChar@12+4.2,CjkInterChar@13+4.2,CjkInterChar@14+4.2,CjkInterChar@15+4.2
 line[1] 17-38 natural=328.0 adjusted=312.0 visual=312.0 repair=- candidates=- justify=-
 whitespace 32-33 kind=Space action=Preserve

@@ -4,6 +4,19 @@ maxWidth: 160.0
 == greedy ==
 size 160.0x72.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='请' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='运' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='行' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 3-4 source=' ' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 4-6 source='in' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-9 source='ter' offsets=9 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 9-11 source='na' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 11-15 source='tion' offsets=15 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 15-17 source='al' offsets=17 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 17-20 source='iza' offsets=20 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 20-24 source='tion' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 24-25 source=' ' offsets=25 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 25-26 source='命' offsets=26 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-9 hyphen=16.0 natural=136.0 adjusted=136.0 visual=144.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@0+2.7,CjkInterChar@1+2.7,CjkInterChar@3+2.7
 line[1] 9-17 hyphen=16.0 natural=128.0 adjusted=128.0 visual=128.0 repair=- candidates=- justify=deficit=16.0->16.0
 line[2] 17-27 natural=152.0 adjusted=152.0 visual=152.0 repair=- candidates=- justify=-
@@ -45,6 +58,19 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == lookahead ==
 size 160.0x72.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='请' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='运' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='行' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 3-4 source=' ' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 4-6 source='in' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-9 source='ter' offsets=9 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 9-11 source='na' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 11-15 source='tion' offsets=15 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 15-17 source='al' offsets=17 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 17-20 source='iza' offsets=20 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 20-24 source='tion' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 24-25 source=' ' offsets=25 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 25-26 source='命' offsets=26 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-9 hyphen=16.0 natural=136.0 adjusted=136.0 visual=144.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@0+2.7,CjkInterChar@1+2.7,CjkInterChar@3+2.7
 line[1] 9-17 hyphen=16.0 natural=128.0 adjusted=128.0 visual=128.0 repair=- candidates=- justify=deficit=16.0->16.0
 line[2] 17-27 natural=152.0 adjusted=152.0 visual=152.0 repair=- candidates=- justify=-
@@ -86,6 +112,19 @@ linespacing natural=16.0 requested=- resolved=24.0 floor=0.0 applied=false reaso
 == paragraph-dp ==
 size 160.0x72.0
 kinsoku measure=10.0字 level=Basic hang=PauseStops reason=MeasureAdaptiveKinsoku:10字→Basic+Hang
+break-opportunity 0-1 source='请' offsets=1 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 1-2 source='运' offsets=2 tier=Allowed reason=Uax14BaseBoundary:LB31
+break-opportunity 2-3 source='行' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 3-4 source=' ' offsets=4 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 4-6 source='in' offsets=6 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 6-9 source='ter' offsets=9 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 9-11 source='na' offsets=11 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 11-15 source='tion' offsets=15 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 15-17 source='al' offsets=17 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 17-20 source='iza' offsets=20 tier=SegmentBreak reason=Uax14BaseBoundary:LB28
+break-opportunity 20-24 source='tion' offsets= tier=Forbidden reason=Uax14BaseBoundary:LB7
+break-opportunity 24-25 source=' ' offsets=25 tier=Allowed reason=Uax14BaseBoundary:LB18
+break-opportunity 25-26 source='命' offsets=26 tier=Allowed reason=Uax14BaseBoundary:LB31
 line[0] 0-9 hyphen=16.0 natural=136.0 adjusted=136.0 visual=144.0 repair=- candidates=- justify=deficit=8.0->0.0 CjkInterChar@0+2.7,CjkInterChar@1+2.7,CjkInterChar@3+2.7
 line[1] 9-17 hyphen=16.0 natural=128.0 adjusted=128.0 visual=128.0 repair=- candidates=- justify=deficit=16.0->16.0
 line[2] 17-27 natural=152.0 adjusted=152.0 visual=152.0 repair=- candidates=- justify=-
