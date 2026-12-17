@@ -73,10 +73,36 @@ fn band_edges_and_gaps_exercise_every_representable_range_arm() {
 }
 
 #[test]
-fn emoji_modifiers_only_attach_to_bases() {
+fn unicode_18_grapheme_break_conformance() {
+    let mut cases = 0;
+    for line in include_str!("grapheme-break-test.txt").lines() {
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        let mut text = String::new();
+        let mut expected = Vec::new();
+        let mut offset = 0;
+        for token in line.split_whitespace() {
+            match token {
+                "÷" => expected.push(offset),
+                "×" => (),
+                hex => {
+                    text.push(char::from_u32(u32::from_str_radix(hex, 16).unwrap()).unwrap());
+                    offset += 1;
+                }
+            }
+        }
+        assert_eq!(expected, boundaries(&text), "{line}");
+        cases += 1;
+    }
+    assert_eq!(cases, 853);
+}
+
+#[test]
+fn emoji_modifiers_follow_extend_rules() {
     assert_eq!(vec![0, 2], boundaries("👍🏻"));
     assert_eq!(vec![0, 3], boundaries("👍🏻\u{FE0F}"));
-    assert_eq!(vec![0, 1, 2], boundaries("a🏻"));
+    assert_eq!(vec![0, 2], boundaries("a🏻"));
     assert_eq!(vec![0, 1], boundaries("👍"));
 }
 
