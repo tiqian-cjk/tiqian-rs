@@ -362,6 +362,43 @@ impl Hyphenator for MachineHyphenator {
 static MACHINE_HYPHENATOR: MachineHyphenator = MachineHyphenator;
 
 #[test]
+fn unicode_cuts_never_split_a_grapheme_or_accept_invalid_hyphenation() {
+    struct BadPoints;
+    impl Hyphenator for BadPoints {
+        fn hyphenate(&self, _: &Text) -> Vec<i32> { vec![-1, 0, 2, 4, 5] }
+    }
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+        .hyphenator(&BadPoints).build();
+    for text in ["a-\u{0301}b", "a.\u{0301}b", "ab\u{0301}c", "abcd"] {
+        for technical in [true, false] {
+            let spans = if technical { vec![LineBreakSpan {
+                range: text_range(0, 4), policy: LineBreakPolicy::ProgressiveTechnical,
+            }] } else { Vec::new() };
+            let input = LayoutInput::builder(
+                TiqianTextContent::builder(Text::from(text)).line_break_spans(spans).build(),
+                LayoutConstraints::with_defaults(20.),
+            ).build();
+            let result = engine.layout(input);
+            let valid = |i: i32| (1..4).contains(&i) && (text == "abcd" || i != 2);
+            for d in &result.debug.break_opportunity_decisions {
+                assert!(d.break_offsets.iter().all(|i| valid(i.value()) ||
+                    (d.tier == Some(ProgressiveBreakTier::WholeToken) && *i == d.range.start())), "{text:?}: {d:?}");
+            }
+            assert!(result.clusters.windows(2).all(|p| valid(p[1].range.start().value())), "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn only_uppercase_latin_words_are_abbreviations() {
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    for (word, lines) in [("é", 4), ("\u{1DF00}", 4), ("É", 1), ("N", 1)] {
+        let input = LayoutInput::builder(TiqianTextContent::new(Text::from(word.repeat(4).as_str())), LayoutConstraints::with_defaults(20.)).build();
+        assert_eq!(engine.layout(input).lines.len(), lines, "{word}");
+    }
+}
+
+#[test]
 fn progressive_technical_span_breaks_and_tiers() {
     let text = "Machine2Machine /v2.0_alpha=beta&gamma supercalifragilisticexpialidocious short";
     let span = text_range(0, Text::from(text).scalar_len().value());

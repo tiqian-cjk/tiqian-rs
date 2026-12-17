@@ -146,11 +146,7 @@ impl FontRoleClassifier for CjkFontRoleClassifier {
     }
 }
 
-fn east_asian(script: Script) -> bool {
-    matches!(script, Script::Bopomofo | Script::Han | Script::Hangul | Script::Hiragana
-        | Script::Jurchen | Script::Katakana | Script::KhitanSmallScript | Script::Nushu
-        | Script::Seal | Script::Tangut)
-}
+use crate::core::unicode_script_evidence::is_east_asian_script;
 
 // ADR 0067 按整种文字划分方向，数字和标记沿用所属文字的方向。
 pub(crate) fn right_to_left(script: Script) -> bool {
@@ -169,13 +165,13 @@ pub(crate) fn right_to_left(script: Script) -> bool {
 fn script_role(cp: i32) -> FontRole {
     let Some(ch) = char::from_u32(cp as u32) else { return FontRole::Unknown };
     let script = CodePointMapData::<Script>::new().get(ch);
-    if east_asian(script) {
+    if is_east_asian_script(script) {
         return FontRole::CjkText;
     }
     if crate::core::unicode_word_character::unicode_word_character::contains(ch) {
         if matches!(CodePointMapData::<EastAsianWidth>::new().get(ch), EastAsianWidth::Fullwidth | EastAsianWidth::Wide)
             || (matches!(script, Script::Common | Script::Inherited)
-                && ScriptWithExtensions::new().get_script_extensions_val(ch).iter().any(east_asian))
+                && ScriptWithExtensions::new().get_script_extensions_val(ch).iter().any(is_east_asian_script))
         {
             return FontRole::CjkText;
         }

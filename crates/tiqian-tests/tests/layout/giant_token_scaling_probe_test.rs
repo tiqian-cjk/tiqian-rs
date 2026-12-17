@@ -57,6 +57,27 @@ fn giant_token_layout_stays_far_below_the_quadratic_ceiling() {
 }
 
 #[test]
+fn measure_unicode_sync_scaling() {
+    if std::env::var("TIQIAN_RUN_EXPERIMENTS").as_deref() != Ok("1") { return; }
+    for unit in ["aaBb", "aΩ", "中\u{2060}", "a.\u{301}b", "ab/012345678901234567890123456789/"] {
+        for n in [2000, 4000, 8000, 16000] {
+            let text = unit.repeat(n / unit.chars().count());
+            let input = LayoutInput::builder(TiqianTextContent::new(Text::from(text.as_str())), LayoutConstraints::with_defaults(480.)).build();
+            let mut times = [0.; 3];
+            for t in &mut times {
+                let mut engine = engine(false);
+                let start = Instant::now();
+                let result = engine.layout(input.clone());
+                *t = start.elapsed().as_secs_f64() * 1000.;
+                std::hint::black_box(result);
+            }
+            times.sort_by(f64::total_cmp);
+            println!("cold {unit:?} {} {:.3} ms", text.chars().count(), times[1]);
+        }
+    }
+}
+
+#[test]
 fn measure_giant_token_scaling_matrix() {
     if std::env::var("TIQIAN_RUN_EXPERIMENTS").as_deref() != Ok("1") {
         println!("GiantTokenScalingProbe: set TIQIAN_RUN_EXPERIMENTS=1 to run the matrix.");

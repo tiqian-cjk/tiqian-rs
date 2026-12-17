@@ -28,7 +28,8 @@ use crate::common::{Arc, HashMap, HashSet};
 #[cfg(feature = "debug-info")]
 use alloc::format;
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
-use icu_properties::{CodePointMapData, props::GeneralCategory};
+use icu_properties::{CodePointMapData, props::{GeneralCategory, LineBreak, Script}};
+use crate::core::unicode_word_character::unicode_word_character;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParagraphShapingStageResult {
@@ -246,6 +247,7 @@ pub fn shape_paragraph(
     #[cfg(feature = "debug-info")]
     let mut decisions = Vec::new();
     let mut emergency = Vec::new();
+    let mut recorded_technical_spans = HashSet::new();
     let mut progressive: HashMap<ScalarOffset, ProgressiveBreakOpportunity> = HashMap::new();
     let mut progressive_span_advance_cache: HashMap<TextRange, f32> = HashMap::new();
     let mut segment_breaks = HashSet::new();
@@ -308,14 +310,20 @@ pub fn shape_paragraph(
             if let Some(bounds) = &graphemes {
                 script_cuts.retain(|cut| bounds.binary_search(cut).is_ok());
             }
-            let all_letters = latin && !non_latin && word.chars().all(char::is_alphabetic);
-            let all_caps =
-                all_letters && word_length >= 2 && word.chars().all(|c| !c.is_lowercase());
+            let valid_cut = |offset: &ScalarOffset| {
+                *offset > segment.start() && *offset < segment.end()
+                    && graphemes.as_ref().is_none_or(|bounds| bounds.binary_search(offset).is_ok())
+            };
+            let all_letters = latin && !non_latin && word.chars().all(is_latin_letter);
+            let all_caps = all_letters && word_length >= 2 && word.chars().all(|ch| {
+                CodePointMapData::<GeneralCategory>::new().get(ch) == GeneralCategory::UppercaseLetter
+            });
             let abbreviation = all_caps && word_length < LATIN_OPAQUE_TOKEN_MIN_LENGTH;
-            let camel = all_letters
-                && !all_caps
-                && !abbreviation
-                && word.chars().skip(1).any(char::is_uppercase);
+            let camel_cuts = if all_letters && !all_caps && word.chars().skip(1).any(char::is_uppercase) {
+                camel_case_cuts(text, segment)
+            } else { Vec::new() };
+            let camel = !camel_cuts.is_empty();
+            let lexical = all_letters || (latin && word_with_edge_punctuation(&word));
             // 按文字分别测量，断词仍以整个词的宽度为准。
             let mut token_advance = 0.0;
             let mut start = segment.start();
@@ -327,7 +335,7 @@ pub fn shape_paragraph(
             if !script_cuts.is_empty() {
                 mixed_word_width = mixed_word_width.max(token_advance);
             }
-            let strong = if latin {
+            let strong = if latin && (!lexical || all_letters) {
                 strong_non_lexical_reason(&word)
             } else {
                 None
@@ -342,7 +350,8 @@ pub fn shape_paragraph(
             } else {
                 Vec::new()
             };
-            syllable.sort();
+            syllable.retain(|&i| i > 0 && i < word_length && valid_cut(&(segment.start() + i)));
+            syllable.sort_unstable();
             syllable.dedup();
             let longest = syllable_bounds(&syllable, word_length)
                 .windows(2)
@@ -353,17 +362,19 @@ pub fn shape_paragraph(
                 all_letters && !abbreviation && !camel && longest >= LATIN_OPAQUE_TOKEN_MIN_LENGTH;
             let long_opaque = strong.is_some()
                 || long_letters
-                || (latin && !non_latin && !all_letters && word_length >= LATIN_OPAQUE_TOKEN_MIN_LENGTH);
-            let structural = if progressive_span.is_some() && latin {
+                || (latin && !lexical && word_length >= LATIN_OPAQUE_TOKEN_MIN_LENGTH);
+            let mut structural = if progressive_span.is_some() && latin {
                 progressive_structural_cuts(text, segment)
             } else {
                 Vec::new()
             };
-            let technical_syllable = if progressive_span.is_some() && latin {
+            structural.retain(valid_cut);
+            let mut technical_syllable = if progressive_span.is_some() && latin {
                 technical_syllable_cuts(text, segment, &structural, hyphenator)
             } else {
                 Vec::new()
             };
+            technical_syllable.retain(valid_cut);
             let technical_emergency = if let Some(span) = progressive_span.filter(|_| latin) {
                 let rejected = rejected_technical_tiers_by_span
                     .get(&span.range)
@@ -514,11 +525,7 @@ pub fn shape_paragraph(
                             }
                             None => EmergencyTrackingReason::ProgressiveTechnicalSpan,
                         };
-                    if !emergency.iter().any(
-                        |decision: &EmergencyTrackingEligibilityDecisionInfo| {
-                            decision.range == span.range && decision.reason == reason
-                        },
-                    ) {
+                    if recorded_technical_spans.insert(span.range) {
                         emergency.push(EmergencyTrackingEligibilityDecisionInfo {
                             range: span.range,
                             #[cfg(feature = "debug-info")]
@@ -544,7 +551,7 @@ pub fn shape_paragraph(
                 ]
                 .concat()
             } else if camel {
-                camel_case_cuts(text, segment)
+                camel_cuts
             } else if !all_letters {
                 latin_separator_cuts(&word, segment, token_advance, measure, long_opaque)
             } else {
@@ -566,10 +573,8 @@ pub fn shape_paragraph(
                     ));
                 }
             }
-            if let Some(bounds) = &graphemes {
-                clean.retain(|cut| bounds.binary_search(cut).is_ok());
-            }
-            let hyphen = if progressive_span.is_none()
+            clean.retain(valid_cut);
+            let mut hyphen = if progressive_span.is_none()
                 && all_letters
                 && !abbreviation
                 && !camel
@@ -581,6 +586,7 @@ pub fn shape_paragraph(
             } else {
                 Vec::new()
             };
+            hyphen.retain(valid_cut);
             let opaque = if progressive_span.is_none() && non_latin && token_advance > measure {
                 graphemes.iter().flatten().copied()
                     .filter(|&offset| offset > segment.start() && offset < segment.end()).collect()
@@ -607,27 +613,22 @@ pub fn shape_paragraph(
                 clean_bounds.push(segment.end());
                 clean_bounds.sort();
                 clean_bounds.dedup();
+                let mut interior = opaque.iter().copied().peekable();
                 for pair in clean_bounds.windows(2) {
-                    if opaque
-                        .iter()
-                        .any(|offset| *offset > pair[0] && *offset < pair[1])
-                    {
+                    while interior.peek().is_some_and(|&offset| offset <= pair[0]) {
+                        interior.next();
+                    }
+                    if interior.peek().is_some_and(|&offset| offset < pair[1]) {
                         let piece = text.slice_text(TextRange::new(pair[0], pair[1]));
                         if let Some(reason) = strong_non_lexical_reason(&piece) {
                             let range = TextRange::new(pair[0], pair[1]);
                             let reason = EmergencyTrackingReason::StrongNonLexical(reason);
-                            if !emergency.iter().any(
-                                |decision: &EmergencyTrackingEligibilityDecisionInfo| {
-                                    decision.range == range && decision.reason == reason
-                                },
-                            ) {
-                                emergency.push(EmergencyTrackingEligibilityDecisionInfo {
-                                    range,
-                                    #[cfg(feature = "debug-info")]
-                                    source_text: piece,
-                                    reason,
-                                });
-                            }
+                            emergency.push(EmergencyTrackingEligibilityDecisionInfo {
+                                range,
+                                #[cfg(feature = "debug-info")]
+                                source_text: piece,
+                                reason,
+                            });
                         }
                     }
                 }
@@ -906,6 +907,9 @@ fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> Vec<TextRange> {
     {
         end += 1
     }
+    if end > range.start() && end < range.end() && text.char_at_or_none(end).is_some_and(|c| !c.is_ascii()) {
+        end = source_grapheme_boundaries(text, TextRange::new(end - 1, range.end()))[1];
+    }
     if end > range.start() && end < range.end() {
         vec![
             TextRange::new(range.start(), end),
@@ -1003,18 +1007,9 @@ fn camel_case_cuts(text: &Text, range: TextRange) -> Vec<ScalarOffset> {
     bounds.push(0);
     bounds.extend(humps.iter().copied());
     bounds.push(chars.len());
-    humps
-        .into_iter()
-        .filter(|hump| {
-            hump - bounds
-                .iter()
-                .copied()
-                .rfind(|bound| *bound < *hump)
-                .unwrap()
-                >= 2
-                && bounds.iter().copied().find(|bound| *bound > *hump).unwrap() - hump >= 2
-        })
-        .map(|hump| range.start() + chars[hump].0.value())
+    bounds.windows(3)
+        .filter(|w| w[1] - w[0] >= 2 && w[2] - w[1] >= 2)
+        .map(|w| range.start() + chars[w[1]].0.value())
         .collect()
 }
 fn progressive_structural_cuts(text: &Text, range: TextRange) -> Vec<ScalarOffset> {
@@ -1077,8 +1072,7 @@ fn technical_syllable_cuts(
             }
         }
     }
-    out.retain(|x| !structural.contains(x));
-    out.sort();
+    out.sort_unstable();
     out.dedup();
     out
 }
@@ -1251,11 +1245,35 @@ fn bibliographic_numeric_locator_break_offsets(text: &Text) -> Vec<i32> {
     }
     vec![open as i32, (colon + 1) as i32]
 }
+fn is_latin_letter(ch: char) -> bool {
+    if ch.is_ascii() { return ch.is_ascii_alphabetic(); }
+    CodePointMapData::<Script>::new().get(ch) == Script::Latin
+        && unicode_word_character::contains(ch) && !unicode_word_character::is_number(ch)
+}
+
+/// 词首尾允许标点，词中间的分隔符仍按技术字符串处理。
+fn word_with_edge_punctuation(word: &Text) -> bool {
+    let mut seen = false;
+    let mut trailing = false;
+    for ch in word.chars() {
+        if unicode_word_character::contains(ch) && !unicode_word_character::is_number(ch) {
+            if trailing { return false; }
+            seen = true;
+        } else if matches!(CodePointMapData::<LineBreak>::new().get(ch),
+            LineBreak::OP | LineBreak::QU | LineBreak::CL | LineBreak::CP | LineBreak::EX | LineBreak::IS) {
+            trailing = seen;
+        } else {
+            return false;
+        }
+    }
+    seen
+}
+
 fn strong_non_lexical_reason(text: &Text) -> Option<StrongNonLexicalReason> {
-    let chars: Vec<_> = text.chars().collect();
     if (text.scalar_len().value() as usize) < EMERGENCY_TRACKING_TOKEN_MIN_LENGTH {
         return None;
     }
+    let chars: Vec<_> = text.chars().collect();
     if chars.iter().all(|c| c.is_alphabetic())
         && chars
             .iter()
