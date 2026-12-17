@@ -29,6 +29,12 @@ fn request_uses_source_script_even_when_display_text_changes() {
     for (source, role, expected) in [
         ("한", FontRole::CjkText, "Hang"),
         ("中", FontRole::CjkText, "Hani"),
+        ("ひらがな", FontRole::CjkText, "Hira"),
+        ("カタカナ", FontRole::CjkText, "Kana"),
+        ("\u{0301}한", FontRole::CjkText, "Hang"),
+        ("\u{200D}カ", FontRole::CjkText, "Kana"),
+        ("\u{0301}。", FontRole::CjkPunctuation, "Hani"),
+        ("。", FontRole::CjkPunctuation, "Hani"),
         ("50%Привет", FontRole::WesternText, "Cyrl"),
         ("नमस्ते", FontRole::WesternText, "Deva"),
         ("50%", FontRole::WesternText, "Latn"),

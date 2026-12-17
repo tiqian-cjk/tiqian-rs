@@ -21,13 +21,14 @@ pub(crate) fn specific_script(ch: char) -> Option<Script> {
 }
 
 pub(crate) fn shaping_script(source: &Text, role: FontRole) -> Option<&'static str> {
-    match role {
-        FontRole::CjkText if source.chars().next().and_then(specific_script) == Some(Script::Hangul) => Some("Hang"),
-        FontRole::CjkText | FontRole::CjkPunctuation => Some("Hani"),
-        FontRole::WesternText => PropertyNamesShort::<Script>::new()
-            .get(source.chars().find_map(specific_script).unwrap_or(Script::Latin)),
-        _ => None,
-    }
+    let fallback = match role {
+        FontRole::WesternText => "Latn",
+        FontRole::CjkText | FontRole::CjkPunctuation => "Hani",
+        _ => return None,
+    };
+    Some(source.chars().find_map(specific_script)
+        .and_then(|script| PropertyNamesShort::<Script>::new().get(script))
+        .unwrap_or(fallback))
 }
 
 /// 缺少 face evidence 的 display substitution 所使用的跨模块 capability contract。
