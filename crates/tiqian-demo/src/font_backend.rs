@@ -4,8 +4,7 @@ use skrifa::outline::pen::ControlBoundsPen;
 use tiqian::common::{HashMap, HashSet};
 
 use harfrust::{
-    Direction, Feature, FontRef as HarfBuzzFontRef, Language, Script, ShapePlan, ShaperData,
-    ShaperInstance, Tag, UnicodeBuffer,
+    Buffer, Direction, Feature, Font as HarfBuzzFont, Language, Script, ShapePlan, ShaperFont, Tag,
 };
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef as SkrifaFontRef, GlyphId, MetadataProvider};
@@ -58,10 +57,10 @@ struct DemoFontFace {
     units_per_em: u32,
     metrics: TableMetrics,
     weight_axis: Option<WeightAxis>,
-    /// 复用 harfrust 的 OpenType 表缓存，避免每次 shaping 重解析整本字体的 GSUB/GPOS。
-    shaper_data: Arc<ShaperData>,
-    /// 按字重位模式缓存变体实例，避免重复计算变体轴坐标。
-    shaper_instances: Arc<RwLock<HashMap<u32, Arc<ShaperInstance>>>>,
+    /// 基础字体实例，持有 harfrust 共享的 OpenType 表布局缓存，避免每次 shaping 重解析 GSUB/GPOS。
+    font: HarfBuzzFont,
+    /// 按字重位模式缓存变体字体实例，共享基础字体的表布局缓存并避免重复计算变体轴坐标。
+    varied_fonts: Arc<RwLock<HashMap<u32, HarfBuzzFont>>>,
     /// 按 `(glyph_id, weight_bits)` 缓存未缩放的字形边界，命中时直接按 `scale` 缩放。
     unscaled_bounds_cache: Arc<RwLock<HashMap<(u32, u32), Option<Rect>>>>,
     /// 按 `(weight_bits, direction, script, locale, features)` 缓存编译后的 `ShapePlan`。
@@ -74,7 +73,7 @@ struct DemoFontFace {
 struct ShapePlanKey {
     weight_bits: u32,
     direction: Direction,
-    script: Script,
+    script: Option<Script>,
     locale: String,
     features: Vec<String>,
 }
@@ -131,8 +130,8 @@ impl DemoFontCatalog {
         for face in self.faces.values() {
             SkrifaFontRef::new(face.bytes)
                 .map_err(|_| format!("font validation failed: {}", face.family))?;
-            HarfBuzzFontRef::new(face.bytes)
-                .map_err(|_| format!("font validation failed: {}", face.family))?;
+            HarfBuzzFont::new(face.bytes, 0)
+                .ok_or_else(|| format!("font validation failed: {}", face.family))?;
             face.weight_for(400)?;
         }
         Ok(())
@@ -265,9 +264,8 @@ impl DemoFontCatalog {
 impl DemoFontFace {
     fn load(key: &'static str, family: &'static str, bytes: &'static [u8]) -> Result<Self, String> {
         SkrifaFontRef::new(bytes).map_err(|_| format!("font decode failed: {family}"))?;
-        let hb_font =
-            HarfBuzzFontRef::new(bytes).map_err(|_| format!("font decode failed: {family}"))?;
-        let shaper_data = Arc::new(ShaperData::new(&hb_font));
+        let font =
+            HarfBuzzFont::new(bytes, 0).ok_or_else(|| format!("font decode failed: {family}"))?;
         let units_per_em = units_per_em(bytes)
             .ok_or_else(|| format!("font has no valid units-per-em: {family}"))?;
         let metrics = table_metrics(bytes)
@@ -280,34 +278,34 @@ impl DemoFontFace {
             units_per_em,
             metrics,
             weight_axis: weight_axis(bytes),
-            shaper_data,
-            shaper_instances: Arc::new(RwLock::new(HashMap::new())),
+            font,
+            varied_fonts: Arc::new(RwLock::new(HashMap::new())),
             unscaled_bounds_cache: Arc::new(RwLock::new(HashMap::new())),
             shape_plans: Arc::new(RwLock::new(Vec::new())),
             face_ids: Arc::new(RwLock::new(Vec::new())),
         })
     }
 
-    /// 获取或按字重构建缓存的 `ShaperInstance`。
-    fn shaper_instance(&self, font: &HarfBuzzFontRef<'_>, weight: f32) -> Option<Arc<ShaperInstance>> {
-        self.weight_axis?;
+    /// 获取或按字重构建缓存的变体字体实例。
+    fn font_for_weight(&self, weight: f32) -> HarfBuzzFont {
+        if self.weight_axis.is_none() {
+            return self.font.clone();
+        }
         let key = weight.to_bits();
-        if let Ok(cache) = self.shaper_instances.read()
-            && let Some(instance) = cache.get(&key)
+        if let Ok(cache) = self.varied_fonts.read()
+            && let Some(font) = cache.get(&key)
         {
-            return Some(Arc::clone(instance));
+            return font.clone();
         }
-        let instance = Arc::new(ShaperInstance::from_variations(
-            font,
-            [harfrust::Variation {
-                tag: Tag::new(b"wght"),
-                value: weight,
-            }],
-        ));
-        if let Ok(mut cache) = self.shaper_instances.write() {
-            return Some(Arc::clone(cache.entry(key).or_insert(instance)));
+        let font = self
+            .font
+            .instance_builder()
+            .variations([("wght", weight)])
+            .build();
+        if let Ok(mut cache) = self.varied_fonts.write() {
+            return cache.entry(key).or_insert(font).clone();
         }
-        Some(instance)
+        font
     }
 
     fn weight_for(&self, requested: i32) -> Result<f32, String> {
@@ -354,10 +352,10 @@ impl DemoFontFace {
     /// 获取或构建缓存的 `ShapePlan`，避免每次 shaping 重新编译 OpenType feature map。
     fn shape_plan(
         &self,
-        shaper: &harfrust::Shaper<'_>,
+        font: &HarfBuzzFont,
         weight: f32,
         direction: Direction,
-        script: Script,
+        script: Option<Script>,
         locale: &str,
         language: &Language,
         features: &[String],
@@ -376,9 +374,9 @@ impl DemoFontFace {
             return Arc::clone(plan);
         }
         let plan = Arc::new(ShapePlan::new(
-            shaper,
+            font,
             direction,
-            Some(script),
+            script,
             Some(language),
             feature_values,
         ));
@@ -447,31 +445,20 @@ impl DemoFontFace {
         let weight = self
             .weight_for(input.style.font_weight)
             .unwrap_or_else(|error| panic!("paragraph-demo shaping failed: {error}"));
-        let font = HarfBuzzFontRef::new(self.bytes).unwrap_or_else(|_| {
-            panic!(
-                "paragraph-demo shaping failed: {} cannot decode",
-                self.family
-            )
-        });
-        let instance = self.shaper_instance(&font, weight);
-        let shaper = self
-            .shaper_data
-            .shaper(&font)
-            .instance(instance.as_deref())
-            .build();
-        let mut buffer = UnicodeBuffer::new();
+        let font = self.font_for_weight(weight);
+        let mut buffer = Buffer::new();
         buffer.push_str(input.display_text.as_str());
         buffer.guess_segment_properties();
         buffer.set_direction(Direction::LeftToRight);
         if let Some(script) = input.script.and_then(|tag| tag.parse().ok()) {
-            buffer.set_script(script);
+            buffer.set_script(Some(script));
         }
         let language: Language = input
             .style
             .locale
             .parse()
             .unwrap_or_else(|_| "c".parse().unwrap());
-        buffer.set_language(language.clone());
+        buffer.set_language(Some(language.clone()));
         let direction = buffer.direction();
         let script = buffer.script();
         let feature_values: Vec<_> = features
@@ -479,7 +466,7 @@ impl DemoFontFace {
             .map(|feature| Feature::new(Tag::new(&tag_bytes(feature)), feature_value(feature), ..))
             .collect();
         let plan = self.shape_plan(
-            &shaper,
+            &font,
             weight,
             direction,
             script,
@@ -488,16 +475,19 @@ impl DemoFontFace {
             features,
             &feature_values,
         );
-        let output = shaper.shape(
-            buffer,
+        let shaper_font = ShaperFont::new(&font);
+        harfrust::shape(
+            &shaper_font,
+            &mut buffer,
             harfrust::ShapeOptions::new()
                 .plan(Some(&plan))
                 .features(&feature_values),
-        );
+        )
+        .unwrap_or_else(|error| panic!("paragraph-demo shaping failed: {}: {error}", self.family));
         let scale = input.style.font_size / self.units_per_em as f32;
         let mut pen_x = 0_i64;
-        let mut glyphs = Vec::with_capacity(output.len());
-        for (info, position) in output.glyph_infos().iter().zip(output.glyph_positions()) {
+        let mut glyphs = Vec::with_capacity(buffer.len());
+        for (info, position) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
             let x = (pen_x + i64::from(position.x_offset)) as f32 * scale;
             let y = -position.y_offset as f32 * scale;
             let advance = position.x_advance as f32 * scale;
