@@ -3,7 +3,7 @@
 use crate::common::{Arc, HashMap, round};
 use alloc::{format, string::String, vec, vec::Vec};
 
-use icu_properties::{CodePointSetData, props::UnifiedIdeograph};
+use icu_properties::{CodePointSetData, props::Ideographic};
 
 use super::geometry::{Rect, ScalarOffset, TextRange};
 use super::layout_model::{AutoSpaceSide, Glyph, LayoutResult, LineBox, ResolvedFontMetrics};
@@ -15,6 +15,7 @@ use super::text_model::{
     DecorationKind, RichTextBackgroundMetricPolicy, RichTextLayer, RichTextLayerKind, RichTextSpan,
     RubyKind, TextStyle,
 };
+use super::unicode_word_character::unicode_word_character;
 use crate::font::font_metrics::MetricBox;
 
 const INTERLINEAR_UNDERLINE_OFFSET_EM: f32 = 0.18;
@@ -1649,21 +1650,13 @@ fn selection_word_kind(text: &Text, start: ScalarOffset, _end: ScalarOffset) -> 
     if character.is_whitespace() {
         return SelectionWordKind::Whitespace;
     }
-    if is_han_ideograph(code_point) {
+    if CodePointSetData::new::<Ideographic>().contains(character) {
         return SelectionWordKind::Single;
     }
-    if code_point <= 0xFFFF
-        && (character.is_alphabetic()
-            || character.is_numeric()
-            || SELECTION_WORD_CONNECTORS.contains(&character))
-    {
+    if unicode_word_character::contains(character) || SELECTION_WORD_CONNECTORS.contains(&character) {
         return SelectionWordKind::Word;
     }
     SelectionWordKind::Single
-}
-
-fn is_han_ideograph(code_point: i32) -> bool {
-    CodePointSetData::new::<UnifiedIdeograph>().contains32(code_point as u32)
 }
 
 const SELECTION_WORD_CONNECTORS: [char; 3] = ['_', '\'', '\u{2019}'];

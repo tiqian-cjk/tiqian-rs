@@ -201,6 +201,25 @@ fn coerce_selection_offset_honours_inline_object_boundaries() {
 }
 
 #[test]
+fn selection_uses_unicode_word_categories_and_ideographic_boundaries() {
+    for (text, offset, expected) in [
+        ("a\u{F900}b", 1, text_range(1, 2)),
+        ("a\u{10400}b", 1, text_range(0, 3)),
+        ("\u{0301}ab", 0, text_range(0, 3)),
+    ] {
+        let content = result(
+            text,
+            vec![cluster(text_range(0, 3), text, 30.0)],
+            vec![line(text_range(0, 3), IntRange::new(0, 0), 15.0, 0.0, 20.0, 30.0)],
+            Vec::new(),
+            Vec::new(),
+            LayoutDebugInfo::default(),
+        );
+        assert_eq!(expected, get_selection_word_boundary(&content, scalar_offset(offset)), "{text:?}");
+    }
+}
+
+#[test]
 fn selection_word_boundary_expands_words_and_honours_inline_objects() {
     let content = result(
         "hello",
