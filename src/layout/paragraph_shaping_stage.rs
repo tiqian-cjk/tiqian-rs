@@ -878,11 +878,11 @@ fn dash_ink_coverage_deficient(result: &ShapingResult, display: &Text, size: f32
     };
     ink.right - ink.left < DASH_SUBSTITUTION_TARGET_EM * size * DASH_SUBSTITUTION_MIN_INK_COVERAGE
 }
-fn shaping_segments(role: FontRole, range: TextRange, text: &Text) -> Vec<TextRange> {
+fn shaping_segments(role: FontRole, range: TextRange, text: &Text) -> smallvec::SmallVec<[TextRange;2]> {
     if role != FontRole::WesternText {
-        return vec![range];
+        return smallvec::smallvec![range];
     }
-    let mut out = Vec::new();
+    let mut out = smallvec::SmallVec::new();
     let mut start = range.start();
     let mut in_space = text.code_point_at_or_none(start) == Some(' ' as i32);
     for (local_offset, _) in text.slice_text(range).scalar_indices().skip(1) {
@@ -897,7 +897,7 @@ fn shaping_segments(role: FontRole, range: TextRange, text: &Text) -> Vec<TextRa
     out.push(TextRange::new(start, range.end()));
     out
 }
-fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> Vec<TextRange> {
+fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> smallvec::SmallVec<[TextRange;2]> {
     let mut end = range.start();
     while end < range.end()
         && text
@@ -911,12 +911,12 @@ fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> Vec<TextRange> {
         end = source_grapheme_boundaries(text, TextRange::new(end - 1, range.end()))[1];
     }
     if end > range.start() && end < range.end() {
-        vec![
+        smallvec::smallvec![
             TextRange::new(range.start(), end),
             TextRange::new(end, range.end()),
         ]
     } else {
-        vec![range]
+        smallvec::smallvec![range]
     }
 }
 fn latin_word_cuts(
@@ -961,8 +961,8 @@ fn latin_word_cuts(
     out.sort();
     out
 }
-fn syllable_bounds(syllable: &[i32], length: i32) -> Vec<i32> {
-    let mut out = vec![0];
+fn syllable_bounds(syllable: &[i32], length: i32) -> smallvec::SmallVec<[i32;4]> {
+    let mut out = smallvec::smallvec![0];
     out.extend_from_slice(syllable);
     out.push(length);
     out.sort();

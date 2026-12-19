@@ -233,7 +233,7 @@ impl GreedyLineBreaker {
         max_width: f32,
         config: &LineBreakerConfig,
     ) -> Vec<LineCandidate> {
-        let mut lines = Vec::new();
+        let mut lines = Vec::with_capacity(1);
         let mut line_start = 0i32;
         let mut breaks: Vec<_> = config.hard_break_after_clusters.iter().copied().collect();
         breaks.sort_unstable();
@@ -701,7 +701,7 @@ impl LookaheadLineBreaker {
             return Vec::new();
         }
         let max_lines = max_lines.max(1);
-        let mut lines = Vec::new();
+        let mut lines = Vec::with_capacity(1);
         let mut line_start = start;
         while line_start < end_exclusive {
             let limit = line_limit(max_width, config.first_line_indent, line_start);
@@ -898,7 +898,7 @@ impl LineBreaker for LookaheadLineBreaker {
             return LineSolution::new(Vec::new());
         }
         let window = self.window.max(0);
-        let mut committed = Vec::new();
+        let mut committed = Vec::with_capacity(1);
         let mut line_start = 0i32;
         let mut gap_boundaries = config.cjk_inter_char_boundaries.clone();
         gap_boundaries.extend(&config.sino_western_boundaries);

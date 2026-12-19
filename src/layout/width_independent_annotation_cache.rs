@@ -703,7 +703,7 @@ fn build_shaped_glyph_indexes(shaping: &ParagraphShapingStageResult) -> ShapedGl
     for result in &shaping.shaping_results {
         for run in &result.glyph_runs {
             for glyph in &run.glyphs {
-                let entry = glyphs.entry(glyph.cluster_range).or_default();
+                let entry = glyphs.entry(glyph.cluster_range).or_insert_with(|| Vec::with_capacity(1));
                 let is_first = entry.is_empty();
                 entry.push(glyph.clone());
                 if is_first {

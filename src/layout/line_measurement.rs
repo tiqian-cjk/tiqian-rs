@@ -748,7 +748,7 @@ impl LineMeasurement {
         } else {
             0.0
         };
-        let mut tiers: Vec<_> = opportunities.iter().map(|opp| opp.tier).collect();
+        let mut tiers: smallvec::SmallVec<[_;4]> = opportunities.iter().map(|opp| opp.tier).collect();
         tiers.sort_unstable();
         tiers.dedup();
         let mut fixed = vec![0.0; opportunities.len()];

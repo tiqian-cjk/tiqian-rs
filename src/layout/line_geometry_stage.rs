@@ -253,7 +253,7 @@ pub fn resolve_line_vertical_geometry(
             cluster_index_range_for(natural_clusters, ruby.base_range).map(|range| (ruby, range))
         })
         .collect();
-    let per_line_ruby_extent: Vec<f32> = line_solution
+    let per_line_ruby_extent: smallvec::SmallVec<[f32;4]> = line_solution
         .lines
         .iter()
         .map(|line| {
@@ -271,7 +271,7 @@ pub fn resolve_line_vertical_geometry(
                 .fold(0.0, f32::max)
         })
         .collect();
-    let per_line_ruby_deficit: Vec<f32> = per_line_ruby_extent
+    let per_line_ruby_deficit: smallvec::SmallVec<[f32;4]> = per_line_ruby_extent
         .iter()
         .map(|extent| (extent - existing_interline_space).max(0.0))
         .collect();
@@ -279,13 +279,13 @@ pub fn resolve_line_vertical_geometry(
     let line_ruby_top_extra = match input.paragraph_style.ruby_line_height_mode {
         RubyLineHeightMode::PerLine => per_line_ruby_deficit,
         RubyLineHeightMode::UniformParagraph => {
-            vec![paragraph_ruby_deficit; line_solution.lines.len()]
+            smallvec::smallvec![paragraph_ruby_deficit; line_solution.lines.len()]
         }
     };
     let line_ruby_interline_demand = match input.paragraph_style.ruby_line_height_mode {
         RubyLineHeightMode::PerLine => per_line_ruby_extent.clone(),
         RubyLineHeightMode::UniformParagraph => {
-            vec![
+            smallvec::smallvec![
                 per_line_ruby_extent.iter().copied().fold(0.0, f32::max);
                 line_solution.lines.len()
             ]
@@ -299,7 +299,7 @@ pub fn resolve_line_vertical_geometry(
             ruby_extent,
             available_interline_space: existing_interline_space,
             max_extra: line_ruby_top_extra.iter().copied().fold(0.0, f32::max),
-            line_extras: line_ruby_top_extra.clone(),
+            line_extras: line_ruby_top_extra.iter().copied().collect(),
             expanded_line_indices: line_ruby_top_extra
                 .iter()
                 .enumerate()
@@ -311,7 +311,7 @@ pub fn resolve_line_vertical_geometry(
                 RubyLineHeightReason::ExistingInterlineSpaceFitsRuby
             },
         });
-    let line_object_ascent: Vec<f32> = line_solution
+    let line_object_ascent: smallvec::SmallVec<[f32;4]> = line_solution
         .lines
         .iter()
         .map(|line| {
@@ -325,7 +325,7 @@ pub fn resolve_line_vertical_geometry(
                 .fold(0.0, f32::max)
         })
         .collect();
-    let line_object_descent: Vec<f32> = line_solution
+    let line_object_descent: smallvec::SmallVec<[f32;4]> = line_solution
         .lines
         .iter()
         .map(|line| {
@@ -339,11 +339,11 @@ pub fn resolve_line_vertical_geometry(
                 .fold(0.0, f32::max)
         })
         .collect();
-    let top_intrusion: Vec<f32> = line_object_ascent
+    let top_intrusion: smallvec::SmallVec<[f32;4]> = line_object_ascent
         .iter()
         .map(|ascent| (ascent - base_ascent).max(0.0))
         .collect();
-    let bottom_intrusion: Vec<f32> = line_object_descent
+    let bottom_intrusion: smallvec::SmallVec<[f32;4]> = line_object_descent
         .iter()
         .map(|descent| (descent - base_descent).max(0.0))
         .collect();
@@ -358,7 +358,7 @@ pub fn resolve_line_vertical_geometry(
     };
     let base_top = base_line_metrics.baseline;
     let base_bottom = base_line_metrics.height - base_line_metrics.baseline;
-    let combined_extra: Vec<f32> = (0..line_solution.lines.len())
+    let combined_extra: smallvec::SmallVec<[f32;4]> = (0..line_solution.lines.len())
         .map(|index| {
             if index == 0 {
                 line_ruby_top_extra[index].max((line_object_ascent[index] - base_top).max(0.0))
@@ -375,7 +375,7 @@ pub fn resolve_line_vertical_geometry(
             }
         })
         .collect();
-    let object_extra: Vec<f32> = combined_extra
+    let object_extra: smallvec::SmallVec<[f32;4]> = combined_extra
         .iter()
         .zip(&line_ruby_top_extra)
         .map(|(combined, ruby)| (combined - ruby).max(0.0))
@@ -423,9 +423,9 @@ pub fn resolve_line_vertical_geometry(
                 base_face_descent: base_descent,
                 available_interline_space: existing_interline_space,
                 minimum_clearance,
-                line_ascents: line_object_ascent,
-                line_descents: line_object_descent,
-                line_extras: object_extra,
+                line_ascents: line_object_ascent.into_iter().collect(),
+                line_descents: line_object_descent.into_iter().collect(),
+                line_extras: object_extra.into_iter().collect(),
                 boundary_shifts_after,
                 trailing_extra,
                 expanded_line_indices: expanded.clone(),
@@ -549,8 +549,8 @@ pub fn build_glyph_runs(
     atom_class_by_range: &HashMap<TextRange, PunctuationClass>,
     font_resolutions: &HashMap<TextRange, FontResolution>,
 ) -> Vec<GlyphRun> {
-    let mut runs = Vec::new();
-    let mut run_clusters: Vec<&Cluster> = Vec::new();
+    let mut runs = Vec::with_capacity(1);
+    let mut run_clusters: smallvec::SmallVec<[&Cluster;2]> = smallvec::SmallVec::new();
     let mut run_features: &[String] = &[];
     let has_features = !open_type_features_by_cluster_range.is_empty();
     let has_atoms = !atom_class_by_range.is_empty();

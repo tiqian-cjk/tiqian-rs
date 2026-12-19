@@ -523,7 +523,7 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         FontRole,
         super::super::font::font_policy::RawFontMetrics,
         super::super::font::font_policy::LayoutFontMetrics,
-    )> = Vec::new();
+    )> = Vec::with_capacity(1);
     let mut metric_decisions = Vec::with_capacity(prep.font_resolutions.len());
     prep.for_each_sorted_font_resolution(|resolution| {
         let font_size = prep.style_lookup.font_size_at(resolution.range.start());

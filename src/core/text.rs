@@ -1,4 +1,4 @@
-use alloc::{borrow::ToOwned, boxed::Box, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, boxed::Box, string::String};
 use core::borrow::Borrow;
 use core::fmt;
 use core::hash::{Hash, Hasher};
@@ -29,7 +29,7 @@ struct TextInner {
 ///
 /// 首项为 `0`，末项为全文 byte length，因此长度始终为 `scalar_len + 1`。
 struct ScalarIndex {
-    byte_boundaries: Vec<u32>,
+    byte_boundaries: smallvec::SmallVec<[u32;4]>,
 }
 
 impl Text {
@@ -191,7 +191,7 @@ impl Text {
     fn index(&self) -> &ScalarIndex {
         self.inner.scalar_index.get_or_init(|| {
             let utf8 = self.inner.utf8.as_str();
-            let mut byte_boundaries = Vec::with_capacity(utf8.chars().count() + 1);
+            let mut byte_boundaries = smallvec::SmallVec::<[u32;4]>::with_capacity(utf8.chars().count() + 1);
             byte_boundaries.extend(utf8.char_indices().map(|(byte, _)| byte as u32));
             byte_boundaries.push(utf8.len() as u32);
             Box::new(ScalarIndex { byte_boundaries })

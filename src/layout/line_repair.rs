@@ -874,7 +874,7 @@ pub(crate) fn distribute_push_in_shrink(
     }
     let mut result = Vec::new();
     let mut remaining = total;
-    let mut tiers: Vec<_> = opportunities
+    let mut tiers: smallvec::SmallVec<[_;4]> = opportunities
         .iter()
         .map(|opportunity| opportunity.tier)
         .collect();

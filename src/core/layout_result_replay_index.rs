@@ -52,7 +52,7 @@ pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
     for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
         glyphs_by_cluster_range
             .entry(glyph.cluster_range)
-            .or_default()
+            .or_insert_with(|| Vec::with_capacity(1))
             .push(glyph.clone());
     }
     let mut open_type_features_by_cluster_range: HashMap<TextRange, Arc<[String]>> = HashMap::new();

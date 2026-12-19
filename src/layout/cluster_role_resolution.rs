@@ -105,7 +105,7 @@ pub fn cluster_role_ranges_with_options(
     let source_grapheme_boundaries =
         interaction_boundaries(text, TextRange::new(ScalarOffset::ZERO, text_length));
     let coalesce_set = &profile.coalesce_repeatable_punctuation;
-    let mut ranges = Vec::new();
+    let mut ranges = Vec::with_capacity(1);
     let mut index = ScalarOffset::ZERO;
     while index < text_length {
         if let Some(inline_object) = options.inline_objects_by_start.get(&index) {

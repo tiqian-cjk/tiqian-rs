@@ -31,6 +31,7 @@ shared-portable = ["dep:portable-atomic-util"]
 debug-info = []
 
 [dependencies]
+smallvec = {version="1.16.7", features=["union"]}
 icu_properties = {version = "2.4", default-features = false, features = ["compiled_data"]}
 log = {version = "0.4", default-features = false}
 once_cell = {version = "1.21", default-features = false, features = ["alloc"]}
