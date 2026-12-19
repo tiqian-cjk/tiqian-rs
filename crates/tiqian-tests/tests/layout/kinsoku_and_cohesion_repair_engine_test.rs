@@ -99,7 +99,8 @@ fn punctuation_repair_keeps_protected_followers_and_respects_cj_strictness() {
     for mark in ['ゃ', '\u{00A0}', '\u{2060}', '\u{202F}'] {
         let text = format!("甲乙丙丁，{mark}戊己");
         for level in [KinsokuLevel::Strict, KinsokuLevel::Basic] {
-            let result = layout_at_kinsoku(&text, 80., level, HangingPunctuationStyle::Disabled, false);
+            let result =
+                layout_at_kinsoku(&text, 80., level, HangingPunctuationStyle::Disabled, false);
             let end = result.lines[0].range.end();
             if mark == 'ゃ' && level == KinsokuLevel::Basic {
                 assert_eq!(end, scalar_offset(5));
@@ -305,7 +306,11 @@ fn ordinary_numeric_forms_do_not_become_bibliographic_locators() {
     for token in ["3.14", "1,000", "12:34", "2023-08-11"] {
         let result = layout(&("中文".to_owned() + token), 320.0, false);
         assert!(
-            result.debug.break_opportunity_decisions.iter().all(|d| d.boundary_source.is_some()),
+            result
+                .debug
+                .break_opportunity_decisions
+                .iter()
+                .all(|d| d.boundary_source.is_some()),
             "{token} must keep its existing numeric/token policy: {:?}",
             result.debug.break_opportunity_decisions,
         );

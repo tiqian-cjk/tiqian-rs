@@ -341,7 +341,11 @@ fn resolve_attached_inline_inter_char_boundaries_sino_western_only() {
                 8.0,
             ),
         ],
-        &[FontRole::CjkText, FontRole::WesternText, FontRole::WesternText],
+        &[
+            FontRole::CjkText,
+            FontRole::WesternText,
+            FontRole::WesternText,
+        ],
         &[
             EastAsianSpacingEdges {
                 leading: EastAsianSpacingValue::Wide,

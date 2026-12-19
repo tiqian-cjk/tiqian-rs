@@ -45,7 +45,9 @@ pub struct LineAdjustmentRequest<'a> {
 }
 
 #[cfg_attr(feature = "debug-info", allow(unused_mut))]
-pub fn finish_paragraph_layout(mut request: LineAdjustmentRequest<'_>) -> LineAdjustmentStageOutcome {
+pub fn finish_paragraph_layout(
+    mut request: LineAdjustmentRequest<'_>,
+) -> LineAdjustmentStageOutcome {
     let plan = request.plan;
     let line_solution = &plan.line_solution;
     #[cfg(feature = "debug-info")]
@@ -152,9 +154,7 @@ pub fn finish_paragraph_layout(mut request: LineAdjustmentRequest<'_>) -> LineAd
     let hyphen_natural_clusters = &request.prep.shaped_prep.natural_clusters;
     let hyphen_advance = request.prep.hyphen_advance;
     let line_hyphen_advance_at = |line_index: usize| -> f32 {
-        if hyphen_offsets.is_empty()
-            || line_index >= line_solution.lines.len().saturating_sub(1)
-        {
+        if hyphen_offsets.is_empty() || line_index >= line_solution.lines.len().saturating_sub(1) {
             return 0.0;
         }
         let next = &line_solution.lines[line_index + 1];
@@ -273,13 +273,14 @@ pub fn finish_paragraph_layout(mut request: LineAdjustmentRequest<'_>) -> LineAd
     geometry.apply_raw_edge_trims(&raw_trims);
     // 关闭 debug-info 时后续不再读取 `prep.clusters`，直接复用其缓冲区并原地更新 advance。
     #[cfg(not(feature = "debug-info"))]
-    let mut trimmed_clusters = if request.prep.clusters.len() == request.prep.shaped_prep.natural_clusters.len() {
-        let mut clusters = core::mem::take(&mut request.prep.clusters);
-        geometry.update_resolved_advances(&mut clusters);
-        clusters
-    } else {
-        geometry.resolve_clusters()
-    };
+    let mut trimmed_clusters =
+        if request.prep.clusters.len() == request.prep.shaped_prep.natural_clusters.len() {
+            let mut clusters = core::mem::take(&mut request.prep.clusters);
+            geometry.update_resolved_advances(&mut clusters);
+            clusters
+        } else {
+            geometry.resolve_clusters()
+        };
     #[cfg(feature = "debug-info")]
     let mut trimmed_clusters = geometry.resolve_clusters();
     let prep = &request.prep;
@@ -506,7 +507,10 @@ pub fn finish_paragraph_layout(mut request: LineAdjustmentRequest<'_>) -> LineAd
     geometry.apply_justification_deltas(&justify_delta_by_cluster);
     let final_geometry = geometry;
     // 仅保留裁边后的 advance 供行框计算，随后原地将 `trimmed_clusters` 升级为 `final_clusters`。
-    let trimmed_advances: Vec<f32> = trimmed_clusters.iter().map(|cluster| cluster.advance).collect();
+    let trimmed_advances: Vec<f32> = trimmed_clusters
+        .iter()
+        .map(|cluster| cluster.advance)
+        .collect();
     let mut final_clusters = trimmed_clusters;
     for (cluster_index, cluster) in final_clusters.iter_mut().enumerate() {
         if let Some(&delta) = justify_delta_by_cluster.get(&(cluster_index as i32)) {

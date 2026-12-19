@@ -157,7 +157,11 @@ fn typed_sino_western_space_stretches_in_tier_two() {
         cluster(1, 2, " ", 0.25 * EM, "latin"),
         cluster(2, 4, "Hi", 2.0 * EM, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + 0.2 * EM, |_| {});
 
@@ -633,7 +637,11 @@ fn typed_space_before_slash_led_latin_run_is_not_sino_western_gap() {
         cluster(1, 2, " ", 0.25 * EM, "latin"),
         cluster(2, 5, "/Hi", 2.0 * EM, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + 0.2 * EM, |_| {});
 
@@ -651,7 +659,11 @@ fn sino_western_stretch_respects_third_em_cap_when_style_sets_it() {
         cluster(1, 2, " ", 0.25 * EM, "latin"),
         cluster(2, 4, "Hi", 2.0 * EM, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let natural: f32 = clusters.iter().map(|cluster| cluster.advance).sum();
     let plan = justify(&clusters, &roles, natural + EM, |request| {
         request.cjk_latin_space_max_em = 1.0 / 3.0;

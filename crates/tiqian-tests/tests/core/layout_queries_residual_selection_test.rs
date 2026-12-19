@@ -210,12 +210,23 @@ fn selection_uses_unicode_word_categories_and_ideographic_boundaries() {
         let content = result(
             text,
             vec![cluster(text_range(0, 3), text, 30.0)],
-            vec![line(text_range(0, 3), IntRange::new(0, 0), 15.0, 0.0, 20.0, 30.0)],
+            vec![line(
+                text_range(0, 3),
+                IntRange::new(0, 0),
+                15.0,
+                0.0,
+                20.0,
+                30.0,
+            )],
             Vec::new(),
             Vec::new(),
             LayoutDebugInfo::default(),
         );
-        assert_eq!(expected, get_selection_word_boundary(&content, scalar_offset(offset)), "{text:?}");
+        assert_eq!(
+            expected,
+            get_selection_word_boundary(&content, scalar_offset(offset)),
+            "{text:?}"
+        );
     }
 }
 

@@ -150,28 +150,66 @@ use crate::core::unicode_script_evidence::is_east_asian_script;
 
 // ADR 0067 按整种文字划分方向，数字和标记沿用所属文字的方向。
 pub(crate) fn right_to_left(script: Script) -> bool {
-    matches!(script, Script::Adlam | Script::Arabic | Script::Avestan | Script::Chorasmian
-        | Script::Cypriot | Script::Elymaic | Script::Garay | Script::HanifiRohingya
-        | Script::Hatran | Script::Hebrew | Script::ImperialAramaic | Script::InscriptionalPahlavi
-        | Script::InscriptionalParthian | Script::Kharoshthi | Script::Lydian | Script::Mandaic
-        | Script::Manichaean | Script::MendeKikakui | Script::MeroiticCursive | Script::MeroiticHieroglyphs
-        | Script::Nabataean | Script::Nko | Script::OldHungarian | Script::OldNorthArabian
-        | Script::OldSogdian | Script::OldSouthArabian | Script::OldTurkic | Script::OldUyghur
-        | Script::Palmyrene | Script::Phoenician | Script::PsalterPahlavi | Script::Samaritan
-        | Script::Sidetic | Script::Sogdian | Script::Syriac | Script::Thaana | Script::Yezidi)
+    matches!(
+        script,
+        Script::Adlam
+            | Script::Arabic
+            | Script::Avestan
+            | Script::Chorasmian
+            | Script::Cypriot
+            | Script::Elymaic
+            | Script::Garay
+            | Script::HanifiRohingya
+            | Script::Hatran
+            | Script::Hebrew
+            | Script::ImperialAramaic
+            | Script::InscriptionalPahlavi
+            | Script::InscriptionalParthian
+            | Script::Kharoshthi
+            | Script::Lydian
+            | Script::Mandaic
+            | Script::Manichaean
+            | Script::MendeKikakui
+            | Script::MeroiticCursive
+            | Script::MeroiticHieroglyphs
+            | Script::Nabataean
+            | Script::Nko
+            | Script::OldHungarian
+            | Script::OldNorthArabian
+            | Script::OldSogdian
+            | Script::OldSouthArabian
+            | Script::OldTurkic
+            | Script::OldUyghur
+            | Script::Palmyrene
+            | Script::Phoenician
+            | Script::PsalterPahlavi
+            | Script::Samaritan
+            | Script::Sidetic
+            | Script::Sogdian
+            | Script::Syriac
+            | Script::Thaana
+            | Script::Yezidi
+    )
 }
 
 /// 标点与 emoji 优先，剩余字符按 Unicode 文字、宽度和断行属性分类。
 fn script_role(cp: i32) -> FontRole {
-    let Some(ch) = char::from_u32(cp as u32) else { return FontRole::Unknown };
+    let Some(ch) = char::from_u32(cp as u32) else {
+        return FontRole::Unknown;
+    };
     let script = CodePointMapData::<Script>::new().get(ch);
     if is_east_asian_script(script) {
         return FontRole::CjkText;
     }
     if crate::core::unicode_word_character::unicode_word_character::contains(ch) {
-        if matches!(CodePointMapData::<EastAsianWidth>::new().get(ch), EastAsianWidth::Fullwidth | EastAsianWidth::Wide)
-            || (matches!(script, Script::Common | Script::Inherited)
-                && ScriptWithExtensions::new().get_script_extensions_val(ch).iter().any(is_east_asian_script))
+        if matches!(
+            CodePointMapData::<EastAsianWidth>::new().get(ch),
+            EastAsianWidth::Fullwidth | EastAsianWidth::Wide
+        ) || (matches!(script, Script::Common | Script::Inherited)
+            && ScriptWithExtensions::new()
+                .get_script_extensions_val(ch)
+                .iter()
+                .any(is_east_asian_script))
         {
             return FontRole::CjkText;
         }
@@ -182,7 +220,11 @@ fn script_role(cp: i32) -> FontRole {
             return FontRole::WesternText;
         }
     }
-    if is_symbol_code_point(cp) { FontRole::Symbol } else { FontRole::Unknown }
+    if is_symbol_code_point(cp) {
+        FontRole::Symbol
+    } else {
+        FontRole::Unknown
+    }
 }
 
 fn is_cjk_punctuation_code_point(code_point: i32) -> bool {

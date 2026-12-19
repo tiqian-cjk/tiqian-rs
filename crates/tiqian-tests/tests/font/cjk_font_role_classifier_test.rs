@@ -116,7 +116,10 @@ fn classifies_curly_quotes_as_cjk_in_mixed_context() {
 #[test]
 fn classifies_ascii_brackets_as_latin() {
     for character in ['(', ')', '[', ']', '{', '}'] {
-        assert_eq!(FontRole::WesternText, classify(&character.to_string(), 0, 1));
+        assert_eq!(
+            FontRole::WesternText,
+            classify(&character.to_string(), 0, 1)
+        );
     }
     assert_eq!(FontRole::WesternText, classify("中(文", 1, 2));
 }

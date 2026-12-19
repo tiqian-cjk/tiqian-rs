@@ -158,7 +158,10 @@ fn explainable_stub_nominal_advance_branches() {
     );
     assert_eq!(
         8.0,
-        shaper.shape(&input(" ", FontRole::WesternText, " ")).clusters[0].advance
+        shaper
+            .shape(&input(" ", FontRole::WesternText, " "))
+            .clusters[0]
+            .advance
     );
     assert_eq!(
         24.0,

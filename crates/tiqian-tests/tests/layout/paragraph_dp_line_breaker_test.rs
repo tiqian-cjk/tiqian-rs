@@ -201,8 +201,7 @@ fn compressed_same_tier_boundary_is_not_reported_as_promotion() {
     ];
     let span = text_range(0, clusters.len() as i32);
     let config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([
             (

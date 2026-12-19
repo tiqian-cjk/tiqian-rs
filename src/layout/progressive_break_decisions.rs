@@ -492,7 +492,11 @@ impl UnbreakableRanges {
             *prev = IntRange::new(prev.first(), prev.last().max(next.last()));
             true
         });
-        Self { base, ranges, project }
+        Self {
+            base,
+            ranges,
+            project,
+        }
     }
 
     pub fn contains_boundary(&self, candidate: i32) -> bool {
@@ -500,12 +504,15 @@ impl UnbreakableRanges {
     }
 
     fn across(&self, candidate: i32) -> Option<IntRange> {
-        Self::lookup(&self.project, candidate).or_else(|| Self::lookup(&self.base.ranges, candidate))
+        Self::lookup(&self.project, candidate)
+            .or_else(|| Self::lookup(&self.base.ranges, candidate))
     }
 
     fn lookup(ranges: &[IntRange], candidate: i32) -> Option<IntRange> {
         let end = ranges.partition_point(|range| range.first() < candidate);
-        end.checked_sub(1).map(|i| ranges[i]).filter(|range| candidate <= range.last())
+        end.checked_sub(1)
+            .map(|i| ranges[i])
+            .filter(|range| candidate <= range.last())
     }
 
     /// 两层保护区间可能交错，持续扩展到第一个合法边界。强制换行尾部由行修复单独处理。
@@ -514,7 +521,9 @@ impl UnbreakableRanges {
             if self.base.before_mandatory.contains(&(end + 1)) {
                 return Some(end);
             }
-            let Some(group) = self.across(end + 1) else { return Some(end) };
+            let Some(group) = self.across(end + 1) else {
+                return Some(end);
+            };
             end = group.last();
         }
         None
@@ -522,16 +531,20 @@ impl UnbreakableRanges {
 
     pub(crate) fn allows_hang_after(&self, index: i32, attachments: &[IntRange]) -> bool {
         let next = index + 1;
-        !self.contains_boundary(next) || self.base.before_mandatory.contains(&next)
+        !self.contains_boundary(next)
+            || self.base.before_mandatory.contains(&next)
             || attachments.iter().any(|run| {
                 (run.first() <= index && index < run.last())
-                    || (index == run.last() && self.base.before_spaces.contains(&next)
+                    || (index == run.last()
+                        && self.base.before_spaces.contains(&next)
                         && Self::lookup(&self.project, next).is_none())
             })
     }
 
     pub fn containing_or_null(&self, candidate: i32) -> Option<IntRange> {
-        self.ranges.iter().copied()
+        self.ranges
+            .iter()
+            .copied()
             .find(|range| candidate > range.first() && candidate <= range.last())
             .or_else(|| Self::lookup(&self.base.ranges, candidate))
     }
@@ -548,16 +561,23 @@ mod tests {
 
     #[test]
     fn repair_and_retreat_follow_overlapping_groups() {
-        let base = BaseGroups { ranges: vec![IntRange::new(3, 5)], ..Default::default() };
+        let base = BaseGroups {
+            ranges: vec![IntRange::new(3, 5)],
+            ..Default::default()
+        };
         let ranges = UnbreakableRanges::with_base(
-            vec![IntRange::new(5, 6), IntRange::new(4, 5)], Arc::new(base),
+            vec![IntRange::new(5, 6), IntRange::new(4, 5)],
+            Arc::new(base),
         );
         assert_eq!(adjust_break_for_unbreakables(6, 0, &ranges), 3);
         assert_eq!(adjust_break_for_unbreakables(6, 3, &ranges), 4);
         assert_eq!(ranges.group_end(3, 5), None);
         assert_eq!(ranges.group_end(3, 6), Some(6));
         assert!(!ranges.allows_hang_after(3, &[]));
-        assert_eq!(adjust_break_for_line_end(7, 0, &[6].into_iter().collect(), &ranges), 3);
+        assert_eq!(
+            adjust_break_for_line_end(7, 0, &[6].into_iter().collect(), &ranges),
+            3
+        );
     }
 
     #[test]

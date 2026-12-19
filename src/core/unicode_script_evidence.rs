@@ -15,9 +15,19 @@ pub enum UnicodeScriptEvidence {
 }
 
 pub(crate) fn is_east_asian_script(script: Script) -> bool {
-    matches!(script, Script::Bopomofo | Script::Han | Script::Hangul | Script::Hiragana
-        | Script::Jurchen | Script::Katakana | Script::KhitanSmallScript | Script::Nushu
-        | Script::Seal | Script::Tangut)
+    matches!(
+        script,
+        Script::Bopomofo
+            | Script::Han
+            | Script::Hangul
+            | Script::Hiragana
+            | Script::Jurchen
+            | Script::Katakana
+            | Script::KhitanSmallScript
+            | Script::Nushu
+            | Script::Seal
+            | Script::Tangut
+    )
 }
 
 pub mod unicode_script_evidence_classifier {

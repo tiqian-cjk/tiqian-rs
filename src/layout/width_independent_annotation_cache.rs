@@ -703,7 +703,9 @@ fn build_shaped_glyph_indexes(shaping: &ParagraphShapingStageResult) -> ShapedGl
     for result in &shaping.shaping_results {
         for run in &result.glyph_runs {
             for glyph in &run.glyphs {
-                let entry = glyphs.entry(glyph.cluster_range).or_insert_with(|| Vec::with_capacity(1));
+                let entry = glyphs
+                    .entry(glyph.cluster_range)
+                    .or_insert_with(|| Vec::with_capacity(1));
                 let is_first = entry.is_empty();
                 entry.push(glyph.clone());
                 if is_first {
@@ -1353,18 +1355,29 @@ fn finish_layout_prep(
     let font_size = input.text_style.font_size;
     let strict = resolved_kinsoku.level == crate::clreq::clreq_profile::KinsokuLevel::Strict;
     let slot = usize::from(strict);
-    let base_groups = shaped_prep.base_groups[slot].get_or_init(|| {
-        use crate::linebreak::{line_break::LineBreakAnalyzer, uax14::Uax14LineBreakAnalyzer};
-        use crate::core::east_asian_spacing::unicode_east_asian_spacing;
-        let points = annotation.source_breaks[slot].get_or_init(|| {
-            let chinese = unicode_east_asian_spacing::is_chinese_language_context(&input.text_style.locale);
-            alloc::boxed::Box::new(Uax14LineBreakAnalyzer { chinese, strict }.analyze(&annotation.text))
-        });
-        alloc::boxed::Box::new(super::line_break_planning_stage::project_source_breaks(
-            points, &shaped_prep, shaping_stage, &annotation.white_space_units, input.paragraph_style.white_space,
-            &annotation.text, &annotation.quote_pairs,
-        ))
-    }).clone();
+    let base_groups = shaped_prep.base_groups[slot]
+        .get_or_init(|| {
+            use crate::core::east_asian_spacing::unicode_east_asian_spacing;
+            use crate::linebreak::{line_break::LineBreakAnalyzer, uax14::Uax14LineBreakAnalyzer};
+            let points = annotation.source_breaks[slot].get_or_init(|| {
+                let chinese = unicode_east_asian_spacing::is_chinese_language_context(
+                    &input.text_style.locale,
+                );
+                alloc::boxed::Box::new(
+                    Uax14LineBreakAnalyzer { chinese, strict }.analyze(&annotation.text),
+                )
+            });
+            alloc::boxed::Box::new(super::line_break_planning_stage::project_source_breaks(
+                points,
+                &shaped_prep,
+                shaping_stage,
+                &annotation.white_space_units,
+                input.paragraph_style.white_space,
+                &annotation.text,
+                &annotation.quote_pairs,
+            ))
+        })
+        .clone();
     let natural = &shaped_prep.natural_clusters;
     let cluster_roles = &shaped_prep.cluster_roles;
     let inline_object_by_cluster_index = &shaped_prep.inline_object_by_cluster_index;

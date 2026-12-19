@@ -427,7 +427,11 @@ fn attached_ascii_point_mark_kinsoku_protects_runs() {
         cluster(",", 1, 8.0, "latin"),
         cluster(",", 2, 8.0, "latin"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let missing_line_break = attached_ascii_point_mark_kinsoku(
         &clusters,
         &roles,
@@ -532,7 +536,11 @@ fn attached_ascii_point_mark_kinsoku_rejects_detached_runs() {
     assert!(
         kinsoku(
             &after_space,
-            &[FontRole::CjkText, FontRole::WesternText, FontRole::WesternText]
+            &[
+                FontRole::CjkText,
+                FontRole::WesternText,
+                FontRole::WesternText
+            ]
         )
         .decisions
         .is_empty()

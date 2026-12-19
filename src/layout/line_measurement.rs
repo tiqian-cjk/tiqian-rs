@@ -367,11 +367,16 @@ impl LineMeasurement {
         let start = range.first() as usize;
         let end = range.last() as usize + 1;
         let index = index as usize;
-        if index < start || index >= end || self.clusters[index].is_hidden() || self.clusters[index].is_hard() {
+        if index < start
+            || index >= end
+            || self.clusters[index].is_hidden()
+            || self.clusters[index].is_hard()
+        {
             return false;
         }
         let advance = self.prefixes[index + 1].adjusted - self.prefixes[index].adjusted;
-        if (self.prefixes[start].next_visible == index && self.clusters[index].leading_gap >= advance)
+        if (self.prefixes[start].next_visible == index
+            && self.clusters[index].leading_gap >= advance)
             || (self.prefixes[end].previous_visible == index
                 && self.clusters[index].trailing_gap >= advance)
         {
@@ -748,7 +753,8 @@ impl LineMeasurement {
         } else {
             0.0
         };
-        let mut tiers: smallvec::SmallVec<[_;4]> = opportunities.iter().map(|opp| opp.tier).collect();
+        let mut tiers: smallvec::SmallVec<[_; 4]> =
+            opportunities.iter().map(|opp| opp.tier).collect();
         tiers.sort_unstable();
         tiers.dedup();
         let mut fixed = vec![0.0; opportunities.len()];

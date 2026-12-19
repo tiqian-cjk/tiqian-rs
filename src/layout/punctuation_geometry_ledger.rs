@@ -874,9 +874,7 @@ mod tests {
         let derived = ledger
             .consume_leading_by_cluster(&HashMap::from([(0, 100.0)]))
             .consume_trailing_by_cluster(&HashMap::from([(0, 100.0)]));
-        assert!(ledger
-            .natural_clusters
-            .ptr_eq(&derived.natural_clusters));
+        assert!(ledger.natural_clusters.ptr_eq(&derived.natural_clusters));
         assert!(Arc::ptr_eq(&ledger.geometries, &derived.geometries));
         assert_eq!(ledger.resolve_clusters(), original);
         assert_eq!(ledger.budgets[&0], budget);

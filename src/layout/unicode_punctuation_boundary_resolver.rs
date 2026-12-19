@@ -9,7 +9,8 @@ use super::super::core::layout_model::{
 use super::super::core::text::Text;
 use super::super::font::font_policy::FontRole;
 use super::super::linebreak::line_break::{
-    is_mandatory_break_code_point, is_zero_width_space_code_point, BreakConstraint, BreakOpportunity, LineBreakAnalyzer,
+    BreakConstraint, BreakOpportunity, LineBreakAnalyzer, is_mandatory_break_code_point,
+    is_zero_width_space_code_point,
 };
 use super::super::linebreak::unicode_punctuation_line_break::{
     UnicodePunctuationLineBreakClass, unicode_punctuation_line_break,
@@ -217,7 +218,11 @@ pub fn resolve_unicode_punctuation_boundaries(
     roles: &[FontRole],
     quote_pairs: &[QuotePair],
 ) -> UnicodePunctuationBoundaries {
-    let points = crate::linebreak::uax14::Uax14LineBreakAnalyzer { chinese: false, strict: false }.analyze(text);
+    let points = crate::linebreak::uax14::Uax14LineBreakAnalyzer {
+        chinese: false,
+        strict: false,
+    }
+    .analyze(text);
     resolve_with_source_breaks(text, clusters, roles, quote_pairs, &points)
 }
 
@@ -228,8 +233,11 @@ pub(crate) fn resolve_with_source_breaks(
     quote_pairs: &[QuotePair],
     points: &[BreakOpportunity],
 ) -> UnicodePunctuationBoundaries {
-    let constraint_at = |offset: ScalarOffset| points.get((offset.value() - 1) as usize)
-        .map_or(BreakConstraint::General, |point| point.constraint);
+    let constraint_at = |offset: ScalarOffset| {
+        points
+            .get((offset.value() - 1) as usize)
+            .map_or(BreakConstraint::General, |point| point.constraint)
+    };
     let opens: HashSet<ScalarOffset> = quote_pairs.iter().map(|p| p.open_index).collect();
     let closes: HashSet<ScalarOffset> = quote_pairs.iter().map(|p| p.close_index).collect();
     let mut starts = HashSet::new();
@@ -264,7 +272,10 @@ pub(crate) fn resolve_with_source_breaks(
                     first_dir,
                     QuoteDirection::Final | QuoteDirection::Unresolved
                 )
-                || matches!(before, BreakConstraint::BeforeClosing | BreakConstraint::BeforeInfix));
+                || matches!(
+                    before,
+                    BreakConstraint::BeforeClosing | BreakConstraint::BeforeInfix
+                ));
         if forbid_start {
             starts.insert(index as i32);
             if let Some(prev) = previous_content_cluster(index, clusters, text) {
@@ -291,12 +302,20 @@ pub(crate) fn resolve_with_source_breaks(
             });
         }
         let paired_open = opens.contains(&last_offset);
-        let opening_quote = paired_open || matches!(last_dir, QuoteDirection::Initial | QuoteDirection::Unresolved);
+        let opening_quote = paired_open
+            || matches!(
+                last_dir,
+                QuoteDirection::Initial | QuoteDirection::Unresolved
+            );
         if !opening_quote && last_class != UnicodePunctuationLineBreakClass::OpenPunctuation {
             continue;
         }
         let next = next_content_cluster(index, clusters, text);
-        if opening_quote || next.is_none_or(|i| constraint_at(clusters[i as usize].range.start()) == BreakConstraint::AfterOpening) {
+        if opening_quote
+            || next.is_none_or(|i| {
+                constraint_at(clusters[i as usize].range.start()) == BreakConstraint::AfterOpening
+            })
+        {
             ends.insert(index as i32);
             if let Some(next) = next {
                 ranges.push((index as i32, next));

@@ -239,8 +239,7 @@ fn tier_promotion_routes_the_repair_reason_through_the_promotion_code() {
     let clusters = latin_clusters();
     let span = text_range(0, clusters.len() as i32);
     let config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([
             (
@@ -282,8 +281,7 @@ fn promotion_check_returns_false_when_the_candidate_end_has_no_opportunity() {
     let clusters = latin_clusters();
     let span = text_range(0, clusters.len() as i32);
     let config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([(
             2,

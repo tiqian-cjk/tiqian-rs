@@ -53,7 +53,7 @@ use super::quote_pair_analyzer::QuotePair;
 use super::unicode_punctuation_boundary_resolver::{
     AttachedInlineInterCharBoundaries, UnicodePunctuationBoundaries,
     resolve_attached_inline_inter_char_boundaries, resolve_attached_inline_virtual_boundaries,
-    resolve_with_source_breaks, resolve_western_bracket_cjk_inter_char_boundaries,
+    resolve_western_bracket_cjk_inter_char_boundaries, resolve_with_source_breaks,
 };
 use super::width_independent_annotation_cache::{StyleLookup, containing_items};
 
@@ -174,17 +174,23 @@ pub(crate) fn project_source_breaks(
     text: &Text,
     quotes: &[QuotePair],
 ) -> Arc<BaseBoundaryPlan> {
-    use crate::linebreak::line_break::{BreakConstraint::*, BreakKind};
-    use super::paragraph_shaping_stage::{is_mandatory_break_cluster, is_zero_width_soft_break_cluster};
+    use super::paragraph_shaping_stage::{
+        is_mandatory_break_cluster, is_zero_width_soft_break_cluster,
+    };
     use crate::core::text_model::WhiteSpaceMode;
+    use crate::linebreak::line_break::{BreakConstraint::*, BreakKind};
     let mut groups = super::progressive_break_decisions::BaseGroups::default();
     #[cfg(feature = "debug-info")]
     let mut decisions = shaping.break_opportunity_decisions.clone();
     for (left, pair) in shaped.natural_clusters.windows(2).enumerate() {
         let offset = pair[1].range.start();
-        let Some(point) = points.get((offset.value() - 1) as usize) else { continue };
-        let authored = is_mandatory_break_cluster(&pair[0]) || is_zero_width_soft_break_cluster(&pair[0]);
-        let explicit = shaping.segment_breaks.contains(&offset) || shaping.hyphen_offsets.contains(&offset)
+        let Some(point) = points.get((offset.value() - 1) as usize) else {
+            continue;
+        };
+        let authored =
+            is_mandatory_break_cluster(&pair[0]) || is_zero_width_soft_break_cluster(&pair[0]);
+        let explicit = shaping.segment_breaks.contains(&offset)
+            || shaping.hyphen_offsets.contains(&offset)
             || shaping.progressive_break_offsets.contains_key(&offset);
         let punctuation = |i| shaped.cluster_roles.get(i) == Some(&FontRole::CjkPunctuation);
         let tailored = match point.constraint {
@@ -196,29 +202,51 @@ pub(crate) fn project_source_breaks(
         // 保留逐空格换行，并让折叠后的换行符与制表符遵循有效空格的行为。
         let space = spaces.contains_key(&pair[0].range)
             && (mode == WhiteSpaceMode::BreakSpaces || point.constraint == BeforeSpace);
-        let blocked = point.kind == BreakKind::Forbidden && !authored && !explicit && !tailored && !space;
+        let blocked =
+            point.kind == BreakKind::Forbidden && !authored && !explicit && !tailored && !space;
         #[cfg(feature = "debug-info")]
         {
-            let source = if authored { "Authored" } else if explicit { "SegmentBreak" }
-                else if tailored { "CLREQ" } else if space { "WhiteSpace" }
-                else if blocked { "Forbidden" } else if point.kind == BreakKind::Required { "Required" }
-                else { "Allowed" };
+            let source = if authored {
+                "Authored"
+            } else if explicit {
+                "SegmentBreak"
+            } else if tailored {
+                "CLREQ"
+            } else if space {
+                "WhiteSpace"
+            } else if blocked {
+                "Forbidden"
+            } else if point.kind == BreakKind::Required {
+                "Required"
+            } else {
+                "Allowed"
+            };
             decisions.push(BreakOpportunityDecisionInfo {
-                range: pair[0].range, source_text: pair[0].text.clone(),
-                break_offsets: if blocked { Vec::new() } else { alloc::vec![offset] },
+                range: pair[0].range,
+                source_text: pair[0].text.clone(),
+                break_offsets: if blocked {
+                    Vec::new()
+                } else {
+                    alloc::vec![offset]
+                },
                 reason: alloc::format!("Uax14BaseBoundary:{}", point.reason).into(),
-                boundary_source: Some(source), tier: None,
+                boundary_source: Some(source),
+                tier: None,
             });
         }
         let index = left as i32;
         if is_mandatory_break_cluster(&pair[1]) {
             groups.before_mandatory.insert(index + 1);
         }
-        if !blocked { continue; }
+        if !blocked {
+            continue;
+        }
         if point.constraint == BeforeSpace {
             groups.before_spaces.insert(index + 1);
         }
-        if let Some(last) = groups.ranges.last_mut() && last.last() == index {
+        if let Some(last) = groups.ranges.last_mut()
+            && last.last() == index
+        {
             *last = IntRange::new(last.first(), index + 1);
         } else {
             groups.ranges.push(IntRange::new(index, index + 1));
@@ -226,7 +254,13 @@ pub(crate) fn project_source_breaks(
     }
     Arc::new(BaseBoundaryPlan {
         groups: Arc::new(groups),
-        punctuation: resolve_with_source_breaks(text, &shaped.natural_clusters, &shaped.cluster_roles, quotes, points),
+        punctuation: resolve_with_source_breaks(
+            text,
+            &shaped.natural_clusters,
+            &shaped.cluster_roles,
+            quotes,
+            points,
+        ),
         #[cfg(feature = "debug-info")]
         decisions: Arc::new(decisions),
     })
@@ -256,7 +290,8 @@ impl ParagraphLayoutPrep {
             }
         } else {
             let mut resolutions: Vec<_> = self.font_resolutions.values().collect();
-            resolutions.sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
+            resolutions
+                .sort_by_key(|resolution| (resolution.range.start(), resolution.range.end()));
             for resolution in resolutions {
                 visit(resolution);
             }
@@ -529,17 +564,24 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         let font_size = prep.style_lookup.font_size_at(resolution.range.start());
         let font_size_bits = font_size.to_bits();
         let (request_val, raw_metrics, layout_metrics) = if let Some((_, _, _, raw, layout)) =
-            local_metric_cache.iter().find(|(face, size_bits, role, _, _)| {
-                *size_bits == font_size_bits
-                    && *role == resolution.role
-                    && *face == resolution.face
-            }) {
+            local_metric_cache
+                .iter()
+                .find(|(face, size_bits, role, _, _)| {
+                    *size_bits == font_size_bits
+                        && *role == resolution.role
+                        && *face == resolution.face
+                }) {
             #[cfg(feature = "debug-info")]
             let locale = prep.input.text_style.locale.clone();
             #[cfg(not(feature = "debug-info"))]
             let locale = String::new();
             (
-                FontMetricsRequest::new(resolution.face.clone(), font_size, resolution.role, locale),
+                FontMetricsRequest::new(
+                    resolution.face.clone(),
+                    font_size,
+                    resolution.role,
+                    locale,
+                ),
                 *raw,
                 layout.clone(),
             )
@@ -598,10 +640,18 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
             }
         }
     }
-    let base_ascent = (if has_ideographic { ideo_ascent } else { all_ascent })
-        .unwrap_or(prep.font_size * CJK_FACE_ASCENT_FALLBACK_EM);
-    let base_descent = (if has_ideographic { ideo_descent } else { all_descent })
-        .unwrap_or(prep.font_size * CJK_FACE_DESCENT_FALLBACK_EM);
+    let base_ascent = (if has_ideographic {
+        ideo_ascent
+    } else {
+        all_ascent
+    })
+    .unwrap_or(prep.font_size * CJK_FACE_ASCENT_FALLBACK_EM);
+    let base_descent = (if has_ideographic {
+        ideo_descent
+    } else {
+        all_descent
+    })
+    .unwrap_or(prep.font_size * CJK_FACE_DESCENT_FALLBACK_EM);
     let base_box_descent = base_box_descent.unwrap_or(base_descent);
     let metric_decision_index_by_cluster = if Arc::as_ptr(&prep.font_resolutions) as usize
         == prep.sorted_font_resolutions_source
@@ -849,7 +899,9 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         .inline_object_attachment_no_stretch_boundaries
         .is_empty();
     let cjk_inter_char_boundaries: HashSet<_> = if !has_inline_no_stretch
-        && prep.uniform_inline_object_boundary_after_clusters.is_empty()
+        && prep
+            .uniform_inline_object_boundary_after_clusters
+            .is_empty()
     {
         boundary_data.base_cjk_inter_char_boundaries.clone()
     } else {
@@ -962,7 +1014,10 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     } else {
         let mut config = LineBreakerConfig {
             shrink_opportunities: prep.shrink_opportunities.clone(),
-            unbreakable_ranges: UnbreakableRanges::with_base(unbreakable_ranges, prep.base_groups.groups.clone()),
+            unbreakable_ranges: UnbreakableRanges::with_base(
+                unbreakable_ranges,
+                prep.base_groups.groups.clone(),
+            ),
             first_line_indent: first_line_indent - block_indent,
             hangable_clusters: resolved_hangable_clusters,
             extendable_hang_ranges: ascii_point_mark_kinsoku

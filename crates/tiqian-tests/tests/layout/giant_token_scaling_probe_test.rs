@@ -58,11 +58,23 @@ fn giant_token_layout_stays_far_below_the_quadratic_ceiling() {
 
 #[test]
 fn measure_unicode_sync_scaling() {
-    if std::env::var("TIQIAN_RUN_EXPERIMENTS").as_deref() != Ok("1") { return; }
-    for unit in ["aaBb", "aΩ", "中\u{2060}", "a.\u{301}b", "ab/012345678901234567890123456789/"] {
+    if std::env::var("TIQIAN_RUN_EXPERIMENTS").as_deref() != Ok("1") {
+        return;
+    }
+    for unit in [
+        "aaBb",
+        "aΩ",
+        "中\u{2060}",
+        "a.\u{301}b",
+        "ab/012345678901234567890123456789/",
+    ] {
         for n in [2000, 4000, 8000, 16000] {
             let text = unit.repeat(n / unit.chars().count());
-            let input = LayoutInput::builder(TiqianTextContent::new(Text::from(text.as_str())), LayoutConstraints::with_defaults(480.)).build();
+            let input = LayoutInput::builder(
+                TiqianTextContent::new(Text::from(text.as_str())),
+                LayoutConstraints::with_defaults(480.),
+            )
+            .build();
             let mut times = [0.; 3];
             for t in &mut times {
                 let mut engine = engine(false);

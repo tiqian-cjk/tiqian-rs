@@ -25,11 +25,14 @@ use super::cluster_role_resolution::ResolvedClusterRange;
 use super::progressive_break_decisions::{ProgressiveBreakOpportunity, ProgressiveBreakTier};
 use super::white_space::{WhiteSpaceAction, WhiteSpaceKind, WhiteSpaceUnit};
 use crate::common::{Arc, HashMap, HashSet};
+use crate::core::unicode_word_character::unicode_word_character;
 #[cfg(feature = "debug-info")]
 use alloc::format;
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
-use icu_properties::{CodePointMapData, props::{GeneralCategory, LineBreak, Script}};
-use crate::core::unicode_word_character::unicode_word_character;
+use icu_properties::{
+    CodePointMapData,
+    props::{GeneralCategory, LineBreak, Script},
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParagraphShapingStageResult {
@@ -311,25 +314,41 @@ pub fn shape_paragraph(
                 script_cuts.retain(|cut| bounds.binary_search(cut).is_ok());
             }
             let valid_cut = |offset: &ScalarOffset| {
-                *offset > segment.start() && *offset < segment.end()
-                    && graphemes.as_ref().is_none_or(|bounds| bounds.binary_search(offset).is_ok())
+                *offset > segment.start()
+                    && *offset < segment.end()
+                    && graphemes
+                        .as_ref()
+                        .is_none_or(|bounds| bounds.binary_search(offset).is_ok())
             };
             let all_letters = latin && !non_latin && word.chars().all(is_latin_letter);
-            let all_caps = all_letters && word_length >= 2 && word.chars().all(|ch| {
-                CodePointMapData::<GeneralCategory>::new().get(ch) == GeneralCategory::UppercaseLetter
-            });
+            let all_caps = all_letters
+                && word_length >= 2
+                && word.chars().all(|ch| {
+                    CodePointMapData::<GeneralCategory>::new().get(ch)
+                        == GeneralCategory::UppercaseLetter
+                });
             let abbreviation = all_caps && word_length < LATIN_OPAQUE_TOKEN_MIN_LENGTH;
-            let camel_cuts = if all_letters && !all_caps && word.chars().skip(1).any(char::is_uppercase) {
-                camel_case_cuts(text, segment)
-            } else { Vec::new() };
+            let camel_cuts =
+                if all_letters && !all_caps && word.chars().skip(1).any(char::is_uppercase) {
+                    camel_case_cuts(text, segment)
+                } else {
+                    Vec::new()
+                };
             let camel = !camel_cuts.is_empty();
             let lexical = all_letters || (latin && word_with_edge_punctuation(&word));
             // 按文字分别测量，断词仍以整个词的宽度为准。
             let mut token_advance = 0.0;
             let mut start = segment.start();
-            for end in script_cuts.iter().copied().chain(core::iter::once(segment.end())) {
+            for end in script_cuts
+                .iter()
+                .copied()
+                .chain(core::iter::once(segment.end()))
+            {
                 token_advance += shape_segment(role, TextRange::new(start, end))
-                    .clusters.iter().map(|c| c.advance).sum::<f32>();
+                    .clusters
+                    .iter()
+                    .map(|c| c.advance)
+                    .sum::<f32>();
                 start = end;
             }
             if !script_cuts.is_empty() {
@@ -588,9 +607,14 @@ pub fn shape_paragraph(
             };
             hyphen.retain(valid_cut);
             let opaque = if progressive_span.is_none() && non_latin && token_advance > measure {
-                graphemes.iter().flatten().copied()
-                    .filter(|&offset| offset > segment.start() && offset < segment.end()).collect()
-            } else if progressive_span.is_none() && !non_latin
+                graphemes
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .filter(|&offset| offset > segment.start() && offset < segment.end())
+                    .collect()
+            } else if progressive_span.is_none()
+                && !non_latin
                 && latin
                 && (!all_letters || long_letters)
                 && (token_advance > measure || long_opaque)
@@ -633,9 +657,12 @@ pub fn shape_paragraph(
                     }
                 }
             }
-            if !script_cuts.is_empty() || !clean.is_empty() || !hyphen.is_empty() || !opaque.is_empty() {
-                let mut all_cuts =
-                    Vec::with_capacity(clean.len() + hyphen.len() + opaque.len());
+            if !script_cuts.is_empty()
+                || !clean.is_empty()
+                || !hyphen.is_empty()
+                || !opaque.is_empty()
+            {
+                let mut all_cuts = Vec::with_capacity(clean.len() + hyphen.len() + opaque.len());
                 all_cuts.extend_from_slice(&clean);
                 all_cuts.extend_from_slice(&hyphen);
                 all_cuts.extend_from_slice(&opaque);
@@ -719,10 +746,13 @@ pub fn shape_paragraph(
             && !cached_segment_shaping.contains_key(&resolved.range)
         {
             let run_style = style_at(resolved.range.start());
-            let is_hangul = |range: TextRange| text.code_point_at_or_none(range.start()).is_some_and(|cp| {
-                icu_properties::CodePointMapData::<icu_properties::props::Script>::new().get32(cp as u32)
-                    == icu_properties::props::Script::Hangul
-            });
+            let is_hangul = |range: TextRange| {
+                text.code_point_at_or_none(range.start()).is_some_and(|cp| {
+                    icu_properties::CodePointMapData::<icu_properties::props::Script>::new()
+                        .get32(cp as u32)
+                        == icu_properties::props::Script::Hangul
+                })
+            };
             let hangul = is_hangul(resolved.range);
             let mut end_index = range_index + 1;
             let mut prev_end = resolved.range.end();
@@ -738,7 +768,8 @@ pub fn shape_paragraph(
                     || inline_object_by_range.contains_key(&next.range)
                     || white_space_units.contains_key(&next.range)
                     || cached_segment_shaping.contains_key(&next.range)
-                    || (!input.content.spans.is_empty() && style_at(next.range.start()) != run_style)
+                    || (!input.content.spans.is_empty()
+                        && style_at(next.range.start()) != run_style)
                 {
                     break;
                 }
@@ -767,13 +798,18 @@ pub fn shape_paragraph(
                     .build(),
                 );
                 let clusters_split = shaped.shaping.clusters.len() == run_count
-                    && shaped.shaping.clusters.iter().enumerate().all(|(i, cluster)| {
-                        let expected = TextRange::new(
-                            run_range.start() + i as i32,
-                            run_range.start() + i as i32 + 1,
-                        );
-                        cluster.range == expected
-                    });
+                    && shaped
+                        .shaping
+                        .clusters
+                        .iter()
+                        .enumerate()
+                        .all(|(i, cluster)| {
+                            let expected = TextRange::new(
+                                run_range.start() + i as i32,
+                                run_range.start() + i as i32 + 1,
+                            );
+                            cluster.range == expected
+                        });
                 if !clusters_split {
                     batch_cjk_supported = false;
                 }
@@ -878,7 +914,11 @@ fn dash_ink_coverage_deficient(result: &ShapingResult, display: &Text, size: f32
     };
     ink.right - ink.left < DASH_SUBSTITUTION_TARGET_EM * size * DASH_SUBSTITUTION_MIN_INK_COVERAGE
 }
-fn shaping_segments(role: FontRole, range: TextRange, text: &Text) -> smallvec::SmallVec<[TextRange;2]> {
+fn shaping_segments(
+    role: FontRole,
+    range: TextRange,
+    text: &Text,
+) -> smallvec::SmallVec<[TextRange; 2]> {
     if role != FontRole::WesternText {
         return smallvec::smallvec![range];
     }
@@ -897,7 +937,7 @@ fn shaping_segments(role: FontRole, range: TextRange, text: &Text) -> smallvec::
     out.push(TextRange::new(start, range.end()));
     out
 }
-fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> smallvec::SmallVec<[TextRange;2]> {
+fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> smallvec::SmallVec<[TextRange; 2]> {
     let mut end = range.start();
     while end < range.end()
         && text
@@ -907,7 +947,10 @@ fn point_mark_prefixed_ranges(text: &Text, range: TextRange) -> smallvec::SmallV
     {
         end += 1
     }
-    if end > range.start() && end < range.end() && text.char_at_or_none(end).is_some_and(|c| !c.is_ascii()) {
+    if end > range.start()
+        && end < range.end()
+        && text.char_at_or_none(end).is_some_and(|c| !c.is_ascii())
+    {
         end = source_grapheme_boundaries(text, TextRange::new(end - 1, range.end()))[1];
     }
     if end > range.start() && end < range.end() {
@@ -961,7 +1004,7 @@ fn latin_word_cuts(
     out.sort();
     out
 }
-fn syllable_bounds(syllable: &[i32], length: i32) -> smallvec::SmallVec<[i32;4]> {
+fn syllable_bounds(syllable: &[i32], length: i32) -> smallvec::SmallVec<[i32; 4]> {
     let mut out = smallvec::smallvec![0];
     out.extend_from_slice(syllable);
     out.push(length);
@@ -1007,7 +1050,8 @@ fn camel_case_cuts(text: &Text, range: TextRange) -> Vec<ScalarOffset> {
     bounds.push(0);
     bounds.extend(humps.iter().copied());
     bounds.push(chars.len());
-    bounds.windows(3)
+    bounds
+        .windows(3)
         .filter(|w| w[1] - w[0] >= 2 && w[2] - w[1] >= 2)
         .map(|w| range.start() + chars[w[1]].0.value())
         .collect()
@@ -1246,9 +1290,12 @@ fn bibliographic_numeric_locator_break_offsets(text: &Text) -> Vec<i32> {
     vec![open as i32, (colon + 1) as i32]
 }
 fn is_latin_letter(ch: char) -> bool {
-    if ch.is_ascii() { return ch.is_ascii_alphabetic(); }
+    if ch.is_ascii() {
+        return ch.is_ascii_alphabetic();
+    }
     CodePointMapData::<Script>::new().get(ch) == Script::Latin
-        && unicode_word_character::contains(ch) && !unicode_word_character::is_number(ch)
+        && unicode_word_character::contains(ch)
+        && !unicode_word_character::is_number(ch)
 }
 
 /// 词首尾允许标点，词中间的分隔符仍按技术字符串处理。
@@ -1257,10 +1304,19 @@ fn word_with_edge_punctuation(word: &Text) -> bool {
     let mut trailing = false;
     for ch in word.chars() {
         if unicode_word_character::contains(ch) && !unicode_word_character::is_number(ch) {
-            if trailing { return false; }
+            if trailing {
+                return false;
+            }
             seen = true;
-        } else if matches!(CodePointMapData::<LineBreak>::new().get(ch),
-            LineBreak::OP | LineBreak::QU | LineBreak::CL | LineBreak::CP | LineBreak::EX | LineBreak::IS) {
+        } else if matches!(
+            CodePointMapData::<LineBreak>::new().get(ch),
+            LineBreak::OP
+                | LineBreak::QU
+                | LineBreak::CL
+                | LineBreak::CP
+                | LineBreak::EX
+                | LineBreak::IS
+        ) {
             trailing = seen;
         } else {
             return false;
@@ -1795,12 +1851,18 @@ mod tests {
             )
         }
 
-        fn metrics(&self, request: &crate::font::font_metrics::FontMetricsRequest) -> RawFontMetrics {
+        fn metrics(
+            &self,
+            request: &crate::font::font_metrics::FontMetricsRequest,
+        ) -> RawFontMetrics {
             RawFontMetrics::new(request.font_size * 0.8, request.font_size * 0.2)
         }
     }
 
-    fn run_cjk_batch_shape(backend: &CjkBatchTestBackend, raw: &str) -> ParagraphShapingStageResult {
+    fn run_cjk_batch_shape(
+        backend: &CjkBatchTestBackend,
+        raw: &str,
+    ) -> ParagraphShapingStageResult {
         let text = Text::from(raw);
         let input = LayoutInput::builder(
             TiqianTextContent::new(text.clone()),
@@ -1848,9 +1910,18 @@ mod tests {
         assert_eq!(backend.calls(), 1);
         assert_eq!(result.shaping_results.len(), 1);
         assert_eq!(result.shaping_results[0].clusters.len(), 3);
-        assert_eq!(result.shaping_results[0].clusters[0].range, text_range(0, 1));
-        assert_eq!(result.shaping_results[0].clusters[1].range, text_range(1, 2));
-        assert_eq!(result.shaping_results[0].clusters[2].range, text_range(2, 3));
+        assert_eq!(
+            result.shaping_results[0].clusters[0].range,
+            text_range(0, 1)
+        );
+        assert_eq!(
+            result.shaping_results[0].clusters[1].range,
+            text_range(1, 2)
+        );
+        assert_eq!(
+            result.shaping_results[0].clusters[2].range,
+            text_range(2, 3)
+        );
     }
 
     #[test]
@@ -1893,8 +1964,17 @@ mod tests {
         // 1 次批量尝试返回聚合单 cluster，自动退回 3 次逐字 shaping。
         assert_eq!(backend.calls(), 4);
         assert_eq!(result.shaping_results.len(), 3);
-        assert_eq!(result.shaping_results[0].clusters[0].range, text_range(0, 1));
-        assert_eq!(result.shaping_results[1].clusters[0].range, text_range(1, 2));
-        assert_eq!(result.shaping_results[2].clusters[0].range, text_range(2, 3));
+        assert_eq!(
+            result.shaping_results[0].clusters[0].range,
+            text_range(0, 1)
+        );
+        assert_eq!(
+            result.shaping_results[1].clusters[0].range,
+            text_range(1, 2)
+        );
+        assert_eq!(
+            result.shaping_results[2].clusters[0].range,
+            text_range(2, 3)
+        );
     }
 }

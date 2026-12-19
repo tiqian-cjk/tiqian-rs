@@ -82,8 +82,7 @@ fn test_progressive_tier_promotion_branches() {
     let other_span = text_range(1, 3);
 
     let no_promotion_config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([
             (
@@ -129,8 +128,7 @@ fn test_progressive_tier_promotion_branches() {
         ..Default::default()
     };
     let mixed_promotion_config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([
             (
@@ -154,8 +152,7 @@ fn test_commit_segment_original_break_not_null_resulting_break_null() {
     let clusters = latin_clusters();
     let span = text_range(0, clusters.len() as i32);
     let config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([(
             2,

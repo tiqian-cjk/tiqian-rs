@@ -26,9 +26,13 @@ pub(crate) fn shaping_script(source: &Text, role: FontRole) -> Option<&'static s
         FontRole::CjkText | FontRole::CjkPunctuation => "Hani",
         _ => return None,
     };
-    Some(source.chars().find_map(specific_script)
-        .and_then(|script| PropertyNamesShort::<Script>::new().get(script))
-        .unwrap_or(fallback))
+    Some(
+        source
+            .chars()
+            .find_map(specific_script)
+            .and_then(|script| PropertyNamesShort::<Script>::new().get(script))
+            .unwrap_or(fallback),
+    )
 }
 
 /// 缺少 face evidence 的 display substitution 所使用的跨模块 capability contract。

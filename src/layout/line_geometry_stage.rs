@@ -73,7 +73,10 @@ pub fn build_line_boxes(
     line_hyphen_advance_at: &dyn Fn(i32) -> f32,
     hyphen_glyphs: &[Glyph],
 ) -> LineBoxStageResult {
-    let trimmed_advances: Vec<f32> = trimmed_clusters.iter().map(|cluster| cluster.advance).collect();
+    let trimmed_advances: Vec<f32> = trimmed_clusters
+        .iter()
+        .map(|cluster| cluster.advance)
+        .collect();
     build_line_boxes_with_trimmed_advances(
         input,
         line_solution,
@@ -253,7 +256,7 @@ pub fn resolve_line_vertical_geometry(
             cluster_index_range_for(natural_clusters, ruby.base_range).map(|range| (ruby, range))
         })
         .collect();
-    let per_line_ruby_extent: smallvec::SmallVec<[f32;4]> = line_solution
+    let per_line_ruby_extent: smallvec::SmallVec<[f32; 4]> = line_solution
         .lines
         .iter()
         .map(|line| {
@@ -271,7 +274,7 @@ pub fn resolve_line_vertical_geometry(
                 .fold(0.0, f32::max)
         })
         .collect();
-    let per_line_ruby_deficit: smallvec::SmallVec<[f32;4]> = per_line_ruby_extent
+    let per_line_ruby_deficit: smallvec::SmallVec<[f32; 4]> = per_line_ruby_extent
         .iter()
         .map(|extent| (extent - existing_interline_space).max(0.0))
         .collect();
@@ -311,7 +314,7 @@ pub fn resolve_line_vertical_geometry(
                 RubyLineHeightReason::ExistingInterlineSpaceFitsRuby
             },
         });
-    let line_object_ascent: smallvec::SmallVec<[f32;4]> = line_solution
+    let line_object_ascent: smallvec::SmallVec<[f32; 4]> = line_solution
         .lines
         .iter()
         .map(|line| {
@@ -325,7 +328,7 @@ pub fn resolve_line_vertical_geometry(
                 .fold(0.0, f32::max)
         })
         .collect();
-    let line_object_descent: smallvec::SmallVec<[f32;4]> = line_solution
+    let line_object_descent: smallvec::SmallVec<[f32; 4]> = line_solution
         .lines
         .iter()
         .map(|line| {
@@ -339,11 +342,11 @@ pub fn resolve_line_vertical_geometry(
                 .fold(0.0, f32::max)
         })
         .collect();
-    let top_intrusion: smallvec::SmallVec<[f32;4]> = line_object_ascent
+    let top_intrusion: smallvec::SmallVec<[f32; 4]> = line_object_ascent
         .iter()
         .map(|ascent| (ascent - base_ascent).max(0.0))
         .collect();
-    let bottom_intrusion: smallvec::SmallVec<[f32;4]> = line_object_descent
+    let bottom_intrusion: smallvec::SmallVec<[f32; 4]> = line_object_descent
         .iter()
         .map(|descent| (descent - base_descent).max(0.0))
         .collect();
@@ -358,7 +361,7 @@ pub fn resolve_line_vertical_geometry(
     };
     let base_top = base_line_metrics.baseline;
     let base_bottom = base_line_metrics.height - base_line_metrics.baseline;
-    let combined_extra: smallvec::SmallVec<[f32;4]> = (0..line_solution.lines.len())
+    let combined_extra: smallvec::SmallVec<[f32; 4]> = (0..line_solution.lines.len())
         .map(|index| {
             if index == 0 {
                 line_ruby_top_extra[index].max((line_object_ascent[index] - base_top).max(0.0))
@@ -375,7 +378,7 @@ pub fn resolve_line_vertical_geometry(
             }
         })
         .collect();
-    let object_extra: smallvec::SmallVec<[f32;4]> = combined_extra
+    let object_extra: smallvec::SmallVec<[f32; 4]> = combined_extra
         .iter()
         .zip(&line_ruby_top_extra)
         .map(|(combined, ruby)| (combined - ruby).max(0.0))
@@ -550,14 +553,12 @@ pub fn build_glyph_runs(
     font_resolutions: &HashMap<TextRange, FontResolution>,
 ) -> Vec<GlyphRun> {
     let mut runs = Vec::with_capacity(1);
-    let mut run_clusters: smallvec::SmallVec<[&Cluster;2]> = smallvec::SmallVec::new();
+    let mut run_clusters: smallvec::SmallVec<[&Cluster; 2]> = smallvec::SmallVec::new();
     let mut run_features: &[String] = &[];
     let has_features = !open_type_features_by_cluster_range.is_empty();
     let has_atoms = !atom_class_by_range.is_empty();
 
-    let flush_run = |clusters: &[&Cluster],
-                     features: &[String],
-                     runs: &mut Vec<GlyphRun>| {
+    let flush_run = |clusters: &[&Cluster], features: &[String], runs: &mut Vec<GlyphRun>| {
         if clusters.is_empty() {
             return;
         }

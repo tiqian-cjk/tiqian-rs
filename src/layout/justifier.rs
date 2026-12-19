@@ -887,7 +887,7 @@ impl Justifier {
             };
         }
         let mut remaining = surplus;
-        let mut tiers: smallvec::SmallVec<[i32;4]> = shrink_opportunities
+        let mut tiers: smallvec::SmallVec<[i32; 4]> = shrink_opportunities
             .iter()
             .filter(|opportunity| opportunity.capacity > 0.0)
             .map(|opportunity| opportunity.tier)

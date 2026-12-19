@@ -1653,7 +1653,8 @@ fn selection_word_kind(text: &Text, start: ScalarOffset, _end: ScalarOffset) -> 
     if CodePointSetData::new::<Ideographic>().contains(character) {
         return SelectionWordKind::Single;
     }
-    if unicode_word_character::contains(character) || SELECTION_WORD_CONNECTORS.contains(&character) {
+    if unicode_word_character::contains(character) || SELECTION_WORD_CONNECTORS.contains(&character)
+    {
         return SelectionWordKind::Word;
     }
     SelectionWordKind::Single

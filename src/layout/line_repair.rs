@@ -75,13 +75,22 @@ pub fn apply_kinsoku_repairs(
         let mut candidates = Vec::new();
         let pushed = if let Some(end) = unbreakable.group_end(first, curr.cluster_range.last()) {
             try_push_in(
-                &previous, &curr, natural, adjusted,
+                &previous,
+                &curr,
+                natural,
+                adjusted,
                 line_limit(max_width, first_line_indent, previous.cluster_range.first()),
-                opportunities, push_in_penalty, Some(end), RepairReasonCode::ForbiddenAtLineStart,
+                opportunities,
+                push_in_penalty,
+                Some(end),
+                RepairReasonCode::ForbiddenAtLineStart,
             )
         } else {
             PushInResult {
-                previous: previous.clone(), current: Some(curr.clone()), accepted: false, shrink: 0.,
+                previous: previous.clone(),
+                current: Some(curr.clone()),
+                accepted: false,
+                shrink: 0.,
                 #[cfg(feature = "debug-info")]
                 candidate: RepairCandidate {
                     kind: RepairKind::PushIn,
@@ -90,8 +99,11 @@ pub fn apply_kinsoku_repairs(
                     penalty: push_in_penalty,
                     accepted: false,
                     rejection_reason: Some(RepairRejection::GroupCrossesCurrentLine),
-                    target_cluster_index: Some(first), carried_cluster_index: None,
-                    shrink: 0., required_shrink: 0., available_capacity: 0.,
+                    target_cluster_index: Some(first),
+                    carried_cluster_index: None,
+                    shrink: 0.,
+                    required_shrink: 0.,
+                    available_capacity: 0.,
                 },
             }
         };
@@ -117,7 +129,8 @@ pub fn apply_kinsoku_repairs(
                         .iter()
                         .all(|index| range.contains(*index))
             });
-        if hangable.contains(&offender) && (previous.hanging_cluster_indices.is_empty() || extends)
+        if hangable.contains(&offender)
+            && (previous.hanging_cluster_indices.is_empty() || extends)
             && unbreakable.allows_hang_after(offender, extendable_hang)
         {
             let end = mandatory_break_tail_end(&curr, offender, adjusted);
@@ -874,7 +887,7 @@ pub(crate) fn distribute_push_in_shrink(
     }
     let mut result = Vec::new();
     let mut remaining = total;
-    let mut tiers: smallvec::SmallVec<[_;4]> = opportunities
+    let mut tiers: smallvec::SmallVec<[_; 4]> = opportunities
         .iter()
         .map(|opportunity| opportunity.tier)
         .collect();

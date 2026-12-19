@@ -19,23 +19,28 @@ include = [
 [features]
 default = ["std"]
 
-std = ["runtime-std", "collections-hashbrown", "math-std", "shared-auto"]
 no-std = ["collections-hashbrown", "math-libm", "shared-auto"]
+std = ["runtime-std", "collections-hashbrown", "math-std", "shared-auto"]
+
 runtime-std = []
+
 collections-hashbrown = ["dep:hashbrown"]
 collections-std = ["runtime-std"]
-math-std = ["runtime-std"]
+
 math-libm = ["dep:libm"]
+math-std = ["runtime-std"]
+
 shared-auto = []
 shared-portable = ["dep:portable-atomic-util"]
+
 debug-info = []
 
 [dependencies]
-smallvec = {version="1.16.7", features=["union"]}
 icu_properties = {version = "2.4", default-features = false, features = ["compiled_data"]}
+libm = {version = "0.2", optional = true}
 log = {version = "0.4", default-features = false}
 once_cell = {version = "1.21", default-features = false, features = ["alloc"]}
-libm = {version = "0.2", optional = true}
+smallvec = {version = "1.16.7", features = ["union"]}
 
 hashbrown = {version = "0.17", optional = true}
 
@@ -43,8 +48,8 @@ hashbrown = {version = "0.17", optional = true}
 portable-atomic-util = {version = "0.2", default-features = false, features = ["alloc"], optional = true}
 
 [target.'cfg(not(target_has_atomic = "ptr"))'.dependencies]
-portable-atomic-util = {version = "0.2", default-features = false, features = ["alloc"]}
 once_cell = {version = "1.21", default-features = false, features = ["alloc", "portable-atomic"]}
+portable-atomic-util = {version = "0.2", default-features = false, features = ["alloc"]}
 
 [workspace]
 default-members = [".", "crates/tiqian-tests", "crates/tiqian-demo", "crates/tiqian-bench"]

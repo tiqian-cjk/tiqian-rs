@@ -481,7 +481,11 @@ fn resolve_unicode_punctuation_boundaries_apostrophe_and_latin_word_branches() {
                 16.0,
             ),
         ],
-        &[FontRole::WesternText, FontRole::WesternText, FontRole::CjkText],
+        &[
+            FontRole::WesternText,
+            FontRole::WesternText,
+            FontRole::CjkText,
+        ],
         &[],
     );
     assert!(
@@ -585,7 +589,11 @@ fn resolve_unicode_punctuation_boundaries_surrogate_scanning_variations() {
                 16.0,
             ),
         ],
-        &[FontRole::WesternText, FontRole::Emoji, FontRole::WesternText],
+        &[
+            FontRole::WesternText,
+            FontRole::Emoji,
+            FontRole::WesternText,
+        ],
         &[],
     );
     assert!(result_decimal.forbidden_line_start_clusters.contains(&2));

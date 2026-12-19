@@ -327,7 +327,11 @@ fn ascii_point_mark_kinsoku_skips_empty_text_clusters() {
         cluster(",", 1, 8.0, "latin"),
         display_cluster("", "x", 2, EM, "latin"),
     ];
-    let roles = [FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = [
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let result = attached_ascii_point_mark_kinsoku(
         &empty_next,
         &roles,

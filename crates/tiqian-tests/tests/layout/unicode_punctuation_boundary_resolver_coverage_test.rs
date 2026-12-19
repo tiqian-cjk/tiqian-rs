@@ -946,7 +946,11 @@ fn resolve_unicode_punctuation_boundaries_next_content_cluster_returns_content()
                 16.0,
             ),
         ],
-        &[FontRole::WesternText, FontRole::WesternText, FontRole::CjkText],
+        &[
+            FontRole::WesternText,
+            FontRole::WesternText,
+            FontRole::CjkText,
+        ],
         &[],
     );
     assert!(!result.unbreakable_ranges.is_empty());

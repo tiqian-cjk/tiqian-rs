@@ -38,8 +38,7 @@ fn foreign_span_candidate_survives_the_promotion_pool_purge() {
     let clusters = latin_clusters();
     let span = text_range(0, clusters.len() as i32);
     let config = LineBreakerConfig {
-        shrink_opportunities: 
-            vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
+        shrink_opportunities: vec![ShrinkOpportunity::new(2, 2, 5.0, ShrinkChannel::RawAdvance)],
         line_adjustment_push_in: true,
         progressive_break_opportunities: tiqian::common::HashMap::from([
             (
@@ -93,7 +92,10 @@ fn committed_compressed_line_with_foreign_span_opportunities_keeps_plain_push_in
             ),
             (
                 3,
-                ProgressiveBreakOpportunity::new(ProgressiveBreakTier::Whitespace, text_range(2, 4)),
+                ProgressiveBreakOpportunity::new(
+                    ProgressiveBreakTier::Whitespace,
+                    text_range(2, 4),
+                ),
             ),
         ]),
         ..Default::default()

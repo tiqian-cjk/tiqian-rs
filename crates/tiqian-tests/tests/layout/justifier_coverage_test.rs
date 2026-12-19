@@ -531,7 +531,11 @@ fn virtual_sino_western_gap_skips_protected_and_typed_edges() {
         c(" ", 1, 4.0, "lat"),
         c("a", 2, EM, "lat"),
     ];
-    let typed_left_roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let typed_left_roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let typed_left_edges = vec![
         e(
             EastAsianSpacingValue::Wide,
@@ -572,7 +576,11 @@ fn virtual_sino_western_gap_skips_protected_and_typed_edges() {
         c(" a", 1, EM, "lat"),
         c("b", 2, EM, "lat"),
     ];
-    let typed_right_roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let typed_right_roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let typed_right_edges = vec![
         e(
             EastAsianSpacingValue::Wide,
@@ -803,7 +811,11 @@ fn typed_sino_western_space_stretches_from_its_base() {
         c(" ", 1, 2.0, "k"),
         c("b", 2, EM, "lat"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let edges = vec![
         e(
             EastAsianSpacingValue::Wide,
@@ -967,7 +979,11 @@ fn mixed_capacity_sino_western_opps_skip_zero_capacity_in_overflow() {
         c(" ", 1, 2.0, "k"),
         c("a", 2, EM, "lat"),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let edges = vec![
         e(
             EastAsianSpacingValue::Wide,
@@ -1706,7 +1722,11 @@ fn paragraph_edge_space_lines_cover_the_boundary_guards() {
         c("中", 1, EM, "k"),
         c("x", 2, EM, "lat"),
     ];
-    let roles = vec![FontRole::WesternText, FontRole::CjkText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::WesternText,
+        FontRole::CjkText,
+        FontRole::WesternText,
+    ];
     let edges = vec![
         e(
             EastAsianSpacingValue::Narrow,

@@ -32,7 +32,9 @@ fn input(text: &str) -> LayoutInput {
 
 #[test]
 fn script_changes_split_shaping_but_keep_words_together() {
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     let result = engine.layout(input("abcनमस्ते"));
     assert_eq!(result.clusters.len(), 2);
     assert_eq!(result.clusters[0].range, text_range(0, 3));
@@ -662,10 +664,7 @@ fn emoji_role_matrix_separates_supported_sequences_from_adjacent_and_unrelated_t
                 ("中", FontRole::CjkText),
             ],
         ),
-        (
-            "中🏽",
-            vec![("中🏽", FontRole::CjkText)],
-        ),
+        ("中🏽", vec![("中🏽", FontRole::CjkText)]),
         (
             "a👩‍中",
             vec![

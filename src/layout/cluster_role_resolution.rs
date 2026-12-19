@@ -242,11 +242,15 @@ pub fn cluster_role_ranges_with_options(
         }
 
         // 角色分段不能截断末尾字素，显式样式边界仍优先。
-        if role != FontRole::Emoji && (start + 1 >= grapheme_end || source_grapheme_boundaries.binary_search(&start).is_ok()) {
+        if role != FontRole::Emoji
+            && (start + 1 >= grapheme_end
+                || source_grapheme_boundaries.binary_search(&start).is_ok())
+        {
             let end = if index <= grapheme_end {
                 grapheme_end
             } else {
-                source_grapheme_boundaries[source_grapheme_boundaries.partition_point(|&b| b < index)]
+                source_grapheme_boundaries
+                    [source_grapheme_boundaries.partition_point(|&b| b < index)]
             };
             while index < end && !options.span_boundaries.contains(&index) {
                 index += 1;
@@ -537,9 +541,6 @@ mod tests {
             vec![(text_range(0, 2), FontRole::WesternText)],
             resolve("a\u{20E3}"),
         );
-        assert_eq!(
-            vec![(text_range(0, 2), FontRole::CjkText)],
-            resolve("中🏽"),
-        );
+        assert_eq!(vec![(text_range(0, 2), FontRole::CjkText)], resolve("中🏽"),);
     }
 }

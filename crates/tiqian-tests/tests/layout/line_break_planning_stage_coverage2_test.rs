@@ -109,7 +109,10 @@ fn test_font_resolution_metrics_use_resolved_face() {
         FontFaceId::with_resource_id("test"),
         result.metric_decisions[0].request.face
     );
-    assert_eq!(FontRole::WesternText, result.metric_decisions[0].request.role);
+    assert_eq!(
+        FontRole::WesternText,
+        result.metric_decisions[0].request.role
+    );
 }
 
 #[test]

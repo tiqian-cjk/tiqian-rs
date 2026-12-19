@@ -206,7 +206,11 @@ fn closed_space_gap_in_typed_sino_western_and_uniform_space() {
         cluster(1, " ", 4.0),
         cluster(2, "a", EM),
     ];
-    let roles = vec![FontRole::CjkText, FontRole::WesternText, FontRole::WesternText];
+    let roles = vec![
+        FontRole::CjkText,
+        FontRole::WesternText,
+        FontRole::WesternText,
+    ];
     let spacing = vec![
         edges(
             EastAsianSpacingValue::Wide,

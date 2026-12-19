@@ -232,14 +232,9 @@ fn keeps_text_start_latin_quote_pair_in_latin_run() {
             .expect("cluster must have a final font face")
             .resource_id()
     );
-    assert!(
-        result
-            .debug
-            .font_decisions
-            .iter()
-            .any(|decision| decision.range == text_range(0, 7)
-                && decision.role == FontRole::WesternText)
-    );
+    assert!(result.debug.font_decisions.iter().any(
+        |decision| decision.range == text_range(0, 7) && decision.role == FontRole::WesternText
+    ));
 }
 
 #[test]
@@ -902,10 +897,12 @@ fn supports_supplementary_letters_inside_latin_word_internal_quotes() {
         .collect();
     assert_eq!(2, overrides.len());
     assert!(
-        overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::WesternText
-                && override_info.source == "NonCjkWordInternalQuotePair"
-        )
+        overrides
+            .iter()
+            .all(
+                |override_info| override_info.overridden_role == FontRole::WesternText
+                    && override_info.source == "NonCjkWordInternalQuotePair"
+            )
     );
 }
 
@@ -920,10 +917,12 @@ fn keeps_letter_bounded_word_internal_quotes_latin() {
         .collect();
     assert_eq!(2, overrides.len());
     assert!(
-        overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::WesternText
-                && override_info.source == "NonCjkWordInternalQuotePair"
-        )
+        overrides
+            .iter()
+            .all(
+                |override_info| override_info.overridden_role == FontRole::WesternText
+                    && override_info.source == "NonCjkWordInternalQuotePair"
+            )
     );
 }
 
@@ -938,10 +937,12 @@ fn keeps_digit_content_inside_letter_bounded_quotes_latin() {
         .collect();
     assert_eq!(2, overrides.len());
     assert!(
-        overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::WesternText
-                && override_info.source == "NonCjkWordInternalQuotePair"
-        )
+        overrides
+            .iter()
+            .all(
+                |override_info| override_info.overridden_role == FontRole::WesternText
+                    && override_info.source == "NonCjkWordInternalQuotePair"
+            )
     );
 }
 
@@ -996,10 +997,12 @@ fn keeps_empty_word_internal_quotes_latin() {
         .collect();
     assert_eq!(2, overrides.len());
     assert!(
-        overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::WesternText
-                && override_info.source == "NonCjkWordInternalQuotePair"
-        )
+        overrides
+            .iter()
+            .all(
+                |override_info| override_info.overridden_role == FontRole::WesternText
+                    && override_info.source == "NonCjkWordInternalQuotePair"
+            )
     );
 }
 
@@ -1014,10 +1017,12 @@ fn keeps_astral_letter_bounded_word_internal_quotes_latin() {
         .collect();
     assert_eq!(2, overrides.len());
     assert!(
-        overrides.iter().all(
-            |override_info| override_info.overridden_role == FontRole::WesternText
-                && override_info.source == "NonCjkWordInternalQuotePair"
-        )
+        overrides
+            .iter()
+            .all(
+                |override_info| override_info.overridden_role == FontRole::WesternText
+                    && override_info.source == "NonCjkWordInternalQuotePair"
+            )
     );
 }
 

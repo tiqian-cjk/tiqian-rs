@@ -28,7 +28,11 @@ fn unicode_18_line_break_conformance() {
         assert_eq!(expected.len(), points.len(), "{line}");
         for (i, point) in points.iter().enumerate() {
             assert_eq!(point.index, scalar_offset(i as i32 + 1), "{line}");
-            assert_eq!(point.kind != BreakKind::Forbidden, expected[i], "{line}: {point:?}");
+            assert_eq!(
+                point.kind != BreakKind::Forbidden,
+                expected[i],
+                "{line}: {point:?}"
+            );
         }
         cases += 1;
     }
@@ -55,13 +59,20 @@ fn constraints_distinguish_decimal_breaks_and_authored_newlines() {
     assert!(analyzer.analyze(&Text::from("")).is_empty());
     let points = analyzer.analyze(&Text::from("a .5,\r\nb"));
     let expected = [
-        (Forbidden, BeforeSpace, "LB7"), (Allowed, General, "LB15c"),
-        (Forbidden, General, "LB25"), (Forbidden, BeforeInfix, "LB15d"),
-        (Forbidden, BeforeMandatory, "LB6"), (Forbidden, General, "LB5"),
-        (Required, General, "LB5"), (Required, General, "LB3"),
+        (Forbidden, BeforeSpace, "LB7"),
+        (Allowed, General, "LB15c"),
+        (Forbidden, General, "LB25"),
+        (Forbidden, BeforeInfix, "LB15d"),
+        (Forbidden, BeforeMandatory, "LB6"),
+        (Forbidden, General, "LB5"),
+        (Required, General, "LB5"),
+        (Required, General, "LB3"),
     ];
     assert_eq!(points.len(), expected.len());
     for (point, expected) in points.iter().zip(expected) {
-        assert_eq!((point.kind, point.constraint, point.reason.as_str()), expected);
+        assert_eq!(
+            (point.kind, point.constraint, point.reason.as_str()),
+            expected
+        );
     }
 }

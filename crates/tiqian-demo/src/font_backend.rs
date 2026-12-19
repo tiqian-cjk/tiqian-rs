@@ -1092,7 +1092,11 @@ mod tests {
     #[test]
     fn harfrust_glyph_clusters_stay_inside_the_layout_cluster() {
         let catalog = DemoFontCatalog::load().unwrap();
-        let shaped = catalog.shape(&request("a😀b", FontRole::WesternText, TextStyle::default()));
+        let shaped = catalog.shape(&request(
+            "a😀b",
+            FontRole::WesternText,
+            TextStyle::default(),
+        ));
         assert_eq!(shaped.shaping.clusters.len(), 1);
         assert_eq!(shaped.shaping.clusters[0].range, text_range(0, 3));
         assert!(

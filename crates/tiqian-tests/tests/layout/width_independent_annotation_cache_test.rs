@@ -361,22 +361,40 @@ fn assert_cached_and_uncached_match(
 
 #[test]
 fn cached_unicode_decisions_follow_strictness_and_reshaping() {
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     for (width, strict) in [(960., true), (64., false), (960., true), (240., false)] {
         let result = engine.layout(input("中ゃ甲 abcनमस्ते中文", width));
-        let points: Vec<_> = result.debug.break_opportunity_decisions.iter()
-            .filter(|d| d.boundary_source.is_some()).collect();
+        let points: Vec<_> = result
+            .debug
+            .break_opportunity_decisions
+            .iter()
+            .filter(|d| d.boundary_source.is_some())
+            .collect();
         assert_eq!(points.len(), result.clusters.len() - 1);
         assert_eq!(points[0].range, text_range(0, 1));
-        assert_eq!(points[0].reason, if strict { "Uax14BaseBoundary:LB21" } else { "Uax14BaseBoundary:LB31" });
+        assert_eq!(
+            points[0].reason,
+            if strict {
+                "Uax14BaseBoundary:LB21"
+            } else {
+                "Uax14BaseBoundary:LB31"
+            }
+        );
         assert_eq!(points[0].break_offsets.is_empty(), strict);
-        assert_eq!(points[0].boundary_source, Some(if strict { "Forbidden" } else { "Allowed" }));
+        assert_eq!(
+            points[0].boundary_source,
+            Some(if strict { "Forbidden" } else { "Allowed" })
+        );
     }
 }
 
 #[test]
 fn unicode_glue_and_joiners_keep_adjacent_clusters_together() {
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     for separator in ['\u{2060}', '\u{00A0}', '\u{202F}'] {
         let text = format!("甲乙丙{separator}丁");
         let wide = engine.layout(input(&text, 400.0));

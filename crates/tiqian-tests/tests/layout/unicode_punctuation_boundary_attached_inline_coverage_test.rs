@@ -459,7 +459,11 @@ fn resolve_attached_inline_inter_char_boundaries_western_bracket_only() {
                 16.0,
             ),
         ],
-        &[FontRole::WesternText, FontRole::WesternText, FontRole::CjkText],
+        &[
+            FontRole::WesternText,
+            FontRole::WesternText,
+            FontRole::CjkText,
+        ],
         &[EastAsianSpacingEdges {
             leading: EastAsianSpacingValue::Other,
             trailing: EastAsianSpacingValue::Other,
