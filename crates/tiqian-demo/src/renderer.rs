@@ -55,7 +55,7 @@ impl<'a> DemoRenderer<'a> {
         result: &LayoutResult,
         replay_index: &LayoutResultReplayIndex,
     ) -> Result<(), String> {
-        for position in &replay_index.positioned_clusters {
+        for position in &replay_index.interaction.positioned_clusters {
             let Some(glyphs) = replay_index.glyphs_by_cluster_range.get(&position.range) else {
                 continue;
             };
@@ -614,6 +614,7 @@ fn line_ink_skip_intervals(
     band_bottom: f32,
 ) -> Vec<(f32, f32)> {
     let Some(positions) = replay_index
+        .interaction
         .positioned_clusters_by_line
         .get(line_index as usize)
     else {

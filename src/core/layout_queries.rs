@@ -3,21 +3,16 @@
 use crate::common::{Arc, HashMap, round};
 use alloc::{format, string::String, vec, vec::Vec};
 
-use icu_properties::{CodePointSetData, props::Ideographic};
-
 use super::geometry::{Rect, ScalarOffset, TextRange};
 use super::layout_model::{
     AutoSpaceSide, Glyph, LayoutResult, LineBox, LineEndReason, ResolvedFontMetrics,
 };
-use super::source_interaction_boundaries::{
-    SourceBoundaryBias, coerce_to_interaction_boundary, interaction_boundaries,
-};
+use super::source_interaction_boundaries::{SourceBoundaryBias, TextInteractionIndex};
 use super::text::Text;
 use super::text_model::{
     DecorationKind, RichTextBackgroundMetricPolicy, RichTextLayer, RichTextLayerKind, RichTextSpan,
     RubyKind, TextStyle,
 };
-use super::unicode_word_character::unicode_word_character;
 use crate::font::font_metrics::MetricBox;
 
 const INTERLINEAR_UNDERLINE_OFFSET_EM: f32 = 0.18;
@@ -471,20 +466,43 @@ pub fn glyph_ink_bounds(result: &LayoutResult) -> Option<Rect> {
 /// Compose-like line lookup backed by Tiqian line boxes. End offsets attach to the previous line so
 /// a caret at paragraph end stays on the final visible line.
 pub fn get_line_for_offset(result: &LayoutResult, offset: ScalarOffset) -> i32 {
+    let text_index = text_interaction_index(result);
+    line_index_for_offset(result, &text_index, offset)
+}
+
+pub(crate) fn line_index_for_offset(
+    result: &LayoutResult,
+    text_index: &TextInteractionIndex,
+    offset: ScalarOffset,
+) -> i32 {
     if result.lines.is_empty() {
         return -1;
     }
     let text_length = result.input.content.text.scalar_len();
-    let clamped = nearest_interaction_offset(result, offset.min(text_length));
+    let clamped = text_index.coerce_offset(offset.min(text_length), SourceBoundaryBias::Nearest);
+    line_index_for_clamped_offset(result, clamped)
+}
+
+pub(crate) fn line_index_for_clamped_offset(
+    result: &LayoutResult,
+    clamped: ScalarOffset,
+) -> i32 {
+    if result.lines.is_empty() {
+        return -1;
+    }
+    let text_length = result.input.content.text.scalar_len();
     if clamped == text_length {
         return result.lines.len() as i32 - 1;
     }
-    result
+    let index = result
         .lines
-        .iter()
-        .position(|line| clamped >= line.range.start() && clamped < line.range.end())
-        .map(|index| index as i32)
-        .unwrap_or_else(|| nearest_line_for_offset(result, clamped))
+        .partition_point(|line| line.range.end() <= clamped);
+    if let Some(line) = result.lines.get(index)
+        && clamped >= line.range.start()
+    {
+        return index as i32;
+    }
+    nearest_line_for_offset(result, clamped)
 }
 
 /// Returns the occupied cluster box containing `offset`. A paragraph-end offset returns the final
@@ -1394,9 +1412,27 @@ pub fn get_cursor_rect_with_width(
             bottom: 0.0,
         };
     }
+    let text_index = text_interaction_index(result);
+    cursor_rect_with_text_index(result, &text_index, offset, width)
+}
+
+pub(crate) fn cursor_rect_with_text_index(
+    result: &LayoutResult,
+    text_index: &TextInteractionIndex,
+    offset: ScalarOffset,
+    width: f32,
+) -> Rect {
+    if result.lines.is_empty() {
+        return Rect {
+            left: 0.0,
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+        };
+    }
     let text_length = result.input.content.text.scalar_len();
-    let clamped = nearest_interaction_offset(result, offset.min(text_length));
-    let line_index = get_line_for_offset(result, clamped).max(0) as usize;
+    let clamped = text_index.coerce_offset(offset.min(text_length), SourceBoundaryBias::Nearest);
+    let line_index = line_index_for_clamped_offset(result, clamped).max(0) as usize;
     let line = &result.lines[line_index];
     let clusters = positioned_clusters_for_line(result, line_index as i32, line);
     cursor_rect_for_line(line, &clusters, clamped, width)
@@ -1541,99 +1577,99 @@ fn selected_line_break_width(result: &LayoutResult, break_offset: ScalarOffset) 
     face_height * SELECTED_LINE_BREAK_WIDTH_RATIO
 }
 
-/// Hit-tests a point against Tiqian line/cluster geometry. `ClusterAdvanceLinearHitTest` chooses the
-/// nearest source offset inside a cluster using its occupied advance until glyph-level source maps
-/// are available.
+/// 对静态文本点位置做命中测试，并按最近交互边界吸附。
 pub fn get_offset_for_position(result: &LayoutResult, x: f32, y: f32) -> ScalarOffset {
+    let text_index = text_interaction_index(result);
+    offset_for_position_with_text_index(result, &text_index, x, y)
+}
+
+pub(crate) fn offset_for_position_with_text_index(
+    result: &LayoutResult,
+    text_index: &TextInteractionIndex,
+    x: f32,
+    y: f32,
+) -> ScalarOffset {
     if result.lines.is_empty() {
         return ScalarOffset::ZERO;
     }
     let line_index = nearest_line_for_position(result, y);
-    let clusters =
-        positioned_clusters_for_line(result, line_index as i32, &result.lines[line_index]);
-    if clusters.is_empty() {
-        return result.lines[line_index].range.start();
+    let line = &result.lines[line_index];
+    let positioned = positioned_clusters_for_line(result, line_index as i32, line);
+    offset_for_position_in_line(line, &positioned, text_index, x)
+}
+
+pub(crate) fn offset_for_position_in_line(
+    line: &LineBox,
+    positioned: &[PositionedCluster],
+    text_index: &TextInteractionIndex,
+    x: f32,
+) -> ScalarOffset {
+    if positioned.is_empty() {
+        return line.range.start();
     }
-    if x <= clusters[0].left {
-        return clusters[0].range.start();
+    if x <= positioned[0].left {
+        return positioned[0].range.start();
     }
-    if x >= clusters[clusters.len() - 1].right {
-        return clusters[clusters.len() - 1].range.end();
+    if x >= positioned[positioned.len() - 1].right {
+        return positioned[positioned.len() - 1].range.end();
     }
-    let cluster = clusters
-        .iter()
-        .find(|cluster| x >= cluster.left && x <= cluster.right)
-        .unwrap_or_else(|| {
-            clusters
-                .iter()
-                .min_by(|left, right| {
-                    (x - left.left)
-                        .abs()
-                        .min((x - left.right).abs())
-                        .total_cmp(&(x - right.left).abs().min((x - right.right).abs()))
-                })
-                .expect("non-empty positioned clusters")
-        });
-    coerce_selection_offset(
-        result,
-        offset_for_x(cluster, x),
-        SourceBoundaryBias::Nearest,
-    )
+    let cluster = cluster_at_or_nearest(positioned, x);
+    text_index.coerce_offset(offset_for_x(cluster, x), SourceBoundaryBias::Nearest)
 }
 
 /// 对静态文本的 selection endpoint 做 hit-test，并吸附到安全的 source interaction boundary。
 /// 这会保留 word layout atom 内逐 scalar 的 Latin selection，同时不会返回组合序列、emoji ZWJ
 /// 序列或其他 grouped source unit 的内部位置。
 pub fn get_selection_offset_for_position(result: &LayoutResult, x: f32, y: f32) -> ScalarOffset {
+    let text_index = text_interaction_index(result);
+    selection_offset_for_position_with_text_index(result, &text_index, x, y)
+}
+
+pub(crate) fn selection_offset_for_position_with_text_index(
+    result: &LayoutResult,
+    text_index: &TextInteractionIndex,
+    x: f32,
+    y: f32,
+) -> ScalarOffset {
     if result.lines.is_empty() {
         return ScalarOffset::ZERO;
     }
     let line_index = nearest_line_for_position(result, y);
-    let positioned =
-        positioned_clusters_for_line(result, line_index as i32, &result.lines[line_index]);
+    let line = &result.lines[line_index];
+    let positioned = positioned_clusters_for_line(result, line_index as i32, line);
+    selection_offset_in_line(line, &positioned, text_index, x, |offset| {
+        cursor_rect_with_text_index(result, text_index, offset, 1.0).left
+    })
+}
+
+pub(crate) fn selection_offset_in_line(
+    line: &LineBox,
+    positioned: &[PositionedCluster],
+    text_index: &TextInteractionIndex,
+    x: f32,
+    cursor_x: impl Fn(ScalarOffset) -> f32,
+) -> ScalarOffset {
     if positioned.is_empty() {
-        return coerce_selection_offset(
-            result,
-            result.lines[line_index].range.start(),
-            SourceBoundaryBias::Nearest,
-        );
+        return text_index.coerce_offset(line.range.start(), SourceBoundaryBias::Nearest);
     }
     if x <= positioned[0].left {
-        return coerce_selection_offset(
-            result,
-            positioned[0].range.start(),
-            SourceBoundaryBias::Nearest,
-        );
+        return text_index.coerce_offset(positioned[0].range.start(), SourceBoundaryBias::Nearest);
     }
     if x >= positioned[positioned.len() - 1].right {
-        return coerce_selection_offset(
-            result,
+        return text_index.coerce_offset(
             positioned[positioned.len() - 1].range.end(),
             SourceBoundaryBias::Nearest,
         );
     }
-    let cluster = positioned
-        .iter()
-        .find(|cluster| x >= cluster.left && x <= cluster.right)
-        .unwrap_or_else(|| {
-            positioned
-                .iter()
-                .min_by(|left, right| {
-                    (x - left.left)
-                        .abs()
-                        .min((x - left.right).abs())
-                        .total_cmp(&(x - right.left).abs().min((x - right.right).abs()))
-                })
-                .expect("non-empty positioned clusters")
-        });
+    let cluster = cluster_at_or_nearest(positioned, x);
     let raw_offset = offset_for_x(cluster, x);
-    let backward = coerce_selection_offset(result, raw_offset, SourceBoundaryBias::Backward);
-    let forward = coerce_selection_offset(result, raw_offset, SourceBoundaryBias::Forward);
+    let backward = text_index.coerce_offset(raw_offset, SourceBoundaryBias::Backward);
+    let forward = text_index.coerce_offset(raw_offset, SourceBoundaryBias::Forward);
     if backward == forward {
         return backward;
     }
-    let backward_distance = (get_cursor_rect(result, backward).left - x).abs();
-    let forward_distance = (get_cursor_rect(result, forward).left - x).abs();
+    let backward_distance = (cursor_x(backward) - x).abs();
+    let forward_distance = (cursor_x(forward) - x).abs();
     if backward_distance < forward_distance {
         backward
     } else {
@@ -1651,30 +1687,7 @@ pub fn coerce_selection_offset(
     offset: ScalarOffset,
     bias: SourceBoundaryBias,
 ) -> ScalarOffset {
-    let text = &result.input.content.text;
-    let text_length = text.scalar_len();
-    let clamped = offset.min(text_length);
-    if let Some(inline_object) = result.input.inline_objects.iter().find(|inline_object| {
-        clamped > inline_object.range.start() && clamped < inline_object.range.end()
-    }) {
-        return match bias {
-            SourceBoundaryBias::Backward => inline_object.range.start(),
-            SourceBoundaryBias::Forward => inline_object.range.end(),
-            SourceBoundaryBias::Nearest => {
-                if clamped - inline_object.range.start() < inline_object.range.end() - clamped {
-                    inline_object.range.start()
-                } else {
-                    inline_object.range.end()
-                }
-            }
-        };
-    }
-    coerce_to_interaction_boundary(
-        text,
-        clamped,
-        TextRange::new(ScalarOffset::ZERO, text_length),
-        bias,
-    )
+    text_interaction_index(result).coerce_offset(offset, bias)
 }
 
 /// 将双击位置扩展为静态文本中的选词范围。
@@ -1686,42 +1699,7 @@ pub fn coerce_selection_offset(
 /// ideographs individually selectable, groups adjacent whitespace, and otherwise returns exactly
 /// one source interaction unit. It does not depend on shaping-cluster width or line-break atoms.
 pub fn get_selection_word_boundary(result: &LayoutResult, offset: ScalarOffset) -> TextRange {
-    let text = &result.input.content.text;
-    if text.is_empty() {
-        return TextRange::new(ScalarOffset::ZERO, ScalarOffset::ZERO);
-    }
-    let text_length = text.scalar_len();
-    let clamped = offset.min(text_length);
-    if let Some(inline_object) = result.input.inline_objects.iter().find(|inline_object| {
-        clamped >= inline_object.range.start() && clamped < inline_object.range.end()
-    }) {
-        return inline_object.range;
-    }
-    let boundaries = interaction_boundaries(text, TextRange::new(ScalarOffset::ZERO, text_length));
-    let exact_index = boundaries.binary_search(&clamped);
-    let unit_index = if clamped == text_length {
-        boundaries.len() - 2
-    } else if let Ok(index) = exact_index {
-        index
-    } else {
-        let insertion_index = exact_index.unwrap_err();
-        insertion_index.saturating_sub(1)
-    };
-    let kind = selection_word_kind(text, boundaries[unit_index], boundaries[unit_index + 1]);
-    if kind == SelectionWordKind::Single {
-        return TextRange::new(boundaries[unit_index], boundaries[unit_index + 1]);
-    }
-    let mut first = unit_index;
-    let mut last = unit_index;
-    while first > 0 && selection_word_kind(text, boundaries[first - 1], boundaries[first]) == kind {
-        first -= 1;
-    }
-    while last + 2 < boundaries.len()
-        && selection_word_kind(text, boundaries[last + 1], boundaries[last + 2]) == kind
-    {
-        last += 1;
-    }
-    TextRange::new(boundaries[first], boundaries[last + 1])
+    text_interaction_index(result).word_range(offset)
 }
 
 /// Returns the word/source unit visually under a point. Unlike caret hit testing, a point in the
@@ -1735,66 +1713,64 @@ pub fn get_selection_word_boundary_for_position(
     if result.lines.is_empty() || result.input.content.text.is_empty() {
         return None;
     }
+    let text_index = text_interaction_index(result);
     let line_index = nearest_line_for_position(result, y);
     let positioned =
         positioned_clusters_for_line(result, line_index as i32, &result.lines[line_index]);
+    word_range_for_position_in_line(&positioned, &text_index, x)
+}
+
+pub(crate) fn word_range_for_position_in_line(
+    positioned: &[PositionedCluster],
+    text_index: &TextInteractionIndex,
+    x: f32,
+) -> Option<TextRange> {
     if positioned.is_empty() {
         return None;
     }
-    let cluster = positioned
-        .iter()
-        .find(|cluster| x >= cluster.left && x <= cluster.right)
-        .unwrap_or_else(|| {
-            positioned
-                .iter()
-                .min_by(|left, right| {
-                    (x - left.left)
-                        .abs()
-                        .min((x - left.right).abs())
-                        .total_cmp(&(x - right.left).abs().min((x - right.right).abs()))
-                })
-                .expect("non-empty positioned clusters")
-        });
+    let cluster = cluster_at_or_nearest(positioned, x);
     if cluster.range.is_empty() {
         return None;
     }
     let source_unit_offset =
         offset_for_x(cluster, x).clamp(cluster.range.start(), cluster.range.end() - 1);
-    Some(get_selection_word_boundary(result, source_unit_offset))
+    Some(text_index.word_range(source_unit_offset))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SelectionWordKind {
-    Word,
-    Whitespace,
-    Single,
+pub(crate) fn cluster_at_or_nearest(
+    positioned: &[PositionedCluster],
+    x: f32,
+) -> &PositionedCluster {
+    let index = positioned.partition_point(|cluster| cluster.right < x);
+    let candidate = index.min(positioned.len() - 1);
+    let cluster = &positioned[candidate];
+    if x >= cluster.left && x <= cluster.right {
+        return cluster;
+    }
+    if candidate > 0 {
+        let previous = &positioned[candidate - 1];
+        let previous_distance = (x - previous.left)
+            .abs()
+            .min((x - previous.right).abs());
+        let candidate_distance = (x - cluster.left)
+            .abs()
+            .min((x - cluster.right).abs());
+        if previous_distance <= candidate_distance {
+            return previous;
+        }
+    }
+    cluster
 }
 
-fn selection_word_kind(text: &Text, start: ScalarOffset, _end: ScalarOffset) -> SelectionWordKind {
-    let Some(code_point) = text.code_point_at_or_none(start) else {
-        return SelectionWordKind::Single;
-    };
-    if SELECTION_MANDATORY_BREAKS.contains(&code_point) {
-        return SelectionWordKind::Single;
-    }
-    let Some(character) = char::from_u32(code_point as u32) else {
-        return SelectionWordKind::Single;
-    };
-    if character.is_whitespace() {
-        return SelectionWordKind::Whitespace;
-    }
-    if CodePointSetData::new::<Ideographic>().contains(character) {
-        return SelectionWordKind::Single;
-    }
-    if unicode_word_character::contains(character) || SELECTION_WORD_CONNECTORS.contains(&character)
-    {
-        return SelectionWordKind::Word;
-    }
-    SelectionWordKind::Single
+pub(crate) fn text_interaction_index(result: &LayoutResult) -> TextInteractionIndex {
+    let inline_objects: Vec<TextRange> = result
+        .input
+        .inline_objects
+        .iter()
+        .map(|inline_object| inline_object.range)
+        .collect();
+    TextInteractionIndex::with_inline_objects(&result.input.content.text, &inline_objects)
 }
-
-const SELECTION_WORD_CONNECTORS: [char; 3] = ['_', '\'', '\u{2019}'];
-const SELECTION_MANDATORY_BREAKS: [i32; 5] = [0x000A, 0x000D, 0x0085, 0x2028, 0x2029];
 
 /// 一次查询共用的只读索引；重复 range 保留原查询的首次匹配和 glyph 顺序。
 struct PositionedClusterLookup<'a> {
@@ -1933,42 +1909,74 @@ fn nearest_interaction_offset(result: &LayoutResult, offset: ScalarOffset) -> Sc
 }
 
 fn nearest_line_for_offset(result: &LayoutResult, offset: ScalarOffset) -> i32 {
-    result
-        .lines
-        .iter()
-        .enumerate()
-        .min_by_key(|(_, line)| {
-            if offset < line.range.start() {
-                line.range.start() - offset
-            } else if offset > line.range.end() {
-                offset - line.range.end()
-            } else {
-                0
-            }
-        })
-        .map(|(index, _)| index as i32)
-        .expect("nearest line requires a non-empty LayoutResult")
+    let lines = &result.lines;
+    let last_index = lines
+        .len()
+        .checked_sub(1)
+        .expect("nearest line requires a non-empty LayoutResult");
+    let index = lines.partition_point(|line| line.range.end() <= offset);
+    let mut best_index = index.min(last_index);
+    let best_distance = source_line_distance(&lines[best_index], offset);
+    if index > 0 {
+        let left_index = if index == lines.len() {
+            lines.len().saturating_sub(2)
+        } else {
+            index - 1
+        };
+        if left_index < best_index
+            && source_line_distance(&lines[left_index], offset) <= best_distance
+        {
+            best_index = left_index;
+        }
+    }
+    best_index as i32
+}
+
+fn source_line_distance(line: &LineBox, offset: ScalarOffset) -> i32 {
+    if offset < line.range.start() {
+        line.range.start() - offset
+    } else if offset > line.range.end() {
+        offset - line.range.end()
+    } else {
+        0
+    }
 }
 
 pub(crate) fn nearest_line_for_position(result: &LayoutResult, y: f32) -> usize {
-    result
-        .lines
-        .iter()
-        .enumerate()
-        .min_by(|(_, left), (_, right)| {
-            let distance = |line: &LineBox| {
-                if y < line.top {
-                    line.top - y
-                } else if y > line.bottom {
-                    y - line.bottom
-                } else {
-                    0.0
-                }
-            };
-            distance(left).total_cmp(&distance(right))
-        })
-        .map(|(index, _)| index)
-        .expect("nearest line requires a non-empty LayoutResult")
+    let lines = &result.lines;
+    if y.is_nan() {
+        lines
+            .first()
+            .expect("nearest line requires a non-empty LayoutResult");
+        return 0;
+    }
+    let first_after = lines.partition_point(|line| line.bottom < y);
+    let mut best_index = first_after.min(lines.len() - 1);
+    let best_distance = line_y_distance(&lines[best_index], y);
+    if first_after > 0 {
+        let left_index = if first_after == lines.len() {
+            lines.len().saturating_sub(2)
+        } else {
+            first_after - 1
+        };
+        if left_index < best_index {
+            let left_distance = line_y_distance(&lines[left_index], y);
+            if left_distance <= best_distance {
+                best_index = left_index;
+            }
+        }
+    }
+    best_index
+}
+
+fn line_y_distance(line: &LineBox, y: f32) -> f32 {
+    if y < line.top {
+        line.top - y
+    } else if y > line.bottom {
+        y - line.bottom
+    } else {
+        0.0
+    }
 }
 
 pub(crate) fn x_for_offset(cluster: &PositionedCluster, offset: ScalarOffset) -> f32 {

@@ -2,11 +2,12 @@ use alloc::{vec, vec::Vec};
 
 use icu_properties::{
     CodePointMapData, CodePointSetData,
-    props::{ExtendedPictographic, GraphemeClusterBreak as Gcb, IndicConjunctBreak as InCb},
+    props::{ExtendedPictographic, GraphemeClusterBreak as Gcb, Ideographic, IndicConjunctBreak as InCb},
 };
 
 use super::geometry::{ScalarOffset, TextRange};
 use super::text::Text;
+use super::unicode_word_character::unicode_word_character;
 
 /// 交互偏移落在一个 source 字素内部时使用的方向。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +68,176 @@ pub fn interaction_boundaries(text: &Text, range: TextRange) -> Vec<ScalarOffset
 pub fn source_grapheme_boundaries(text: &Text, range: TextRange) -> Vec<ScalarOffset> {
     interaction_boundaries(text, range)
 }
+
+/// 纯文本层的交互边界与选词分类缓存。
+///
+/// 索引一次性缓存全文的扩展字素簇边界、每个字素单元所属的选词范围，以及行内对象范围。
+/// 不需要 `LayoutResult` 即可构建，可用于删除、边界判断和词移动。
+#[derive(Clone, Debug)]
+pub struct TextInteractionIndex {
+    text_length: ScalarOffset,
+    boundaries: Vec<ScalarOffset>,
+    word_ranges: Vec<TextRange>,
+    inline_objects: Vec<TextRange>,
+}
+
+impl TextInteractionIndex {
+    pub fn new(text: &Text) -> Self {
+        Self::with_inline_objects(text, &[])
+    }
+
+    pub fn with_inline_objects(text: &Text, inline_objects: &[TextRange]) -> Self {
+        let text_length = text.scalar_len();
+        let boundaries = interaction_boundaries(text, TextRange::new(ScalarOffset::ZERO, text_length));
+        let word_ranges = build_word_ranges(text, &boundaries);
+        Self {
+            text_length,
+            boundaries,
+            word_ranges,
+            inline_objects: inline_objects.to_vec(),
+        }
+    }
+
+    pub fn text_length(&self) -> ScalarOffset {
+        self.text_length
+    }
+
+    pub fn boundaries(&self) -> &[ScalarOffset] {
+        &self.boundaries
+    }
+
+    pub fn inline_objects(&self) -> &[TextRange] {
+        &self.inline_objects
+    }
+
+    pub fn coerce_offset(&self, offset: ScalarOffset, bias: SourceBoundaryBias) -> ScalarOffset {
+        let clamped = offset.min(self.text_length);
+        if let Some(inline_object) = self.inline_objects.iter().find(|inline_object| {
+            clamped > inline_object.start() && clamped < inline_object.end()
+        }) {
+            return match bias {
+                SourceBoundaryBias::Backward => inline_object.start(),
+                SourceBoundaryBias::Forward => inline_object.end(),
+                SourceBoundaryBias::Nearest => {
+                    if clamped - inline_object.start() < inline_object.end() - clamped {
+                        inline_object.start()
+                    } else {
+                        inline_object.end()
+                    }
+                }
+            };
+        }
+        if clamped == ScalarOffset::ZERO || clamped == self.text_length {
+            return clamped;
+        }
+        match self.boundaries.binary_search(&clamped) {
+            Ok(_) => clamped,
+            Err(index) => {
+                let previous = self.boundaries[index - 1];
+                let next = self.boundaries[index];
+                match bias {
+                    SourceBoundaryBias::Backward => previous,
+                    SourceBoundaryBias::Forward => next,
+                    SourceBoundaryBias::Nearest => {
+                        if clamped - previous < next - clamped {
+                            previous
+                        } else {
+                            next
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn word_range(&self, offset: ScalarOffset) -> TextRange {
+        if self.boundaries.len() < 2 {
+            return TextRange::new(ScalarOffset::ZERO, ScalarOffset::ZERO);
+        }
+        let clamped = offset.min(self.text_length);
+        if let Some(inline_object) = self
+            .inline_objects
+            .iter()
+            .find(|inline_object| clamped >= inline_object.start() && clamped < inline_object.end())
+        {
+            return *inline_object;
+        }
+        let exact_index = self.boundaries.binary_search(&clamped);
+        let unit_index = if clamped == self.text_length {
+            self.boundaries.len() - 2
+        } else if let Ok(index) = exact_index {
+            index
+        } else {
+            exact_index.unwrap_err().saturating_sub(1)
+        };
+        self.word_ranges
+            .get(unit_index)
+            .copied()
+            .unwrap_or_else(|| TextRange::new(ScalarOffset::ZERO, ScalarOffset::ZERO))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InteractionWordKind {
+    Word,
+    Whitespace,
+    Single,
+}
+
+fn build_word_ranges(text: &Text, boundaries: &[ScalarOffset]) -> Vec<TextRange> {
+    let unit_count = boundaries.len().saturating_sub(1);
+    if unit_count == 0 {
+        return Vec::new();
+    }
+    let kinds: Vec<_> = (0..unit_count)
+        .map(|index| interaction_word_kind(text, boundaries[index]))
+        .collect();
+    let mut ranges = Vec::with_capacity(unit_count);
+    let mut index = 0;
+    while index < unit_count {
+        let kind = kinds[index];
+        if kind == InteractionWordKind::Single {
+            ranges.push(TextRange::new(boundaries[index], boundaries[index + 1]));
+            index += 1;
+            continue;
+        }
+        let first = index;
+        while index < unit_count && kinds[index] == kind {
+            index += 1;
+        }
+        let range = TextRange::new(boundaries[first], boundaries[index]);
+        for _ in first..index {
+            ranges.push(range);
+        }
+    }
+    ranges
+}
+
+fn interaction_word_kind(text: &Text, start: ScalarOffset) -> InteractionWordKind {
+    let Some(code_point) = text.code_point_at_or_none(start) else {
+        return InteractionWordKind::Single;
+    };
+    if SELECTION_MANDATORY_BREAKS.contains(&code_point) {
+        return InteractionWordKind::Single;
+    }
+    let Some(character) = char::from_u32(code_point as u32) else {
+        return InteractionWordKind::Single;
+    };
+    if character.is_whitespace() {
+        return InteractionWordKind::Whitespace;
+    }
+    if CodePointSetData::new::<Ideographic>().contains(character) {
+        return InteractionWordKind::Single;
+    }
+    if unicode_word_character::contains(character) || SELECTION_WORD_CONNECTORS.contains(&character)
+    {
+        return InteractionWordKind::Word;
+    }
+    InteractionWordKind::Single
+}
+
+const SELECTION_WORD_CONNECTORS: [char; 3] = ['_', '\'', '\u{2019}'];
+const SELECTION_MANDATORY_BREAKS: [i32; 5] = [0x000A, 0x000D, 0x0085, 0x2028, 0x2029];
 
 /// 按 Unicode 18 UAX #29 的规则顺序扫描，范围两端视作独立文本的首尾。
 fn interaction_boundaries_in_range(

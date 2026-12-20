@@ -20,3 +20,4 @@ Alternatives considered 和 Verification 说明当时的取舍与验证证据；
 - [R0009 连续同样式 CJK 文本批量 Shaping](R0009-batched-cjk-text-shaping.md)
 - [R0010 Shaping 请求使用实际 Unicode Script 标签](R0010-shaping-script-tags.md)
 - [R0011 显式换行选区几何与可变宽度光标几何](R0011-selection-geometry-and-caret-width.md)
+- [R0012 底层交互索引与纯文本交互边界](R0012-interaction-index-and-text-boundaries.md)

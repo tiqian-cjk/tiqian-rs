@@ -42,6 +42,7 @@ pub mod core {
     pub mod font_face;
     pub mod geometry;
     pub mod int_range;
+    pub mod layout_interaction_index;
     pub mod layout_model;
     pub mod layout_paint_bounds;
     pub mod layout_queries;

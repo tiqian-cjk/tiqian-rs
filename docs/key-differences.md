@@ -208,6 +208,25 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 删除记录见
 [`2026-09-19-feat-remove-unused-prepared-paragraph-json.md`](iteration/2026-09-19-feat-remove-unused-prepared-paragraph-json.md)。
 
+### 底层交互索引与纯文本交互边界
+
+Kotlin 上游的交互查询在每次调用时扫描全文 interaction boundary 并线性查找行或 cluster，
+`LayoutResultReplayIndex` 还单独保存一份 positioned cluster；词与字素边界没有不依赖布局结果的
+纯文本入口。
+
+Rust 在 [R0012](adr/R0012-interaction-index-and-text-boundaries.md) 中建立两层底层索引：
+
+- `TextInteractionIndex` 不依赖 `LayoutResult`，缓存扩展字素边界、既有选词规则对应的词范围与行内对象
+  范围，供删除、边界判断与词移动使用；
+- `LayoutInteractionIndex` 缓存 positioned cluster、逐行分组与文本索引，提供行定位、命中测试、
+  光标矩形、词范围与选区矩形，行/cluster 查找使用二分查找；
+- `LayoutResultReplayIndex` 内嵌 `interaction` 索引，移除重复的 positioned cluster 字段，replay 查询
+  委托该索引。
+
+这是 Rust 先行修复底层性能缺陷并补齐纯文本能力的差异；布局输出与既有公开查询结果保持不变。后续
+同步时保留 Rust 索引层，不恢复逐次全文扫描与重复 cluster 构建。实施与验证见
+[`2026-12-20-feat-core-interaction-index.md`](iteration/2026-12-20-feat-core-interaction-index.md)。
+
 ### 显式换行选区几何与可变宽度光标
 
 Kotlin 上游的 `LayoutResultReplayIndex.selectionBoxes` 只按可见 cluster 分段，零宽显式换行 cluster 不产生

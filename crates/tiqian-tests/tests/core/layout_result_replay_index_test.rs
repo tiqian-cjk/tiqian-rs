@@ -89,7 +89,7 @@ fn replay_index_keeps_selection_and_rich_text_on_engine_geometry() {
 
     assert_eq!(
         tiqian::core::layout_queries::positioned_clusters(&result),
-        index.positioned_clusters
+        index.interaction.positioned_clusters
     );
     assert_eq!(
         result.positioned_rich_text_segments(),
@@ -106,7 +106,7 @@ fn replay_index_keeps_selection_and_rich_text_on_engine_geometry() {
     assert_eq!(1, index.rich_text_background_segments.len());
     assert_eq!(1, index.rich_text_decoration_segments.len());
 
-    assert_eq!(3, index.positioned_clusters.len());
+    assert_eq!(3, index.interaction.positioned_clusters.len());
     assert_eq!(text_range(1, 3), index.rich_text_segments[0].range);
     assert_eq!(
         tiqian::core::geometry::scalar_offset(2),
@@ -333,8 +333,8 @@ fn replay_index_selects_the_nearest_source_boundary_inside_visible_cluster_gaps(
         PositionedCluster::builder(0, 0, text_range(0, 1), 0.0, 0.0, 10.0, 20.0, 15.0).build();
     let second =
         PositionedCluster::builder(0, 1, text_range(2, 3), 20.0, 0.0, 30.0, 20.0, 15.0).build();
-    index.positioned_clusters = vec![first.clone(), second.clone()];
-    index.positioned_clusters_by_line = vec![vec![first, second]];
+    index.interaction.positioned_clusters = vec![first.clone(), second.clone()];
+    index.interaction.positioned_clusters_by_line = vec![vec![first, second]];
 
     assert_eq!(
         scalar_offset(1),

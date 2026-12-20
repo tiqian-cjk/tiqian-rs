@@ -88,7 +88,7 @@ fn layout_paint_overhang(
     replay_index: &LayoutResultReplayIndex,
 ) -> (f32, f32, f32, f32) {
     let width = layout.input.constraints.max_width();
-    let positions = &replay_index.positioned_clusters;
+    let positions = &replay_index.interaction.positioned_clusters;
     let mut left = 0.0_f32;
     let mut top = 0.0_f32;
     let mut right = 0.0_f32;

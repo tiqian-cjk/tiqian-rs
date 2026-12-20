@@ -1,22 +1,18 @@
 use crate::common::{Arc, HashMap};
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{string::String, vec::Vec};
 
 use super::geometry::{Rect, ScalarOffset, TextRange};
+use super::layout_interaction_index::LayoutInteractionIndex;
 use super::layout_model::{Glyph, LayoutResult};
 use super::layout_queries::{
-    DecorationClusterSegment, PositionedCluster, RichTextLayerClusterSegment, RichTextLineSegment,
-    coerce_selection_offset, cursor_rect_for_line, get_line_for_offset,
-    get_selection_word_boundary, nearest_line_for_position, offset_for_x, positioned_clusters,
-    selection_box_for_line,
+    DecorationClusterSegment, RichTextLayerClusterSegment, RichTextLineSegment,
 };
-use super::source_interaction_boundaries::SourceBoundaryBias;
 use crate::font::font_policy::FontRole;
 
 /// Immutable lookup data derived exclusively from one [`LayoutResult`].
 #[derive(Clone, Debug)]
 pub struct LayoutResultReplayIndex {
-    pub positioned_clusters: Vec<PositionedCluster>,
-    pub positioned_clusters_by_line: Vec<Vec<PositionedCluster>>,
+    pub interaction: LayoutInteractionIndex,
     pub rich_text_segments: Vec<RichTextLineSegment>,
     pub rich_text_background_segments: Vec<RichTextLineSegment>,
     pub rich_text_decoration_segments: Vec<RichTextLineSegment>,
@@ -32,23 +28,18 @@ pub struct LayoutResultReplayIndex {
 
 /// Builds immutable replay lookup data from one final layout result.
 pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
-    let positioned_clusters = positioned_clusters(result);
-    let mut positioned_clusters_by_line = vec![Vec::new(); result.lines.len()];
-    for positioned in &positioned_clusters {
-        if let Some(line) = positioned_clusters_by_line.get_mut(positioned.line_index as usize) {
-            line.push(positioned.clone());
-        }
-    }
+    let interaction = LayoutInteractionIndex::new(result);
+    let positioned_clusters = &interaction.positioned_clusters;
     let rich_text_segments =
-        result.positioned_rich_text_segments_from_clusters(&positioned_clusters);
+        result.positioned_rich_text_segments_from_clusters(positioned_clusters);
     let rich_text_background_segments = result
-        .rich_text_background_segments_from_occupied(&rich_text_segments, &positioned_clusters);
+        .rich_text_background_segments_from_occupied(&rich_text_segments, positioned_clusters);
     let rich_text_decoration_segments =
         result.rich_text_decoration_segments_from_occupied(&rich_text_segments);
     let rich_text_layer_cluster_segments =
-        result.rich_text_layer_cluster_segments_from_clusters(&positioned_clusters);
+        result.rich_text_layer_cluster_segments_from_clusters(positioned_clusters);
     let decoration_cluster_segments =
-        result.decoration_cluster_segments_from_clusters(&positioned_clusters);
+        result.decoration_cluster_segments_from_clusters(positioned_clusters);
     let mut glyphs_by_cluster_range: HashMap<TextRange, Vec<Glyph>> = HashMap::new();
     for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
         glyphs_by_cluster_range
@@ -85,7 +76,7 @@ pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
     }
     let mut font_role_by_cluster_range = HashMap::new();
     let mut decision_index = 0;
-    for positioned in &positioned_clusters {
+    for positioned in positioned_clusters {
         let range = result.clusters[positioned.cluster_index as usize].range;
         while result
             .layout
@@ -106,8 +97,7 @@ pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
         font_role_by_cluster_range.insert(range, role);
     }
     LayoutResultReplayIndex {
-        positioned_clusters,
-        positioned_clusters_by_line,
+        interaction,
         rich_text_segments,
         rich_text_background_segments,
         rich_text_decoration_segments,
@@ -119,89 +109,26 @@ pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
     }
 }
 
-/// Hit-tests a selection endpoint over immutable replay geometry.
+/// 使用不可变 replay 几何对选区端点做命中测试。
 pub fn selection_offset_for_position(
     index: &LayoutResultReplayIndex,
     result: &LayoutResult,
     x: f32,
     y: f32,
 ) -> ScalarOffset {
-    if result.lines.is_empty() {
-        return ScalarOffset::ZERO;
-    }
-    let line_index = nearest_line_for_position(result, y);
-    let positioned = index
-        .positioned_clusters_by_line
-        .get(line_index)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    if positioned.is_empty() {
-        return coerce_selection_offset(
-            result,
-            result.lines[line_index].range.start(),
-            SourceBoundaryBias::Nearest,
-        );
-    }
-    if x <= positioned[0].left {
-        return coerce_selection_offset(
-            result,
-            positioned[0].range.start(),
-            SourceBoundaryBias::Nearest,
-        );
-    }
-    if x >= positioned[positioned.len() - 1].right {
-        return coerce_selection_offset(
-            result,
-            positioned[positioned.len() - 1].range.end(),
-            SourceBoundaryBias::Nearest,
-        );
-    }
-    let cluster = positioned
-        .iter()
-        .find(|cluster| x >= cluster.left && x <= cluster.right)
-        .unwrap_or_else(|| nearest_cluster_for_x(positioned, x));
-    let raw_offset = offset_for_x(cluster, x);
-    let backward = coerce_selection_offset(result, raw_offset, SourceBoundaryBias::Backward);
-    let forward = coerce_selection_offset(result, raw_offset, SourceBoundaryBias::Forward);
-    if backward == forward {
-        return backward;
-    }
-    let backward_distance = (cursor_rect(index, result, backward).left - x).abs();
-    let forward_distance = (cursor_rect(index, result, forward).left - x).abs();
-    if backward_distance < forward_distance {
-        backward
-    } else {
-        forward
-    }
+    index.interaction.selection_offset_for_position(result, x, y)
 }
 
-/// Returns the selection word/source unit under a point over immutable replay geometry.
+/// 使用不可变 replay 几何返回点位置对应的词/源单元范围。
 pub fn selection_word_range_for_position(
     index: &LayoutResultReplayIndex,
     result: &LayoutResult,
     x: f32,
     y: f32,
 ) -> Option<TextRange> {
-    if result.lines.is_empty() || result.input.content.text.is_empty() {
-        return None;
-    }
-    let positioned = index
-        .positioned_clusters_by_line
-        .get(nearest_line_for_position(result, y))
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    if positioned.is_empty() {
-        return None;
-    }
-    let cluster = positioned
-        .iter()
-        .find(|cluster| x >= cluster.left && x <= cluster.right)
-        .unwrap_or_else(|| nearest_cluster_for_x(positioned, x));
-    if cluster.range.is_empty() {
-        return None;
-    }
-    let offset = offset_for_x(cluster, x).clamp(cluster.range.start(), cluster.range.end() - 1);
-    Some(get_selection_word_boundary(result, offset))
+    index
+        .interaction
+        .selection_word_range_for_position(result, x, y)
 }
 
 /// 使用不可变 replay 几何返回 `offset` 处的光标矩形，默认宽度为 1 像素。
@@ -220,71 +147,14 @@ pub fn cursor_rect_with_width(
     offset: ScalarOffset,
     width: f32,
 ) -> Rect {
-    if result.lines.is_empty() {
-        return Rect {
-            left: 0.0,
-            top: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-        };
-    }
-    let clamped = coerce_selection_offset(
-        result,
-        offset.min(result.input.content.text.scalar_len()),
-        SourceBoundaryBias::Nearest,
-    );
-    let line_index = get_line_for_offset(result, clamped).max(0) as usize;
-    let line = &result.lines[line_index];
-    let positioned = index
-        .positioned_clusters_by_line
-        .get(line_index)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    cursor_rect_for_line(line, positioned, clamped, width)
+    index.interaction.cursor_rect(result, offset, width)
 }
 
-/// Returns one continuous selection rectangle per visible line using immutable replay geometry.
+/// 使用不可变 replay 几何返回每条可见行的连续选区矩形。
 pub fn selection_boxes(
     index: &LayoutResultReplayIndex,
     result: &LayoutResult,
     range: TextRange,
 ) -> Vec<Rect> {
-    if range.is_empty() || result.lines.is_empty() {
-        return Vec::new();
-    }
-    let text_length = result.input.content.text.scalar_len();
-    let start = range.start().min(text_length);
-    let end = range.end().min(text_length).max(start);
-    if start == end {
-        return Vec::new();
-    }
-    let first_line =
-        get_line_for_offset(result, start).clamp(0, result.lines.len() as i32 - 1) as usize;
-    let last_line = get_line_for_offset(result, end)
-        .clamp(first_line as i32, result.lines.len() as i32 - 1) as usize;
-    let mut boxes = Vec::new();
-    for line_index in first_line..=last_line {
-        let positioned = index
-            .positioned_clusters_by_line
-            .get(line_index)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        let line = &result.lines[line_index];
-        if let Some(rect) = selection_box_for_line(result, line, positioned, start, end) {
-            boxes.push(rect);
-        }
-    }
-    boxes
-}
-
-fn nearest_cluster_for_x(positioned: &[PositionedCluster], x: f32) -> &PositionedCluster {
-    positioned
-        .iter()
-        .min_by(|left, right| {
-            (x - left.left)
-                .abs()
-                .min((x - left.right).abs())
-                .total_cmp(&(x - right.left).abs().min((x - right.right).abs()))
-        })
-        .expect("positioned clusters must be non-empty")
+    index.interaction.selection_boxes(result, range)
 }

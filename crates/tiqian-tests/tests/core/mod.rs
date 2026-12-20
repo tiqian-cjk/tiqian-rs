@@ -5,6 +5,7 @@ mod east_asian_spacing_coverage_test;
 mod east_asian_spacing_lookup_coverage_test;
 mod east_asian_spacing_test;
 mod fitted_line_pattern_geometry_test;
+mod layout_interaction_index_test;
 mod layout_output_independence_test;
 mod layout_paint_bounds_test;
 mod layout_queries_residual_geometry_test;
