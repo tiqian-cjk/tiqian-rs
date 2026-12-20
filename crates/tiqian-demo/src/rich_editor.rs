@@ -157,6 +157,7 @@ impl RichEditor {
         if self.layout_key == Some(key) && self.blocks.len() == self.document.blocks.len() {
             return;
         }
+        let t = std::time::Instant::now();
         self.physical_content_width = key.0;
         self.physical_scale = key.1;
         self.blocks = self
@@ -173,6 +174,11 @@ impl RichEditor {
             self.rebuild_active_block(engine, Some((base_range, text.as_str())));
         }
         self.refresh_active_selection();
+        println!(
+            "layout demo page with physical_content_width={} in {:?}",
+            physical_content_width as u32,
+            t.elapsed()
+        );
     }
 
     pub fn clear_focus(
