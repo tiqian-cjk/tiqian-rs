@@ -35,6 +35,9 @@ macro_rules! with_debug_info {
 pub mod api;
 pub mod common;
 
+#[cfg(feature = "editing")]
+pub mod editing;
+
 pub mod core {
     pub mod east_asian_spacing;
     pub mod east_asian_spacing_data;

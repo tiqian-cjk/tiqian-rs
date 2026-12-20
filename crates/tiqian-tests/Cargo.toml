@@ -9,9 +9,10 @@ version = "0.0.0"
 publish = false
 
 [features]
-default = ["std"]
+default = ["std", "editing"]
 std = ["tiqian/std"]
-no-std = ["tiqian/no-std"]
+editing = ["tiqian/editing"]
+no-std = ["tiqian/no-std", "editing"]
 collections-hashbrown = ["tiqian/collections-hashbrown"]
 collections-std = ["tiqian/collections-std"]
 math-std = ["tiqian/math-std"]

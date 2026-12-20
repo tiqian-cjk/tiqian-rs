@@ -79,6 +79,8 @@ pub struct TextInteractionIndex {
     boundaries: Vec<ScalarOffset>,
     word_ranges: Vec<TextRange>,
     inline_objects: Vec<TextRange>,
+    unit_boundaries: Option<Vec<ScalarOffset>>,
+    unit_kinds: Vec<InteractionWordKind>,
 }
 
 impl TextInteractionIndex {
@@ -89,12 +91,32 @@ impl TextInteractionIndex {
     pub fn with_inline_objects(text: &Text, inline_objects: &[TextRange]) -> Self {
         let text_length = text.scalar_len();
         let boundaries = interaction_boundaries(text, TextRange::new(ScalarOffset::ZERO, text_length));
-        let word_ranges = build_word_ranges(text, &boundaries);
+        let (word_ranges, uax_kinds) = build_word_ranges(text, &boundaries);
+        let (unit_boundaries, unit_kinds) = if inline_objects.is_empty() {
+            (None, uax_kinds)
+        } else {
+            let merged = merge_inline_object_boundaries(&boundaries, inline_objects, text_length);
+            let kinds = merged
+                .windows(2)
+                .map(|unit| {
+                    if inline_objects.iter().any(|object| {
+                        object.start() <= unit[0] && unit[1] <= object.end()
+                    }) {
+                        InteractionWordKind::Single
+                    } else {
+                        interaction_word_kind(text, unit[0])
+                    }
+                })
+                .collect();
+            (Some(merged), kinds)
+        };
         Self {
             text_length,
             boundaries,
             word_ranges,
             inline_objects: inline_objects.to_vec(),
+            unit_boundaries,
+            unit_kinds,
         }
     }
 
@@ -104,6 +126,18 @@ impl TextInteractionIndex {
 
     pub fn boundaries(&self) -> &[ScalarOffset] {
         &self.boundaries
+    }
+
+    /// 光标移动与删除使用的交互单元边界；行内对象作为单个不可分割单元。
+    pub fn unit_boundaries(&self) -> &[ScalarOffset] {
+        self.unit_boundaries
+            .as_deref()
+            .unwrap_or(&self.boundaries)
+    }
+
+    /// 与 [`Self::unit_boundaries`] 一一对应的词单元分类。
+    pub fn unit_kinds(&self) -> &[InteractionWordKind] {
+        &self.unit_kinds
     }
 
     pub fn inline_objects(&self) -> &[TextRange] {
@@ -178,16 +212,19 @@ impl TextInteractionIndex {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum InteractionWordKind {
+pub enum InteractionWordKind {
     Word,
     Whitespace,
     Single,
 }
 
-fn build_word_ranges(text: &Text, boundaries: &[ScalarOffset]) -> Vec<TextRange> {
+fn build_word_ranges(
+    text: &Text,
+    boundaries: &[ScalarOffset],
+) -> (Vec<TextRange>, Vec<InteractionWordKind>) {
     let unit_count = boundaries.len().saturating_sub(1);
     if unit_count == 0 {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let kinds: Vec<_> = (0..unit_count)
         .map(|index| interaction_word_kind(text, boundaries[index]))
@@ -210,7 +247,28 @@ fn build_word_ranges(text: &Text, boundaries: &[ScalarOffset]) -> Vec<TextRange>
             ranges.push(range);
         }
     }
-    ranges
+    (ranges, kinds)
+}
+
+fn merge_inline_object_boundaries(
+    boundaries: &[ScalarOffset],
+    inline_objects: &[TextRange],
+    text_length: ScalarOffset,
+) -> Vec<ScalarOffset> {
+    let mut merged = boundaries.to_vec();
+    for object in inline_objects {
+        let start = object.start().min(text_length);
+        let end = object.end().min(text_length);
+        if start >= end {
+            continue;
+        }
+        merged.retain(|&boundary| !(boundary > start && boundary < end));
+        merged.push(start);
+        merged.push(end);
+    }
+    merged.sort();
+    merged.dedup();
+    merged
 }
 
 fn interaction_word_kind(text: &Text, start: ScalarOffset) -> InteractionWordKind {

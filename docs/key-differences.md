@@ -208,6 +208,23 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 删除记录见
 [`2026-09-19-feat-remove-unused-prepared-paragraph-json.md`](iteration/2026-09-19-feat-remove-unused-prepared-paragraph-json.md)。
 
+### 纯文本光标与选区状态模型
+
+Kotlin 上游把光标与选区交互分散在平台选择控制器中，核心库没有独立的 `Cursor` / `Selection` 状态模型，
+也没有仅依赖 source 交互单元的键盘移动与选区粒度语义。
+
+Rust 在 [R0013](adr/R0013-cursor-selection-model.md) 中于 `editing` feature 内提供：
+
+- 基于 `ScalarOffset` 与 `Affinity` 的 `Cursor`，仅用亲和性消除软换行边界歧义，不包含 RTL 分支；
+- 使用 `TextInteractionIndex::unit_boundaries` 的移动与行内对象原子单元，包含视觉移动、按词跳过空白、
+  物理/硬换行、文档边界与保持 `h_pos` 的上下移动；
+- `Selection` 的锚点/焦点、`Cluster` / `Word` / `Line` 粒度、双击/三击/Shift 点击/拖拽扩展，
+  以及复用底层 `selection_boxes` 的选区几何。
+
+这是 Rust 先行提供的核心纯文本编辑状态层；布局输出与既有查询不变。后续同步时保留该层，不将其与
+平台选择控制器合并。实施与验证见
+[`2026-12-20-feat-cursor-selection.md`](iteration/2026-12-20-feat-cursor-selection.md)。
+
 ### 底层交互索引与纯文本交互边界
 
 Kotlin 上游的交互查询在每次调用时扫描全文 interaction boundary 并线性查找行或 cluster，

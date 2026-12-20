@@ -17,9 +17,10 @@ include = [
 ]
 
 [features]
-default = ["std"]
+default = ["std", "editing"]
 
-no-std = ["collections-hashbrown", "math-libm", "shared-auto"]
+editing = []
+no-std = ["collections-hashbrown", "math-libm", "shared-auto", "editing"]
 std = ["runtime-std", "collections-hashbrown", "math-std", "shared-auto"]
 
 runtime-std = []

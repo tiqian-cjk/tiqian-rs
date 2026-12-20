@@ -72,6 +72,9 @@ tiqian = { version = "0.8", default-features = false, features = ["no-std"] }
 
 The `debug-info` feature adds structured decisions to the layout result for diagnosis and tests.
 
+The `editing` feature is enabled by default and provides plain-text editing types such as `Cursor` and
+`Selection`; disable default features and enable only the `std` preset to turn it off.
+
 ## Usage
 
 Build a paragraph with `ParagraphBuilder` in content order. It produces a `LayoutInput` covering text styles, ruby, decorations, and rich text, and maintains the source boundaries for those ranges on the caller's behalf. Compared with the upstream version, the Rust API takes a shorter integration path.
