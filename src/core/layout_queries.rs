@@ -6,7 +6,9 @@ use alloc::{format, string::String, vec, vec::Vec};
 use icu_properties::{CodePointSetData, props::Ideographic};
 
 use super::geometry::{Rect, ScalarOffset, TextRange};
-use super::layout_model::{AutoSpaceSide, Glyph, LayoutResult, LineBox, ResolvedFontMetrics};
+use super::layout_model::{
+    AutoSpaceSide, Glyph, LayoutResult, LineBox, LineEndReason, ResolvedFontMetrics,
+};
 use super::source_interaction_boundaries::{
     SourceBoundaryBias, coerce_to_interaction_boundary, interaction_boundaries,
 };
@@ -19,6 +21,8 @@ use super::unicode_word_character::unicode_word_character;
 use crate::font::font_metrics::MetricBox;
 
 const INTERLINEAR_UNDERLINE_OFFSET_EM: f32 = 0.18;
+/// 被选中的显式换行所占视觉标记宽度，按解析字体高度的比例计算。
+const SELECTED_LINE_BREAK_WIDTH_RATIO: f32 = 0.25;
 
 /// A cluster positioned in layout coordinates. The rectangle is the cluster's line box slice, not
 /// glyph ink bounds: selection, hit testing, and accessibility need stable occupied text geometry.
@@ -1368,9 +1372,20 @@ impl LayoutResult {
     }
 }
 
-/// Returns a caret rectangle for `offset`. The x position is derived from Tiqian's cluster advances;
-/// inside a multi-code-unit cluster, `SourceRangeLinearClusterSplit` places the caret proportionally.
+/// 返回 `offset` 处的光标矩形，默认宽度为 1 像素。
+///
+/// x 位置由 Tiqian 的 cluster advance 推导；多 source 单元 cluster 内部按
+/// `SourceRangeLinearClusterSplit` 比例落点。
 pub fn get_cursor_rect(result: &LayoutResult, offset: ScalarOffset) -> Rect {
+    get_cursor_rect_with_width(result, offset, 1.0)
+}
+
+/// 返回 `offset` 处指定视觉宽度的光标矩形。
+pub fn get_cursor_rect_with_width(
+    result: &LayoutResult,
+    offset: ScalarOffset,
+    width: f32,
+) -> Rect {
     if result.lines.is_empty() {
         return Rect {
             left: 0.0,
@@ -1384,28 +1399,146 @@ pub fn get_cursor_rect(result: &LayoutResult, offset: ScalarOffset) -> Rect {
     let line_index = get_line_for_offset(result, clamped).max(0) as usize;
     let line = &result.lines[line_index];
     let clusters = positioned_clusters_for_line(result, line_index as i32, line);
-    let caret_width = 1.0;
-    let x = if clusters.is_empty() {
-        line.indent
-    } else if clamped <= clusters[0].range.start() {
-        clusters[0].left
-    } else if clamped >= clusters[clusters.len() - 1].range.end() {
-        clusters[clusters.len() - 1].right
-    } else {
-        x_for_offset(
-            clusters
-                .iter()
-                .find(|cluster| clamped >= cluster.range.start() && clamped <= cluster.range.end())
-                .expect("source offset must belong to a positioned cluster"),
-            clamped,
-        )
-    };
+    cursor_rect_for_line(line, &clusters, clamped, width)
+}
+
+pub(crate) fn cursor_rect_for_line(
+    line: &LineBox,
+    clusters: &[PositionedCluster],
+    clamped: ScalarOffset,
+    width: f32,
+) -> Rect {
+    let x = caret_x_for_line(clusters, line.indent, clamped);
     Rect {
         left: x,
         top: line.top,
-        right: x + caret_width,
+        right: x + width,
         bottom: line.bottom,
     }
+}
+
+fn caret_x_for_line(
+    clusters: &[PositionedCluster],
+    line_indent: f32,
+    offset: ScalarOffset,
+) -> f32 {
+    if clusters.is_empty() {
+        return line_indent;
+    }
+    if offset <= clusters[0].range.start() {
+        return clusters[0].left;
+    }
+    if offset >= clusters[clusters.len() - 1].range.end() {
+        return clusters[clusters.len() - 1].right;
+    }
+    x_for_offset(
+        clusters
+            .iter()
+            .find(|cluster| offset >= cluster.range.start() && offset <= cluster.range.end())
+            .expect("source offset must belong to a positioned cluster"),
+        offset,
+    )
+}
+
+/// 返回单行贡献的选区高亮矩形。
+///
+/// 这是 replay 调用方共享的唯一行级选区几何实现。除了占用 cluster 的分段外，被选中的显式换行
+/// 会在行内容后合成占位，使只选中换行符或空行时也有可见几何。软换行不生成占位。
+pub(crate) fn selection_box_for_line(
+    result: &LayoutResult,
+    line: &LineBox,
+    positioned: &[PositionedCluster],
+    start: ScalarOffset,
+    end: ScalarOffset,
+) -> Option<Rect> {
+    if positioned.is_empty() {
+        return None;
+    }
+    let line_start = start.max(positioned[0].range.start());
+    let line_end = end.min(positioned[positioned.len() - 1].range.end());
+    let mut left: Option<f32> = None;
+    let mut right: Option<f32> = None;
+    if line_start < line_end {
+        let content_left = if line_start > positioned[0].range.start() {
+            caret_x_for_line(
+                positioned,
+                line.indent,
+                nearest_interaction_offset(result, line_start),
+            )
+        } else {
+            positioned[0].left
+        };
+        let content_right = if line_end < positioned[positioned.len() - 1].range.end() {
+            caret_x_for_line(
+                positioned,
+                line.indent,
+                nearest_interaction_offset(result, line_end),
+            )
+        } else {
+            positioned[positioned.len() - 1].right
+        };
+        if content_right > content_left {
+            left = Some(content_left);
+            right = Some(content_right);
+        }
+    }
+    if let Some(break_range) = selected_explicit_line_break(line, positioned)
+        && start < break_range.end()
+        && end > break_range.start()
+    {
+        let break_left = positioned
+            .last()
+            .map_or(line.indent, |cluster| cluster.left);
+        let break_right = break_left + selected_line_break_width(result, break_range.start());
+        left = Some(left.map_or(break_left, |value| value.min(break_left)));
+        right = Some(right.map_or(break_right, |value| value.max(break_right)));
+    }
+    let (left, right) = (left?, right?);
+    (right > left).then_some(Rect {
+        left,
+        top: line.top,
+        right,
+        bottom: line.bottom,
+    })
+}
+
+fn selected_explicit_line_break(
+    line: &LineBox,
+    positioned: &[PositionedCluster],
+) -> Option<TextRange> {
+    if line.end_reason != LineEndReason::MandatoryBreak {
+        return None;
+    }
+    let last = positioned.last()?;
+    (last.range.end() == line.range.end()).then_some(last.range)
+}
+
+fn selected_line_break_width(result: &LayoutResult, break_offset: ScalarOffset) -> f32 {
+    let style = resolved_text_style_at(result, break_offset);
+    let face_height = result
+        .layout
+        .font_metrics
+        .iter()
+        .filter(|metric| {
+            same_font_metric_style(
+                &resolved_text_style_at(result, metric.range.start()),
+                &style,
+            )
+        })
+        .find(|metric| metric.metric_box == MetricBox::IdeographicEmBox)
+        .or_else(|| {
+            result.layout.font_metrics.iter().find(|metric| {
+                same_font_metric_style(
+                    &resolved_text_style_at(result, metric.range.start()),
+                    &style,
+                )
+            })
+        })
+        .map(|metric| metric.ascent + metric.descent)
+        .unwrap_or(
+            style.font_size * (BACKGROUND_FALLBACK_ASCENT_EM + BACKGROUND_FALLBACK_DESCENT_EM),
+        );
+    face_height * SELECTED_LINE_BREAK_WIDTH_RATIO
 }
 
 /// Hit-tests a point against Tiqian line/cluster geometry. `ClusterAdvanceLinearHitTest` chooses the

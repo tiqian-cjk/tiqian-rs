@@ -5,8 +5,9 @@ use super::geometry::{Rect, ScalarOffset, TextRange};
 use super::layout_model::{Glyph, LayoutResult};
 use super::layout_queries::{
     DecorationClusterSegment, PositionedCluster, RichTextLayerClusterSegment, RichTextLineSegment,
-    coerce_selection_offset, get_line_for_offset, get_selection_word_boundary,
-    nearest_line_for_position, offset_for_x, positioned_clusters, x_for_offset,
+    coerce_selection_offset, cursor_rect_for_line, get_line_for_offset,
+    get_selection_word_boundary, nearest_line_for_position, offset_for_x, positioned_clusters,
+    selection_box_for_line,
 };
 use super::source_interaction_boundaries::SourceBoundaryBias;
 use crate::font::font_policy::FontRole;
@@ -203,11 +204,21 @@ pub fn selection_word_range_for_position(
     Some(get_selection_word_boundary(result, offset))
 }
 
-/// Returns a caret rectangle using immutable replay geometry.
+/// 使用不可变 replay 几何返回 `offset` 处的光标矩形，默认宽度为 1 像素。
 pub fn cursor_rect(
     index: &LayoutResultReplayIndex,
     result: &LayoutResult,
     offset: ScalarOffset,
+) -> Rect {
+    cursor_rect_with_width(index, result, offset, 1.0)
+}
+
+/// 使用不可变 replay 几何返回 `offset` 处指定视觉宽度的光标矩形。
+pub fn cursor_rect_with_width(
+    index: &LayoutResultReplayIndex,
+    result: &LayoutResult,
+    offset: ScalarOffset,
+    width: f32,
 ) -> Rect {
     if result.lines.is_empty() {
         return Rect {
@@ -229,27 +240,7 @@ pub fn cursor_rect(
         .get(line_index)
         .map(Vec::as_slice)
         .unwrap_or_default();
-    let x = if positioned.is_empty() {
-        line.indent
-    } else if clamped <= positioned[0].range.start() {
-        positioned[0].left
-    } else if clamped >= positioned[positioned.len() - 1].range.end() {
-        positioned[positioned.len() - 1].right
-    } else {
-        x_for_offset(
-            positioned
-                .iter()
-                .find(|cluster| clamped >= cluster.range.start() && clamped <= cluster.range.end())
-                .expect("source offset must belong to a positioned cluster"),
-            clamped,
-        )
-    };
-    Rect {
-        left: x,
-        top: line.top,
-        right: x + 1.0,
-        bottom: line.bottom,
-    }
+    cursor_rect_for_line(line, positioned, clamped, width)
 }
 
 /// Returns one continuous selection rectangle per visible line using immutable replay geometry.
@@ -278,32 +269,9 @@ pub fn selection_boxes(
             .get(line_index)
             .map(Vec::as_slice)
             .unwrap_or_default();
-        if positioned.is_empty() {
-            continue;
-        }
-        let line_start = start.max(positioned[0].range.start());
-        let line_end = end.min(positioned[positioned.len() - 1].range.end());
-        if line_start >= line_end {
-            continue;
-        }
-        let left = if line_start > positioned[0].range.start() {
-            cursor_rect(index, result, line_start).left
-        } else {
-            positioned[0].left
-        };
-        let right = if line_end < positioned[positioned.len() - 1].range.end() {
-            cursor_rect(index, result, line_end).left
-        } else {
-            positioned[positioned.len() - 1].right
-        };
-        if right > left {
-            let line = &result.lines[line_index];
-            boxes.push(Rect {
-                left,
-                top: line.top,
-                right,
-                bottom: line.bottom,
-            });
+        let line = &result.lines[line_index];
+        if let Some(rect) = selection_box_for_line(result, line, positioned, start, end) {
+            boxes.push(rect);
         }
     }
     boxes

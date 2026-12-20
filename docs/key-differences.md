@@ -208,6 +208,23 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 删除记录见
 [`2026-09-19-feat-remove-unused-prepared-paragraph-json.md`](iteration/2026-09-19-feat-remove-unused-prepared-paragraph-json.md)。
 
+### 显式换行选区几何与可变宽度光标
+
+Kotlin 上游的 `LayoutResultReplayIndex.selectionBoxes` 只按可见 cluster 分段，零宽显式换行 cluster 不产生
+矩形，因此只选中 `\n`/CRLF、跨显式换行选择或选中空行时会丢失选区几何；`cursorRect` 固定宽度 1.0。
+
+Rust 在 [R0011](adr/R0011-selection-geometry-and-caret-width.md) 中从底层修复并补齐能力：
+
+- `selection_boxes` 对选中的显式换行 cluster 追加换行占位并与该行矩形合并，CRLF 只占位一次，
+  软换行不产生占位；占位宽度为解析字体高度的 0.25 倍；
+- `get_bounding_boxes` 保持 range 覆盖的 cluster 占用盒语义，不合成换行几何；
+- 新增 `get_cursor_rect_with_width` 与 `cursor_rect_with_width` 支持可变光标宽度，原 1.0 宽度入口保留；
+- 光标与单行选区几何收敛为 `layout_queries` 中的共享实现，replay 查询逐行委托。
+
+这是 Rust 提前修复上游错误并补齐产品能力的差异；后续同步时保留 Rust 行为，不恢复缺失几何。实施与
+验证见
+[`2026-12-20-bugfix-selection-break-geometry.md`](iteration/2026-12-20-bugfix-selection-break-geometry.md)。
+
 ## 关键差异列表（其他）
 
 ### Rust 本地 layout fixture 与 golden

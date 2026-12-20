@@ -1,11 +1,15 @@
 use tiqian::core::font_face::FontFaceId;
-use tiqian::core::geometry::{Rect, scalar_offset, text_range};
+use tiqian::core::geometry::{Rect, TextRange, scalar_offset, text_range};
 use tiqian::core::int_range::IntRange;
-use tiqian::core::layout_model::{FontDecisionInfo, Glyph, GlyphRun, LayoutDebugInfo};
-use tiqian::core::layout_queries::PositionedCluster;
+use tiqian::core::layout_model::{
+    FontDecisionInfo, Glyph, GlyphRun, LayoutDebugInfo, LineBox, LineEndReason,
+};
+use tiqian::core::layout_queries::{
+    PositionedCluster, get_bounding_boxes, get_cursor_rect, get_cursor_rect_with_width,
+};
 use tiqian::core::layout_result_replay_index::{
-    cursor_rect, selection_boxes, selection_offset_for_position, selection_word_range_for_position,
-    to_replay_index,
+    cursor_rect, cursor_rect_with_width, selection_boxes, selection_offset_for_position,
+    selection_word_range_for_position, to_replay_index,
 };
 use tiqian::core::text::Text;
 use tiqian::core::text_model::{RichTextLayer, RichTextLayerKind, RichTextSpan};
@@ -14,6 +18,29 @@ use super::layout_queries_test_support::{
     cluster, line, result, result_with_rich_text, word_boundary_result,
 };
 use tiqian::font::font_policy::FontRole;
+
+fn line_with_reason(
+    range: TextRange,
+    cluster_range: IntRange,
+    baseline: f32,
+    top: f32,
+    bottom: f32,
+    width: f32,
+    end_reason: LineEndReason,
+) -> LineBox {
+    LineBox::builder(
+        range,
+        cluster_range,
+        baseline,
+        top,
+        bottom,
+        width,
+        width,
+        width,
+    )
+    .end_reason(end_reason)
+    .build()
+}
 
 #[test]
 fn replay_index_keeps_selection_and_rich_text_on_engine_geometry() {
@@ -316,5 +343,293 @@ fn replay_index_selects_the_nearest_source_boundary_inside_visible_cluster_gaps(
     assert_eq!(
         scalar_offset(2),
         selection_offset_for_position(&index, &result, 18.0, 10.0)
+    );
+}
+
+#[test]
+fn selection_boxes_mark_selected_explicit_line_breaks() {
+    let result = result(
+        "a\nb",
+        vec![
+            cluster(text_range(0, 1), "a", 10.0),
+            cluster(text_range(1, 2), "\n", 0.0),
+            cluster(text_range(2, 3), "b", 10.0),
+        ],
+        vec![
+            line_with_reason(
+                text_range(0, 2),
+                IntRange::new(0, 1),
+                15.0,
+                0.0,
+                20.0,
+                10.0,
+                LineEndReason::MandatoryBreak,
+            ),
+            line_with_reason(
+                text_range(2, 3),
+                IntRange::new(2, 2),
+                35.0,
+                20.0,
+                40.0,
+                10.0,
+                LineEndReason::ParagraphEnd,
+            ),
+        ],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    let index = to_replay_index(&result);
+
+    assert_eq!(
+        vec![Rect {
+            left: 10.0,
+            top: 0.0,
+            right: 12.5,
+            bottom: 20.0,
+        }],
+        selection_boxes(&index, &result, text_range(1, 2))
+    );
+    assert_eq!(
+        vec![Rect {
+            left: 0.0,
+            top: 0.0,
+            right: 12.5,
+            bottom: 20.0,
+        }],
+        selection_boxes(&index, &result, text_range(0, 2))
+    );
+    assert_eq!(
+        vec![
+            Rect {
+                left: 0.0,
+                top: 0.0,
+                right: 12.5,
+                bottom: 20.0,
+            },
+            Rect {
+                left: 0.0,
+                top: 20.0,
+                right: 10.0,
+                bottom: 40.0,
+            },
+        ],
+        selection_boxes(&index, &result, text_range(0, 3))
+    );
+
+    // 通用 cluster range 几何保持占用盒约定，不合成换行标记。
+    let cluster_boxes = get_bounding_boxes(&result, text_range(0, 2));
+    assert_eq!(2, cluster_boxes.len());
+    assert_eq!(10.0, cluster_boxes[1].left);
+    assert_eq!(10.0, cluster_boxes[1].right);
+}
+
+#[test]
+fn selection_boxes_mark_crlf_once_and_keep_empty_line_break_visible() {
+    let crlf = result(
+        "a\r\n",
+        vec![
+            cluster(text_range(0, 1), "a", 10.0),
+            cluster(text_range(1, 3), "\r\n", 0.0),
+        ],
+        vec![line_with_reason(
+            text_range(0, 3),
+            IntRange::new(0, 1),
+            15.0,
+            0.0,
+            20.0,
+            10.0,
+            LineEndReason::MandatoryBreak,
+        )],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    let crlf_index = to_replay_index(&crlf);
+    let expected_crlf = vec![Rect {
+        left: 10.0,
+        top: 0.0,
+        right: 12.5,
+        bottom: 20.0,
+    }];
+    assert_eq!(
+        expected_crlf,
+        selection_boxes(&crlf_index, &crlf, text_range(1, 3))
+    );
+    assert_eq!(
+        expected_crlf,
+        selection_boxes(&crlf_index, &crlf, text_range(2, 3))
+    );
+
+    let empty_line = result(
+        "\n",
+        vec![cluster(text_range(0, 1), "\n", 0.0)],
+        vec![LineBox::builder(
+            text_range(0, 1),
+            IntRange::new(0, 0),
+            15.0,
+            0.0,
+            20.0,
+            0.0,
+            0.0,
+            0.0,
+        )
+        .indent(4.0)
+        .end_reason(LineEndReason::MandatoryBreak)
+        .build()],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    let empty_index = to_replay_index(&empty_line);
+    assert_eq!(
+        vec![Rect {
+            left: 4.0,
+            top: 0.0,
+            right: 6.5,
+            bottom: 20.0,
+        }],
+        selection_boxes(&empty_index, &empty_line, text_range(0, 1))
+    );
+}
+
+#[test]
+fn engine_layout_marks_explicit_newline_selection() {
+    use tiqian::api::ParagraphLayoutEngineBuilder;
+    use tiqian::core::geometry::LayoutConstraints;
+    use tiqian::core::text::Text;
+    use tiqian::core::text_model::{
+        LayoutInput, LineLengthGrid, ParagraphStyle, TiqianTextContent,
+    };
+    use tiqian::core::units::Ic;
+
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(
+        crate::support::DeterministicStubFontBackend::default(),
+    ))
+    .build();
+    let result = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("a\nb")),
+            LayoutConstraints::with_defaults(200.0),
+        )
+        .paragraph_style(
+            ParagraphStyle::builder()
+                .first_line_indent(Some(Ic::ZERO))
+                .line_length_grid(LineLengthGrid::with_enabled(false))
+                .build(),
+        )
+        .build(),
+    );
+    assert_eq!(2, result.lines.len());
+    assert_eq!(LineEndReason::MandatoryBreak, result.lines[0].end_reason);
+    let index = to_replay_index(&result);
+    let newline = selection_boxes(&index, &result, text_range(1, 2));
+    assert_eq!(1, newline.len());
+    assert!(newline[0].right > newline[0].left);
+    let all = selection_boxes(&index, &result, text_range(0, 3));
+    assert_eq!(2, all.len());
+    assert!(all[0].right > newline[0].left);
+}
+
+#[test]
+fn selection_boxes_do_not_mark_soft_wraps() {
+    let result = result(
+        "ab",
+        vec![
+            cluster(text_range(0, 1), "a", 10.0),
+            cluster(text_range(1, 2), "b", 10.0),
+        ],
+        vec![
+            line_with_reason(
+                text_range(0, 1),
+                IntRange::new(0, 0),
+                15.0,
+                0.0,
+                20.0,
+                10.0,
+                LineEndReason::AutoWrap,
+            ),
+            line_with_reason(
+                text_range(1, 2),
+                IntRange::new(1, 1),
+                35.0,
+                20.0,
+                40.0,
+                10.0,
+                LineEndReason::ParagraphEnd,
+            ),
+        ],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    let index = to_replay_index(&result);
+    assert_eq!(
+        vec![
+            Rect {
+                left: 0.0,
+                top: 0.0,
+                right: 10.0,
+                bottom: 20.0,
+            },
+            Rect {
+                left: 0.0,
+                top: 20.0,
+                right: 10.0,
+                bottom: 40.0,
+            },
+        ],
+        selection_boxes(&index, &result, text_range(0, 2))
+    );
+}
+
+#[test]
+fn cursor_geometry_accepts_visual_width_and_shared_results() {
+    let result = result(
+        "abc",
+        vec![
+            cluster(text_range(0, 1), "a", 10.0),
+            cluster(text_range(1, 2), "b", 10.0),
+            cluster(text_range(2, 3), "c", 10.0),
+        ],
+        vec![line(
+            text_range(0, 3),
+            IntRange::new(0, 2),
+            15.0,
+            0.0,
+            20.0,
+            30.0,
+        )],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    let index = to_replay_index(&result);
+    assert_eq!(
+        Rect {
+            left: 20.0,
+            top: 0.0,
+            right: 21.0,
+            bottom: 20.0,
+        },
+        cursor_rect(&index, &result, scalar_offset(2))
+    );
+    let expected = Rect {
+        left: 20.0,
+        top: 0.0,
+        right: 23.0,
+        bottom: 20.0,
+    };
+    assert_eq!(
+        expected,
+        cursor_rect_with_width(&index, &result, scalar_offset(2), 3.0)
+    );
+    assert_eq!(
+        expected,
+        get_cursor_rect_with_width(&result, scalar_offset(2), 3.0)
+    );
+    assert_eq!(
+        get_cursor_rect(&result, scalar_offset(2)),
+        cursor_rect(&index, &result, scalar_offset(2))
     );
 }
