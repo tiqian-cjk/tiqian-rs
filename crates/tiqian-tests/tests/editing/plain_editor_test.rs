@@ -1,9 +1,7 @@
 use tiqian::api::ParagraphLayoutEngineBuilder;
 use tiqian::core::geometry::{scalar_offset, text_range};
 use tiqian::core::text::Text;
-use tiqian::core::text_model::{
-    LineLengthGrid, ParagraphStyle, RichTextLayerKind, TextStyle,
-};
+use tiqian::core::text_model::{LineLengthGrid, ParagraphStyle, RichTextLayerKind, TextStyle};
 use tiqian::core::units::Ic;
 use tiqian::editing::{Affinity, PlainEditor};
 
@@ -45,7 +43,10 @@ fn plain_editor_edits_text_and_exposes_text_views() {
     editor.insert_or_replace_selection("\n");
     assert_eq!("XY\nb", editor.raw_text());
     assert_eq!(scalar_offset(3), editor.raw_selection().focus().offset());
-    assert_eq!(Affinity::Downstream, editor.raw_selection().focus().affinity());
+    assert_eq!(
+        Affinity::Downstream,
+        editor.raw_selection().focus().affinity()
+    );
 
     editor.select_range(&mut engine, text_range(1, 2));
     assert_eq!(Some("Y"), editor.selected_text());
@@ -119,9 +120,12 @@ fn plain_editor_tracks_compose_range_and_preedit_underline() {
         let rich_text = &view.result().input.rich_text;
         assert_eq!(1, rich_text.len());
         assert_eq!(text_range(2, 4), rich_text[0].range);
-        assert!(rich_text[0].layers.iter().any(|layer| {
-            matches!(layer.kind, RichTextLayerKind::Underline { .. })
-        }));
+        assert!(
+            rich_text[0]
+                .layers
+                .iter()
+                .any(|layer| { matches!(layer.kind, RichTextLayerKind::Underline { .. }) })
+        );
         assert!(view.cursor_geometry(1.0).is_some());
         let focus = view.cursor_geometry(0.0).unwrap();
         let area = view.ime_cursor_area();
@@ -286,11 +290,7 @@ fn plain_editor_text_for_copy_uses_core_projection() {
     editor.select_range(&mut engine, text_range(1, 3));
     let view = editor.layout(&mut engine);
     assert_eq!(
-        tiqian::core::layout_queries::get_text_for_copy(
-            view.result(),
-            text_range(1, 3)
-        )
-        .as_str(),
+        tiqian::core::layout_queries::get_text_for_copy(view.result(), text_range(1, 3)).as_str(),
         view.text_for_copy(text_range(1, 3)).as_str()
     );
     assert_eq!(

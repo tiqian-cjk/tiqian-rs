@@ -268,12 +268,7 @@ impl RichEditor {
         }
         match command {
             RichEditorCommand::InsertNewline => {
-                self.replace_active_selection(
-                    engine,
-                    physical_content_width,
-                    physical_scale,
-                    "\n",
-                );
+                self.replace_active_selection(engine, physical_content_width, physical_scale, "\n");
             }
             RichEditorCommand::InsertText(text) => {
                 self.replace_active_selection(
@@ -318,12 +313,8 @@ impl RichEditor {
                                 ScalarOffset::ZERO,
                                 Affinity::Downstream,
                             );
-                            let end = Cursor::from_offset(
-                                layout,
-                                interaction,
-                                len,
-                                Affinity::Upstream,
-                            );
+                            let end =
+                                Cursor::from_offset(layout, interaction, len, Affinity::Upstream);
                             if start.offset() == end.offset() {
                                 Selection::new(start, start)
                             } else {
@@ -369,9 +360,7 @@ impl RichEditor {
             RichEditorCommand::MoveBlockStart => {
                 self.selection.text_start(layout, interaction, false)
             }
-            RichEditorCommand::MoveBlockEnd => {
-                self.selection.text_end(layout, interaction, false)
-            }
+            RichEditorCommand::MoveBlockEnd => self.selection.text_end(layout, interaction, false),
             RichEditorCommand::SelectLeft => {
                 self.selection.previous_visual(layout, interaction, true)
             }
@@ -388,15 +377,11 @@ impl RichEditor {
             RichEditorCommand::SelectLineStart => {
                 self.selection.line_start(layout, interaction, true)
             }
-            RichEditorCommand::SelectLineEnd => {
-                self.selection.line_end(layout, interaction, true)
-            }
+            RichEditorCommand::SelectLineEnd => self.selection.line_end(layout, interaction, true),
             RichEditorCommand::SelectBlockStart => {
                 self.selection.text_start(layout, interaction, true)
             }
-            RichEditorCommand::SelectBlockEnd => {
-                self.selection.text_end(layout, interaction, true)
-            }
+            RichEditorCommand::SelectBlockEnd => self.selection.text_end(layout, interaction, true),
             _ => self.selection,
         };
         self.selection = selection;
@@ -471,16 +456,11 @@ impl RichEditor {
             preedit.show_cursor = cursor.is_some();
             preedit.compose_range = compose_range;
         }
-        self.rebuild_active_block(
-            engine,
-            Some((base_range, text)),
-        );
+        self.rebuild_active_block(engine, Some((base_range, text)));
         let (anchor_offset, focus_offset) = match cursor {
             Some((start_byte, end_byte)) => {
-                let anchor = base_range.start().value()
-                    + preedit_scalar_at_byte(text, start_byte);
-                let focus =
-                    base_range.start().value() + preedit_scalar_at_byte(text, end_byte);
+                let anchor = base_range.start().value() + preedit_scalar_at_byte(text, start_byte);
+                let focus = base_range.start().value() + preedit_scalar_at_byte(text, end_byte);
                 (ScalarOffset::new(anchor), ScalarOffset::new(focus))
             }
             None => (base_range.start(), base_range.start()),
@@ -500,9 +480,7 @@ impl RichEditor {
         };
         self.rebuild_active_block(engine, None);
         if let Some((layout, replay, _)) = self.active_views() {
-            self.selection = preedit
-                .base_selection
-                .refresh(layout, &replay.interaction);
+            self.selection = preedit.base_selection.refresh(layout, &replay.interaction);
         }
     }
 
@@ -552,12 +530,19 @@ impl RichEditor {
     }
 
     pub fn active_cursor_geometry(&self, width: f32) -> Option<Rect> {
-        if self.preedit.as_ref().is_some_and(|preedit| !preedit.show_cursor) {
+        if self
+            .preedit
+            .as_ref()
+            .is_some_and(|preedit| !preedit.show_cursor)
+        {
             return None;
         }
         let index = self.active_block?;
         let (layout, replay, x_offset) = self.blocks[index].editable_views()?;
-        let rect = self.selection.focus().geometry(layout, &replay.interaction, width);
+        let rect = self
+            .selection
+            .focus()
+            .geometry(layout, &replay.interaction, width);
         Some(offset_rect(rect, x_offset, self.blocks[index].y))
     }
 
@@ -664,7 +649,10 @@ impl RichEditor {
         let Some(index) = self.active_block else {
             return;
         };
-        let Some((layout, replay, _)) = self.blocks.get(index).and_then(RichPageBlock::editable_views)
+        let Some((layout, replay, _)) = self
+            .blocks
+            .get(index)
+            .and_then(RichPageBlock::editable_views)
         else {
             return;
         };
@@ -672,7 +660,11 @@ impl RichEditor {
         self.selection = selection;
     }
 
-    fn selection_for_offsets(&self, anchor_offset: ScalarOffset, focus_offset: ScalarOffset) -> Selection {
+    fn selection_for_offsets(
+        &self,
+        anchor_offset: ScalarOffset,
+        focus_offset: ScalarOffset,
+    ) -> Selection {
         let Some((layout, replay, _)) = self.active_views() else {
             return Selection::default();
         };
@@ -731,7 +723,9 @@ impl RichEditor {
 
     fn active_text_index(&self) -> Option<TextInteractionIndex> {
         let paragraph = self.active_paragraph()?;
-        Some(TextInteractionIndex::new(&Text::from(paragraph.text.as_str())))
+        Some(TextInteractionIndex::new(&Text::from(
+            paragraph.text.as_str(),
+        )))
     }
 
     fn delete_range_and_collapse(
@@ -772,7 +766,10 @@ impl RichEditor {
                 .map(DemoRichParagraph::scalar_len)
                 .unwrap_or_default(),
         );
-        let normalized = index.coerce_offset(offset, tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest);
+        let normalized = index.coerce_offset(
+            offset,
+            tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest,
+        );
         let boundaries = index.unit_boundaries();
         let count = boundaries.partition_point(|&boundary| boundary < normalized);
         let Some(&start) = count
@@ -808,7 +805,10 @@ impl RichEditor {
                 .map(DemoRichParagraph::scalar_len)
                 .unwrap_or_default(),
         );
-        let normalized = index.coerce_offset(offset, tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest);
+        let normalized = index.coerce_offset(
+            offset,
+            tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest,
+        );
         let boundaries = index.unit_boundaries();
         let next = boundaries.partition_point(|&boundary| boundary <= normalized);
         let Some(&end) = boundaries.get(next) else {
@@ -844,7 +844,10 @@ impl RichEditor {
                 .map(DemoRichParagraph::scalar_len)
                 .unwrap_or_default(),
         );
-        let normalized = index.coerce_offset(offset, tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest);
+        let normalized = index.coerce_offset(
+            offset,
+            tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest,
+        );
         let start = index.previous_word_offset(normalized);
         if start >= normalized {
             return;
@@ -876,7 +879,10 @@ impl RichEditor {
                 .map(DemoRichParagraph::scalar_len)
                 .unwrap_or_default(),
         );
-        let normalized = index.coerce_offset(offset, tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest);
+        let normalized = index.coerce_offset(
+            offset,
+            tiqian::core::source_interaction_boundaries::SourceBoundaryBias::Nearest,
+        );
         let end = index.next_word_offset(normalized);
         if end <= normalized {
             return;
@@ -889,13 +895,15 @@ impl RichEditor {
             normalized,
         );
     }
-
 }
 
-fn editable_paragraph_ref(
-    blocks: &[DemoRichBlock],
-    index: usize,
-) -> Option<&DemoRichParagraph> {
+impl Default for RichEditor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn editable_paragraph_ref(blocks: &[DemoRichBlock], index: usize) -> Option<&DemoRichParagraph> {
     match blocks.get(index)? {
         DemoRichBlock::Paragraph(paragraph) | DemoRichBlock::NarrowParagraph { paragraph, .. } => {
             Some(paragraph)
@@ -938,14 +946,9 @@ fn build_page_block(
             paragraph,
             max_width_ems,
         } => {
-            let max_width =
-                max_width_ems * paragraph.base_text_style.font_size * physical_scale;
-            let input = project_with_optional_overlay(
-                paragraph,
-                max_width,
-                physical_scale,
-                overlay,
-            );
+            let max_width = max_width_ems * paragraph.base_text_style.font_size * physical_scale;
+            let input =
+                project_with_optional_overlay(paragraph, max_width, physical_scale, overlay);
             let layout = engine.layout(input);
             let replay = to_replay_index(&layout);
             let (_, top, _, bottom) = layout_paint_overhang(&layout, &replay);
@@ -1003,8 +1006,8 @@ fn build_page_block(
             let body_height = body_layout.size.height;
             let height = body_height.max(marker_y + marker_height);
             let paint_top_offset = (marker_y - marker_top).min(-body_top);
-            let paint_bottom_offset = (marker_y + marker_height + marker_bottom)
-                .max(body_height + body_bottom);
+            let paint_bottom_offset =
+                (marker_y + marker_height + marker_bottom).max(body_height + body_bottom);
             RichPageBlock {
                 y: 0.0,
                 paint_top: 0.0,
@@ -1045,7 +1048,8 @@ fn project_with_optional_overlay(
 ) -> tiqian::core::text_model::LayoutInput {
     match overlay {
         Some((selection, text)) => {
-            project_paragraph_with_overlay(paragraph, width, physical_scale, selection, Some(text)).0
+            project_paragraph_with_overlay(paragraph, width, physical_scale, selection, Some(text))
+                .0
         }
         None => project_paragraph_input(paragraph, width, physical_scale),
     }
@@ -1206,12 +1210,7 @@ mod tests {
         let original = active_block_text(&editor);
         assert!(!original.is_empty());
 
-        editor.apply_command(
-            &mut engine,
-            640.0,
-            1.0,
-            RichEditorCommand::MoveBlockStart,
-        );
+        editor.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::MoveBlockStart);
         editor.apply_command(
             &mut engine,
             640.0,
@@ -1220,12 +1219,7 @@ mod tests {
         );
         assert_eq!(format!("新{original}"), active_block_text(&editor));
 
-        editor.apply_command(
-            &mut engine,
-            640.0,
-            1.0,
-            RichEditorCommand::MoveBlockStart,
-        );
+        editor.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::MoveBlockStart);
         editor.set_preedit(&mut engine, 640.0, 1.0, "你好", Some((0, 0)));
         assert!(editor.is_composing());
         assert_eq!(format!("新{original}"), active_block_text(&editor));
@@ -1269,12 +1263,7 @@ mod tests {
         );
         assert_eq!("替换", active_block_text(&editor));
         assert!(editor.selection.is_collapsed());
-        editor.apply_command(
-            &mut engine,
-            640.0,
-            1.0,
-            RichEditorCommand::DeleteBackward,
-        );
+        editor.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::DeleteBackward);
         assert_eq!("替", active_block_text(&editor));
         editor.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::SelectAll);
         assert!(!editor.selection.is_collapsed());

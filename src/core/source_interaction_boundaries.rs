@@ -2,7 +2,9 @@ use alloc::{vec, vec::Vec};
 
 use icu_properties::{
     CodePointMapData, CodePointSetData,
-    props::{ExtendedPictographic, GraphemeClusterBreak as Gcb, Ideographic, IndicConjunctBreak as InCb},
+    props::{
+        ExtendedPictographic, GraphemeClusterBreak as Gcb, Ideographic, IndicConjunctBreak as InCb,
+    },
 };
 
 use super::geometry::{ScalarOffset, TextRange};
@@ -90,7 +92,8 @@ impl TextInteractionIndex {
 
     pub fn with_inline_objects(text: &Text, inline_objects: &[TextRange]) -> Self {
         let text_length = text.scalar_len();
-        let boundaries = interaction_boundaries(text, TextRange::new(ScalarOffset::ZERO, text_length));
+        let boundaries =
+            interaction_boundaries(text, TextRange::new(ScalarOffset::ZERO, text_length));
         let (word_ranges, uax_kinds) = build_word_ranges(text, &boundaries);
         let (unit_boundaries, unit_kinds) = if inline_objects.is_empty() {
             (None, uax_kinds)
@@ -99,9 +102,10 @@ impl TextInteractionIndex {
             let kinds = merged
                 .windows(2)
                 .map(|unit| {
-                    if inline_objects.iter().any(|object| {
-                        object.start() <= unit[0] && unit[1] <= object.end()
-                    }) {
+                    if inline_objects
+                        .iter()
+                        .any(|object| object.start() <= unit[0] && unit[1] <= object.end())
+                    {
                         InteractionWordKind::Single
                     } else {
                         interaction_word_kind(text, unit[0])
@@ -130,9 +134,7 @@ impl TextInteractionIndex {
 
     /// 光标移动与删除使用的交互单元边界；行内对象作为单个不可分割单元。
     pub fn unit_boundaries(&self) -> &[ScalarOffset] {
-        self.unit_boundaries
-            .as_deref()
-            .unwrap_or(&self.boundaries)
+        self.unit_boundaries.as_deref().unwrap_or(&self.boundaries)
     }
 
     /// 与 [`Self::unit_boundaries`] 一一对应的词单元分类。
@@ -202,9 +204,11 @@ impl TextInteractionIndex {
 
     pub fn coerce_offset(&self, offset: ScalarOffset, bias: SourceBoundaryBias) -> ScalarOffset {
         let clamped = offset.min(self.text_length);
-        if let Some(inline_object) = self.inline_objects.iter().find(|inline_object| {
-            clamped > inline_object.start() && clamped < inline_object.end()
-        }) {
+        if let Some(inline_object) = self
+            .inline_objects
+            .iter()
+            .find(|inline_object| clamped > inline_object.start() && clamped < inline_object.end())
+        {
             return match bias {
                 SourceBoundaryBias::Backward => inline_object.start(),
                 SourceBoundaryBias::Forward => inline_object.end(),

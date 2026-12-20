@@ -1,8 +1,8 @@
 use tiqian::api::{ParagraphBuilder, RubyAnnotation, TextStyleOverride};
 use tiqian::core::geometry::LayoutConstraints;
 use tiqian::core::text_model::{
-    ParagraphStyle, RichTextBackgroundPaint, RichTextLinePaint, RichTextLinePattern,
-    RichTextPaint, TextStyle,
+    ParagraphStyle, RichTextBackgroundPaint, RichTextLinePaint, RichTextLinePattern, RichTextPaint,
+    TextStyle,
 };
 
 #[derive(Clone)]
@@ -86,28 +86,27 @@ pub fn build_document_demo(physical_content_width: f32, physical_scale: f32) -> 
     let blocks = document
         .blocks
         .iter()
-        .map(|block| match crate::rich_document::project_block(
-            block,
-            physical_content_width,
-            physical_scale,
-        ) {
-            crate::rich_document::DemoBlockInput::Paragraph(input) => {
-                DemoDocumentDemoBlock::Paragraph(DemoDocument { input })
-            }
-            crate::rich_document::DemoBlockInput::NarrowParagraph { input, max_width } => {
-                DemoDocumentDemoBlock::NarrowParagraph {
-                    document: DemoDocument { input },
-                    max_width,
+        .map(|block| {
+            match crate::rich_document::project_block(block, physical_content_width, physical_scale)
+            {
+                crate::rich_document::DemoBlockInput::Paragraph(input) => {
+                    DemoDocumentDemoBlock::Paragraph(DemoDocument { input })
                 }
-            }
-            crate::rich_document::DemoBlockInput::ListItem { marker, body } => {
-                DemoDocumentDemoBlock::ListItem {
-                    marker: Box::new(DemoDocument { input: marker }),
-                    body: Box::new(DemoDocument { input: body }),
+                crate::rich_document::DemoBlockInput::NarrowParagraph { input, max_width } => {
+                    DemoDocumentDemoBlock::NarrowParagraph {
+                        document: DemoDocument { input },
+                        max_width,
+                    }
                 }
-            }
-            crate::rich_document::DemoBlockInput::Section { height } => {
-                DemoDocumentDemoBlock::Section { height }
+                crate::rich_document::DemoBlockInput::ListItem { marker, body } => {
+                    DemoDocumentDemoBlock::ListItem {
+                        marker: Box::new(DemoDocument { input: marker }),
+                        body: Box::new(DemoDocument { input: body }),
+                    }
+                }
+                crate::rich_document::DemoBlockInput::Section { height } => {
+                    DemoDocumentDemoBlock::Section { height }
+                }
             }
         })
         .collect();

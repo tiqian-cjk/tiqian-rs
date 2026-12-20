@@ -483,10 +483,7 @@ pub(crate) fn line_index_for_offset(
     line_index_for_clamped_offset(result, clamped)
 }
 
-pub(crate) fn line_index_for_clamped_offset(
-    result: &LayoutResult,
-    clamped: ScalarOffset,
-) -> i32 {
+pub(crate) fn line_index_for_clamped_offset(result: &LayoutResult, clamped: ScalarOffset) -> i32 {
     if result.lines.is_empty() {
         return -1;
     }
@@ -1403,11 +1400,7 @@ pub fn get_cursor_rect(result: &LayoutResult, offset: ScalarOffset) -> Rect {
 }
 
 /// 返回 `offset` 处指定视觉宽度的光标矩形。
-pub fn get_cursor_rect_with_width(
-    result: &LayoutResult,
-    offset: ScalarOffset,
-    width: f32,
-) -> Rect {
+pub fn get_cursor_rect_with_width(result: &LayoutResult, offset: ScalarOffset, width: f32) -> Rect {
     if result.lines.is_empty() {
         return Rect {
             left: 0.0,
@@ -1457,11 +1450,7 @@ pub(crate) fn cursor_rect_for_line(
     }
 }
 
-fn caret_x_for_line(
-    clusters: &[PositionedCluster],
-    line_indent: f32,
-    offset: ScalarOffset,
-) -> f32 {
+fn caret_x_for_line(clusters: &[PositionedCluster], line_indent: f32, offset: ScalarOffset) -> f32 {
     if clusters.is_empty() {
         return line_indent;
     }
@@ -1472,7 +1461,9 @@ fn caret_x_for_line(
         return clusters[clusters.len() - 1].right;
     }
     let index = clusters.partition_point(|cluster| cluster.range.end() < offset);
-    let cluster = clusters.get(index).expect("source offset must belong to a positioned cluster");
+    let cluster = clusters
+        .get(index)
+        .expect("source offset must belong to a positioned cluster");
     if offset < cluster.range.start() || offset > cluster.range.end() {
         panic!("source offset must belong to a positioned cluster");
     }
@@ -1530,8 +1521,8 @@ pub(crate) fn selection_box_for_line<'a>(
         let break_left = positioned
             .last()
             .map_or(line.indent, |cluster| cluster.left);
-        let break_right = break_left
-            + selected_line_break_width(result, break_range.start(), break_width_cache);
+        let break_right =
+            break_left + selected_line_break_width(result, break_range.start(), break_width_cache);
         left = Some(left.map_or(break_left, |value| value.min(break_left)));
         right = Some(right.map_or(break_right, |value| value.max(break_right)));
     }
@@ -1767,12 +1758,8 @@ pub(crate) fn cluster_at_or_nearest(
     let mut best = cluster;
     if candidate > 0 {
         let previous = &positioned[candidate - 1];
-        let previous_distance = (x - previous.left)
-            .abs()
-            .min((x - previous.right).abs());
-        let candidate_distance = (x - cluster.left)
-            .abs()
-            .min((x - cluster.right).abs());
+        let previous_distance = (x - previous.left).abs().min((x - previous.right).abs());
+        let candidate_distance = (x - cluster.left).abs().min((x - cluster.right).abs());
         if previous_distance <= candidate_distance {
             best = previous;
         }

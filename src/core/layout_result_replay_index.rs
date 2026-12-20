@@ -116,7 +116,9 @@ pub fn selection_offset_for_position(
     x: f32,
     y: f32,
 ) -> ScalarOffset {
-    index.interaction.selection_offset_for_position(result, x, y)
+    index
+        .interaction
+        .selection_offset_for_position(result, x, y)
 }
 
 /// 使用不可变 replay 几何返回点位置对应的词/源单元范围。

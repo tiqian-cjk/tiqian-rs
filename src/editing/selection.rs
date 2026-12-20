@@ -19,17 +19,14 @@ pub enum SelectionGranularity {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Default)]
 enum AnchorBase {
+    #[default]
     Cluster,
     Word(Cursor, Cursor),
     Line(Cursor, Cursor),
 }
 
-impl Default for AnchorBase {
-    fn default() -> Self {
-        Self::Cluster
-    }
-}
 
 /// 布局文本中的选区状态。
 #[derive(Clone, Copy, Debug, Default)]
@@ -169,14 +166,9 @@ impl Selection {
     }
 
     /// 布局或文本变化后，将选区端点约束到当前布局的合法交互边界。
-    pub fn refresh(
-        self,
-        result: &LayoutResult,
-        index: &LayoutInteractionIndex,
-    ) -> Self {
-        let refresh_cursor = |cursor: Cursor| {
-            Cursor::from_offset(result, index, cursor.offset(), cursor.affinity())
-        };
+    pub fn refresh(self, result: &LayoutResult, index: &LayoutInteractionIndex) -> Self {
+        let refresh_cursor =
+            |cursor: Cursor| Cursor::from_offset(result, index, cursor.offset(), cursor.affinity());
         let anchor = refresh_cursor(self.anchor);
         let focus = refresh_cursor(self.focus);
         let anchor_base = match self.anchor_base {

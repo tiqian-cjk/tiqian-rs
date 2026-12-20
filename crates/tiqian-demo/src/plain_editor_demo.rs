@@ -41,11 +41,7 @@ impl PlainEditorDemo {
         self.editor.is_composing()
     }
 
-    pub fn sync(
-        &mut self,
-        physical_content_width: f32,
-        physical_scale: f32,
-    ) {
+    pub fn sync(&mut self, physical_content_width: f32, physical_scale: f32) {
         if (self.physical_scale - physical_scale).abs() > f32::EPSILON {
             self.physical_scale = physical_scale;
             self.editor.set_text_style(
@@ -148,9 +144,7 @@ impl PlainEditorDemo {
             RichEditorCommand::DeleteWordBackward => self.editor.backdelete_word(),
             RichEditorCommand::DeleteWordForward => self.editor.delete_word(),
             RichEditorCommand::InsertNewline => self.editor.insert_or_replace_selection("\n"),
-            RichEditorCommand::InsertText(text) => {
-                self.editor.insert_or_replace_selection(&text)
-            }
+            RichEditorCommand::InsertText(text) => self.editor.insert_or_replace_selection(&text),
         }
     }
 
@@ -213,6 +207,12 @@ impl PlainEditorDemo {
     }
 }
 
+impl Default for PlainEditorDemo {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,12 +233,7 @@ mod tests {
             assert!(view.result().lines.len() > 1);
             assert!(view.cursor_geometry(1.0).is_some());
         }
-        demo.apply_command(
-            &mut engine,
-            640.0,
-            1.0,
-            RichEditorCommand::MoveBlockEnd,
-        );
+        demo.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::MoveBlockEnd);
         demo.apply_command(
             &mut engine,
             640.0,
@@ -251,12 +246,7 @@ mod tests {
         }
         demo.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::SelectAll);
         assert!(demo.copy_selection_text().is_some());
-        demo.apply_command(
-            &mut engine,
-            640.0,
-            1.0,
-            RichEditorCommand::DeleteSelection,
-        );
+        demo.apply_command(&mut engine, 640.0, 1.0, RichEditorCommand::DeleteSelection);
         {
             let view = demo.layout(&mut engine, 640.0, 1.0);
             assert_eq!("", view.text().to_string());
@@ -268,7 +258,10 @@ mod tests {
             assert!(view.cursor_geometry(1.0).is_none());
             assert!(view.result().input.rich_text.iter().any(|span| {
                 span.layers.iter().any(|layer| {
-                    matches!(layer.kind, tiqian::core::text_model::RichTextLayerKind::Underline { .. })
+                    matches!(
+                        layer.kind,
+                        tiqian::core::text_model::RichTextLayerKind::Underline { .. }
+                    )
                 })
             }));
         }

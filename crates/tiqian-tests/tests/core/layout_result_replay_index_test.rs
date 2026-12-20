@@ -464,19 +464,21 @@ fn selection_boxes_mark_crlf_once_and_keep_empty_line_break_visible() {
     let empty_line = result(
         "\n",
         vec![cluster(text_range(0, 1), "\n", 0.0)],
-        vec![LineBox::builder(
-            text_range(0, 1),
-            IntRange::new(0, 0),
-            15.0,
-            0.0,
-            20.0,
-            0.0,
-            0.0,
-            0.0,
-        )
-        .indent(4.0)
-        .end_reason(LineEndReason::MandatoryBreak)
-        .build()],
+        vec![
+            LineBox::builder(
+                text_range(0, 1),
+                IntRange::new(0, 0),
+                15.0,
+                0.0,
+                20.0,
+                0.0,
+                0.0,
+                0.0,
+            )
+            .indent(4.0)
+            .end_reason(LineEndReason::MandatoryBreak)
+            .build(),
+        ],
         Vec::new(),
         Vec::new(),
         LayoutDebugInfo::default(),

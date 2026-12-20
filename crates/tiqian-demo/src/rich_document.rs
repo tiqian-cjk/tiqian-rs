@@ -59,6 +59,7 @@ pub struct DemoAnnotation {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[derive(Default)]
 pub struct DemoTextStyle {
     pub font_families: Option<Vec<String>>,
     pub font_size: Option<f32>,
@@ -66,16 +67,6 @@ pub struct DemoTextStyle {
     pub italic: Option<bool>,
 }
 
-impl Default for DemoTextStyle {
-    fn default() -> Self {
-        Self {
-            font_families: None,
-            font_size: None,
-            font_weight: None,
-            italic: None,
-        }
-    }
-}
 
 impl DemoTextStyle {
     fn to_override(&self, physical_scale: f32) -> TextStyleOverride {
@@ -222,9 +213,11 @@ impl DemoRichParagraph {
         let end = self.scalar_len();
         let range = TextRange::new(start, end);
         if style != DemoStyle::default() {
-            if let Some(previous) = self.style_runs.last_mut().filter(|run| {
-                run.range.end() == range.start() && run.style == style
-            }) {
+            if let Some(previous) = self
+                .style_runs
+                .last_mut()
+                .filter(|run| run.range.end() == range.start() && run.style == style)
+            {
                 previous.range = TextRange::new(previous.range.start(), range.end());
             } else {
                 self.style_runs.push(DemoStyleRun { range, style });
@@ -281,7 +274,8 @@ impl DemoRichParagraph {
             })
             .collect();
         self.style_runs.sort_by_key(|run| run.range.start());
-        self.annotations.sort_by_key(|annotation| annotation.range.start());
+        self.annotations
+            .sort_by_key(|annotation| annotation.range.start());
         let mut merged: Vec<DemoStyleRun> = Vec::with_capacity(self.style_runs.len());
         for run in self.style_runs.drain(..) {
             if let Some(previous) = merged.last_mut().filter(|previous| {
@@ -348,9 +342,10 @@ fn transform_range(
         extend(edit_start, edit_start + replacement_len);
     }
     match (result_start, result_end) {
-        (Some(start), Some(end)) if start < end => {
-            Some(TextRange::new(ScalarOffset::new(start), ScalarOffset::new(end)))
-        }
+        (Some(start), Some(end)) if start < end => Some(TextRange::new(
+            ScalarOffset::new(start),
+            ScalarOffset::new(end),
+        )),
         _ => None,
     }
 }
@@ -427,11 +422,12 @@ fn projected_ops(
         }]));
         ops.clear();
     }
-    if let Some(text_style) = &style.text_style {
-        if !style.inline_code {
-            ops.push(ProjectedOp::TextStyle(text_style.to_override(physical_scale)));
+    if let Some(text_style) = &style.text_style
+        && !style.inline_code {
+            ops.push(ProjectedOp::TextStyle(
+                text_style.to_override(physical_scale),
+            ));
         }
-    }
     if let Some(foreground) = style.foreground {
         ops.push(ProjectedOp::Paints(vec![RichTextPaint::Fill {
             argb: foreground,
@@ -440,13 +436,14 @@ fn projected_ops(
     if let Some(background) = style.background {
         ops.push(ProjectedOp::Background {
             background: background_paint(physical_scale),
-            paints: vec![RichTextPaint::Fill {
-                argb: background,
-            }],
+            paints: vec![RichTextPaint::Fill { argb: background }],
         });
     }
     if let Some(underline) = style.underline {
-        ops.push(ProjectedOp::Underline(line_paint(underline, physical_scale)));
+        ops.push(ProjectedOp::Underline(line_paint(
+            underline,
+            physical_scale,
+        )));
     }
     if style.line_through {
         ops.push(ProjectedOp::LineThrough(RichTextLinePaint::default()));
@@ -489,30 +486,21 @@ fn apply_ops(builder: &mut ParagraphBuilder, ops: &[ProjectedOp], text: &str) {
     };
     match op {
         ProjectedOp::TextStyle(style) => {
-            builder.with_text_style(style.clone(), |builder| {
-                apply_ops(builder, rest, text)
-            });
+            builder.with_text_style(style.clone(), |builder| apply_ops(builder, rest, text));
         }
         ProjectedOp::Paints(paints) => {
             builder.with_paints(paints, |builder| apply_ops(builder, rest, text));
         }
-        ProjectedOp::Background {
-            background,
-            paints,
-        } => {
+        ProjectedOp::Background { background, paints } => {
             builder.with_background(background.clone(), paints, |builder| {
                 apply_ops(builder, rest, text)
             });
         }
         ProjectedOp::Underline(line) => {
-            builder.with_underline(line.clone(), |builder| {
-                apply_ops(builder, rest, text)
-            });
+            builder.with_underline(line.clone(), |builder| apply_ops(builder, rest, text));
         }
         ProjectedOp::LineThrough(line) => {
-            builder.with_line_through(line.clone(), |builder| {
-                apply_ops(builder, rest, text)
-            });
+            builder.with_line_through(line.clone(), |builder| apply_ops(builder, rest, text));
         }
         ProjectedOp::InlineCode { style, background } => {
             builder.with_paints(
@@ -587,8 +575,8 @@ fn build_paragraph_input(
         let style = paragraph.style_at(start);
         let annotations = paragraph.annotations_at(start);
         let ops = projected_ops(&style, &annotations, physical_scale);
-        let slice = &paragraph.text[byte_offsets[start.value() as usize]
-            ..byte_offsets[end.value() as usize]];
+        let slice = &paragraph.text
+            [byte_offsets[start.value() as usize]..byte_offsets[end.value() as usize]];
         apply_ops(&mut builder, &ops, slice);
     }
     builder
@@ -620,9 +608,7 @@ pub fn project_block(
             paragraph,
             max_width_ems,
         } => {
-            let max_width = max_width_ems
-                * paragraph.base_text_style.font_size
-                * physical_scale;
+            let max_width = max_width_ems * paragraph.base_text_style.font_size * physical_scale;
             DemoBlockInput::NarrowParagraph {
                 input: build_paragraph_input(paragraph, max_width, physical_scale),
                 max_width,
@@ -644,10 +630,8 @@ pub fn project_marker_input(
     physical_content_width: f32,
     physical_scale: f32,
 ) -> LayoutInput {
-    let mut paragraph = DemoRichParagraph::new(
-        body.base_text_style.clone(),
-        body.paragraph_style.clone(),
-    );
+    let mut paragraph =
+        DemoRichParagraph::new(body.base_text_style.clone(), body.paragraph_style.clone());
     paragraph.push(marker);
     build_paragraph_input(&paragraph, physical_content_width, physical_scale)
 }
@@ -670,17 +654,19 @@ pub fn project_paragraph_with_overlay(
         let mut input = build_paragraph_input(&clone, width, physical_scale);
         input.content.source_boundaries.insert(compose.start());
         input.content.source_boundaries.insert(compose.end());
-        input.rich_text.push(tiqian::core::text_model::RichTextSpan {
-            range: compose,
-            layers: vec![RichTextLayer {
-                kind: RichTextLayerKind::Underline {
-                    line: RichTextLinePaint::default(),
-                },
-                paints: vec![RichTextPaint::default()],
-                id: None,
-            }],
-            semantics: Vec::new(),
-        });
+        input
+            .rich_text
+            .push(tiqian::core::text_model::RichTextSpan {
+                range: compose,
+                layers: vec![RichTextLayer {
+                    kind: RichTextLayerKind::Underline {
+                        line: RichTextLinePaint::default(),
+                    },
+                    paints: vec![RichTextPaint::default()],
+                    id: None,
+                }],
+                semantics: Vec::new(),
+            });
         (input, Some(compose))
     } else {
         (
@@ -777,8 +763,7 @@ fn plain_paragraph(
     paragraph_style: &ParagraphStyle,
     text: &str,
 ) -> DemoRichParagraph {
-    let mut paragraph =
-        DemoRichParagraph::new(base_text_style.clone(), paragraph_style.clone());
+    let mut paragraph = DemoRichParagraph::new(base_text_style.clone(), paragraph_style.clone());
     paragraph.push(text);
     paragraph
 }
@@ -789,8 +774,7 @@ fn styled_paragraph(
     style: DemoStyle,
     text: &str,
 ) -> DemoRichParagraph {
-    let mut paragraph =
-        DemoRichParagraph::new(base_text_style.clone(), paragraph_style.clone());
+    let mut paragraph = DemoRichParagraph::new(base_text_style.clone(), paragraph_style.clone());
     paragraph.push_styled(text, style);
     paragraph
 }
@@ -836,10 +820,7 @@ pub fn build_sample_document() -> DemoRichDocument {
     let section_height = SECTION_HEIGHT_EM;
 
     let mut proof = DemoRichParagraph::new(body.clone(), indented.clone());
-    proof.push_styled(
-        "「第三次校样」",
-        DemoStyle::underline(DemoLineKind::Solid),
-    );
+    proof.push_styled("「第三次校样」", DemoStyle::underline(DemoLineKind::Solid));
     proof.push("据编辑批注修订，日期为二〇二六年八月二十六日。");
 
     let mut title = DemoRichParagraph::new(body.clone(), title_paragraph);
@@ -959,10 +940,7 @@ pub fn build_sample_document() -> DemoRichDocument {
     quote.push("；\n栏宽收窄时，段首缩进与行间距离也应保持协调。");
 
     let mut status = DemoRichParagraph::new(body.clone(), indented.clone());
-    status.push_styled(
-        "校样状态",
-        DemoStyle::background(0xFFFDE68A_u32 as i32),
-    );
+    status.push_styled("校样状态", DemoStyle::background(0xFFFDE68A_u32 as i32));
     status.push("分为：");
     status.push_styled("已核", DemoStyle::foreground(0xFF1A6E3C_u32 as i32));
     status.push("、");
@@ -1180,10 +1158,7 @@ mod tests {
             paragraph
                 .annotations
                 .iter()
-                .filter(|annotation| matches!(
-                    annotation.kind,
-                    DemoAnnotationKind::Ruby { .. }
-                ))
+                .filter(|annotation| matches!(annotation.kind, DemoAnnotationKind::Ruby { .. }))
                 .count()
         );
         assert_eq!(text_range(0, 2), paragraph.annotations[0].range);
@@ -1253,9 +1228,10 @@ mod tests {
         assert_eq!("提你椠中文", input.content.text.as_str());
         assert!(input.rich_text.iter().any(|span| {
             span.range == text_range(1, 2)
-                && span.layers.iter().any(|layer| {
-                    matches!(layer.kind, RichTextLayerKind::Underline { .. })
-                })
+                && span
+                    .layers
+                    .iter()
+                    .any(|layer| matches!(layer.kind, RichTextLayerKind::Underline { .. }))
         }));
         assert!(input.content.source_boundaries.contains(&scalar_offset(1)));
         assert!(input.content.source_boundaries.contains(&scalar_offset(2)));

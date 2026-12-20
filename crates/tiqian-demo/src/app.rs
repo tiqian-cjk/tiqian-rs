@@ -158,9 +158,7 @@ impl DesktopParagraphDemo {
             DemoMode::RichDocument => {
                 "Tiqian paragraph demo — RichDocument（点击段落编辑，F1 切换 PlainEditor，Esc 取消焦点）"
             }
-            DemoMode::PlainEditor => {
-                "Tiqian paragraph demo — PlainEditor（F1 切换 RichDocument）"
-            }
+            DemoMode::PlainEditor => "Tiqian paragraph demo — PlainEditor（F1 切换 RichDocument）",
         };
         window.set_title(title);
     }
@@ -170,11 +168,8 @@ impl DesktopParagraphDemo {
         match self.mode {
             DemoMode::RichDocument => {
                 if self.rich.is_composing() {
-                    self.rich.clear_preedit(
-                        &mut self.engine,
-                        metrics.content_width,
-                        metrics.scale,
-                    );
+                    self.rich
+                        .clear_preedit(&mut self.engine, metrics.content_width, metrics.scale);
                 }
                 self.mode = DemoMode::PlainEditor;
             }
@@ -232,11 +227,9 @@ impl DesktopParagraphDemo {
                 }
             }
             DemoMode::PlainEditor => {
-                let view = self.plain.layout(
-                    &mut self.engine,
-                    metrics.content_width,
-                    metrics.scale,
-                );
+                let view =
+                    self.plain
+                        .layout(&mut self.engine, metrics.content_width, metrics.scale);
                 let cursor = view.cursor_geometry(1.0);
                 let content_height = view.result().size.height;
                 self.plain_content_height = content_height;
@@ -248,11 +241,8 @@ impl DesktopParagraphDemo {
                         self.plain_scroll_y =
                             (rect.bottom - metrics.viewport_height).ceil().max(0.0) as i32;
                     }
-                    self.plain_scroll_y = clamp_scroll(
-                        self.plain_scroll_y,
-                        content_height,
-                        metrics.viewport_height,
-                    );
+                    self.plain_scroll_y =
+                        clamp_scroll(self.plain_scroll_y, content_height, metrics.viewport_height);
                 }
             }
         }
@@ -320,11 +310,10 @@ impl DesktopParagraphDemo {
                             DemoMode::RichDocument => self.rich.copy_selection_text(),
                             DemoMode::PlainEditor => self.plain.copy_selection_text(),
                         };
-                        if let Some(text) = text {
-                            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                        if let Some(text) = text
+                            && let Ok(mut clipboard) = arboard::Clipboard::new() {
                                 let _ = clipboard.set_text(text.as_str().to_owned());
                             }
-                        }
                         return;
                     }
                     "x" => {
@@ -356,10 +345,7 @@ impl DesktopParagraphDemo {
                             .and_then(|mut clipboard| clipboard.get_text().ok())
                             .unwrap_or_default();
                         if !text.is_empty() {
-                            self.dispatch_command(
-                                window,
-                                RichEditorCommand::InsertText(text),
-                            );
+                            self.dispatch_command(window, RichEditorCommand::InsertText(text));
                         }
                         return;
                     }
@@ -416,7 +402,6 @@ impl DesktopParagraphDemo {
                         RichEditorCommand::MoveBlockEnd
                     },
                 );
-                return;
             }
         } else {
             match event.logical_key {
@@ -514,14 +499,10 @@ impl DesktopParagraphDemo {
                 }
                 _ => {}
             }
-            if let Some(text) = event.text {
-                if !text.is_empty() {
-                    self.dispatch_command(
-                        window,
-                        RichEditorCommand::InsertText(text.to_string()),
-                    );
+            if let Some(text) = event.text
+                && !text.is_empty() {
+                    self.dispatch_command(window, RichEditorCommand::InsertText(text.to_string()));
                 }
-            }
         }
     }
 
@@ -692,11 +673,9 @@ impl DesktopParagraphDemo {
                 );
             }
             DemoMode::PlainEditor => {
-                let view = self.plain.layout(
-                    &mut self.engine,
-                    metrics.content_width,
-                    metrics.scale,
-                );
+                let view =
+                    self.plain
+                        .layout(&mut self.engine, metrics.content_width, metrics.scale);
                 self.plain_content_height = view.result().size.height;
                 drop(view);
                 self.plain_scroll_y = clamp_scroll(
@@ -754,14 +733,11 @@ impl DesktopParagraphDemo {
         let padding_i = metrics.padding as i32;
         let renderer = DemoRenderer::new(&self.catalog, scale);
         self.scene.reset();
-        let ime_area: Option<Rect>;
-        match self.mode {
+        
+        let ime_area: Option<Rect> = match self.mode {
             DemoMode::RichDocument => {
-                self.rich.sync_layout(
-                    &mut self.engine,
-                    metrics.content_width,
-                    scale,
-                );
+                self.rich
+                    .sync_layout(&mut self.engine, metrics.content_width, scale);
                 self.scroll_y = clamp_scroll(
                     self.scroll_y,
                     self.rich.page_height(),
@@ -844,17 +820,15 @@ impl DesktopParagraphDemo {
                         AlphaColor::<Srgb>::from_rgba8(17, 24, 39, 255),
                     );
                 }
-                ime_area = self
+                self
                     .rich
                     .active_ime_cursor_area()
-                    .map(|rect| page_rect_to_window(rect, padding_i, self.scroll_y));
+                    .map(|rect| page_rect_to_window(rect, padding_i, self.scroll_y))
             }
             DemoMode::PlainEditor => {
-                let view = self.plain.layout(
-                    &mut self.engine,
-                    metrics.content_width,
-                    scale,
-                );
+                let view = self
+                    .plain
+                    .layout(&mut self.engine, metrics.content_width, scale);
                 let result = view.result();
                 let replay = to_replay_index(result);
                 self.plain_content_height = result.size.height;
@@ -886,13 +860,13 @@ impl DesktopParagraphDemo {
                         AlphaColor::<Srgb>::from_rgba8(17, 24, 39, 255),
                     );
                 }
-                ime_area = Some(page_rect_to_window(
+                Some(page_rect_to_window(
                     view.ime_cursor_area(),
                     padding_i,
                     self.plain_scroll_y,
-                ));
+                ))
             }
-        }
+        };
         if let Some(area) = ime_area {
             window.set_ime_cursor_area(
                 PhysicalPosition::new(area.left.round() as i32, area.top.round() as i32),
@@ -1092,9 +1066,7 @@ impl ApplicationHandler for DesktopParagraphDemo {
             WindowEvent::MouseWheel { delta, .. } => {
                 let scale = window.scale_factor() as f32;
                 let delta = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => {
-                        -y * WHEEL_LINE_LOGICAL * scale
-                    }
+                    MouseScrollDelta::LineDelta(_, y) => -y * WHEEL_LINE_LOGICAL * scale,
                     MouseScrollDelta::PixelDelta(position) => -position.y as f32,
                 };
                 self.scroll_current(&window, delta);

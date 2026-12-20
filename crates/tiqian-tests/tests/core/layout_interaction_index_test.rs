@@ -44,20 +44,19 @@ fn text_interaction_index_caches_boundaries_and_word_ranges_without_layout() {
         vec![scalar_offset(0), scalar_offset(2), scalar_offset(5)],
         emoji_index.boundaries().to_vec()
     );
+    assert_eq!(text_range(0, 2), emoji_index.word_range(scalar_offset(1)));
+    assert_eq!(text_range(2, 5), emoji_index.word_range(scalar_offset(4)));
     assert_eq!(
-        text_range(0, 2),
-        emoji_index.word_range(scalar_offset(1))
+        scalar_offset(0),
+        emoji_index.coerce_offset(scalar_offset(1), SourceBoundaryBias::Backward)
     );
     assert_eq!(
-        text_range(2, 5),
-        emoji_index.word_range(scalar_offset(4))
+        scalar_offset(5),
+        emoji_index.coerce_offset(scalar_offset(4), SourceBoundaryBias::Forward)
     );
-    assert_eq!(scalar_offset(0), emoji_index.coerce_offset(scalar_offset(1), SourceBoundaryBias::Backward));
-    assert_eq!(scalar_offset(5), emoji_index.coerce_offset(scalar_offset(4), SourceBoundaryBias::Forward));
 
     let object = Text::from("abba");
-    let object_index =
-        TextInteractionIndex::with_inline_objects(&object, &[text_range(1, 3)]);
+    let object_index = TextInteractionIndex::with_inline_objects(&object, &[text_range(1, 3)]);
     assert_eq!(text_range(1, 3), object_index.word_range(scalar_offset(2)));
     assert_eq!(
         scalar_offset(1),
@@ -78,10 +77,7 @@ fn text_interaction_index_caches_boundaries_and_word_ranges_without_layout() {
 
     let empty = Text::new();
     let empty_index = TextInteractionIndex::new(&empty);
-    assert_eq!(
-        text_range(0, 0),
-        empty_index.word_range(scalar_offset(0))
-    );
+    assert_eq!(text_range(0, 0), empty_index.word_range(scalar_offset(0)));
     assert_eq!(
         scalar_offset(0),
         empty_index.coerce_offset(scalar_offset(5), SourceBoundaryBias::Nearest)
@@ -120,14 +116,14 @@ fn layout_interaction_index_matches_stateless_and_replay_queries() {
         replay.interaction.positioned_clusters
     );
     let text_length = result.input.content.text.scalar_len();
-    assert_eq!(
-        text_length,
-        index.text.text_length()
-    );
+    assert_eq!(text_length, index.text.text_length());
 
     for offset in 0..=text_length.value() {
         let offset = scalar_offset(offset);
-        assert_eq!(get_line_for_offset(&result, offset), index.line_for_offset(&result, offset));
+        assert_eq!(
+            get_line_for_offset(&result, offset),
+            index.line_for_offset(&result, offset)
+        );
         assert_eq!(
             get_selection_word_boundary(&result, offset),
             index.text.word_range(offset)
@@ -135,7 +131,10 @@ fn layout_interaction_index_matches_stateless_and_replay_queries() {
         for width in [1.0, 3.0] {
             let expected = get_cursor_rect_with_width(&result, offset, width);
             assert_eq!(expected, index.cursor_rect(&result, offset, width));
-            assert_eq!(expected, cursor_rect_with_width(&replay, &result, offset, width));
+            assert_eq!(
+                expected,
+                cursor_rect_with_width(&replay, &result, offset, width)
+            );
         }
         assert_eq!(
             get_cursor_rect(&result, offset),
@@ -147,8 +146,14 @@ fn layout_interaction_index_matches_stateless_and_replay_queries() {
         -50.0,
         f32::NAN,
         result.lines.first().map_or(0.0, |line| line.top),
-        result.lines.first().map_or(10.0, |line| (line.top + line.bottom) * 0.5),
-        result.lines.last().map_or(20.0, |line| (line.top + line.bottom) * 0.5),
+        result
+            .lines
+            .first()
+            .map_or(10.0, |line| (line.top + line.bottom) * 0.5),
+        result
+            .lines
+            .last()
+            .map_or(20.0, |line| (line.top + line.bottom) * 0.5),
         result.lines.last().map_or(30.0, |line| line.bottom),
         1000.0,
     ];

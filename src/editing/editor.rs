@@ -371,10 +371,8 @@ impl PlainEditor {
             (range.start(), range)
         };
         self.replace_buffer_range(old_range, text);
-        let compose_range = TextRange::new(
-            start,
-            ScalarOffset::new(start.value() + new_len.value()),
-        );
+        let compose_range =
+            TextRange::new(start, ScalarOffset::new(start.value() + new_len.value()));
         self.compose = Some(compose_range);
         self.show_cursor = cursor.is_some();
         let (anchor_offset, focus_offset) = match cursor {
@@ -473,10 +471,7 @@ impl PlainEditor {
         self.generation.nudge();
     }
 
-    pub fn layout<'a>(
-        &'a mut self,
-        engine: &mut ParagraphLayoutEngine,
-    ) -> EditorLayout<'a> {
+    pub fn layout<'a>(&'a mut self, engine: &mut ParagraphLayoutEngine) -> EditorLayout<'a> {
         self.refresh_layout(engine);
         EditorLayout { editor: self }
     }
@@ -687,12 +682,7 @@ impl PlainEditor {
         });
     }
 
-    pub fn shift_click_extension(
-        &mut self,
-        engine: &mut ParagraphLayoutEngine,
-        x: f32,
-        y: f32,
-    ) {
+    pub fn shift_click_extension(&mut self, engine: &mut ParagraphLayoutEngine, x: f32, y: f32) {
         self.update_selection(engine, |result, index, selection| {
             selection.shift_click_extension(result, index, x, y)
         });
@@ -839,10 +829,9 @@ impl<'a> EditorLayout<'a> {
     }
 
     pub fn selection_geometry(&self) -> Vec<Rect> {
-        self.editor.selection.geometry(
-            &self.editor.layout_result,
-            &self.editor.interaction_index,
-        )
+        self.editor
+            .selection
+            .geometry(&self.editor.layout_result, &self.editor.interaction_index)
     }
 
     pub fn selection_geometry_with(&self, f: impl FnMut(Rect)) {
@@ -866,11 +855,7 @@ impl<'a> EditorLayout<'a> {
     pub fn ime_cursor_area(&self) -> Rect {
         let result = &self.editor.layout_result;
         let index = &self.editor.interaction_index;
-        let focus_rect = self
-            .editor
-            .selection
-            .focus()
-            .geometry(result, index, 0.0);
+        let focus_rect = self.editor.selection.focus().geometry(result, index, 0.0);
         let area = if let Some(compose) = self.editor.compose.filter(|range| !range.is_empty()) {
             index
                 .selection_boxes(result, compose)
@@ -879,11 +864,7 @@ impl<'a> EditorLayout<'a> {
                 .unwrap_or(focus_rect)
         } else {
             let mut area = focus_rect;
-            for rect in self
-                .editor
-                .selection
-                .geometry(result, index)
-            {
+            for rect in self.editor.selection.geometry(result, index) {
                 if rect.top == focus_rect.top {
                     area = union_rect(area, rect);
                 }
@@ -975,12 +956,7 @@ fn selection_for_clamped_range(
     index: &LayoutInteractionIndex,
     range: TextRange,
 ) -> Selection {
-    let start = Cursor::from_offset(
-        result,
-        index,
-        range.start(),
-        Affinity::Downstream,
-    );
+    let start = Cursor::from_offset(result, index, range.start(), Affinity::Downstream);
     let end = Cursor::from_offset(result, index, range.end(), Affinity::Upstream);
     if start.offset() == end.offset() {
         Selection::new(start, start)

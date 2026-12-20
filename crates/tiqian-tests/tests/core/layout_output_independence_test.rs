@@ -121,7 +121,10 @@ fn functional_queries_ignore_debug_contents() {
             .collect::<Vec<_>>(),
         get_bounding_boxes(&result, text_range(0, 3)),
         get_text_for_copy(&result, text_range(0, 3)),
-        to_replay_index(&result).interaction.positioned_clusters.len(),
+        to_replay_index(&result)
+            .interaction
+            .positioned_clusters
+            .len(),
     );
 
     // 清空诊断记录，重建依赖它的派生结构。
@@ -140,7 +143,10 @@ fn functional_queries_ignore_debug_contents() {
             .collect::<Vec<_>>(),
         get_bounding_boxes(&result, text_range(0, 3)),
         get_text_for_copy(&result, text_range(0, 3)),
-        to_replay_index(&result).interaction.positioned_clusters.len(),
+        to_replay_index(&result)
+            .interaction
+            .positioned_clusters
+            .len(),
     );
 
     assert_eq!(with_debug, without_debug);

@@ -1,13 +1,9 @@
 use tiqian::api::ParagraphLayoutEngineBuilder;
 use tiqian::core::font_face::FontFaceId;
-use tiqian::core::geometry::{
-    LayoutConstraints, Rect, Size, scalar_offset, text_range,
-};
+use tiqian::core::geometry::{LayoutConstraints, Rect, Size, scalar_offset, text_range};
 use tiqian::core::int_range::IntRange;
 use tiqian::core::layout_interaction_index::LayoutInteractionIndex;
-use tiqian::core::layout_model::{
-    Cluster, Glyph, GlyphRun, LayoutResult, LineBox, LineEndReason,
-};
+use tiqian::core::layout_model::{Cluster, Glyph, GlyphRun, LayoutResult, LineBox, LineEndReason};
 use tiqian::core::text::Text;
 use tiqian::core::text_model::{
     InlineObjectSpan, LayoutInput, LineLengthGrid, ParagraphStyle, TiqianTextContent,
@@ -53,12 +49,18 @@ fn cursor_visual_movement_steps_source_interaction_units() {
         cursor = cursor.next_visual(&result, &index);
         assert_eq!(scalar_offset(expected), cursor.offset());
     }
-    assert_eq!(scalar_offset(6), cursor.next_visual(&result, &index).offset());
+    assert_eq!(
+        scalar_offset(6),
+        cursor.next_visual(&result, &index).offset()
+    );
     for expected in [3, 2, 0] {
         cursor = cursor.previous_visual(&result, &index);
         assert_eq!(scalar_offset(expected), cursor.offset());
     }
-    assert_eq!(scalar_offset(0), cursor.previous_visual(&result, &index).offset());
+    assert_eq!(
+        scalar_offset(0),
+        cursor.previous_visual(&result, &index).offset()
+    );
 
     let crlf = layout_with_width("a\r\nb", 500.0);
     let crlf_index = LayoutInteractionIndex::new(&crlf);
@@ -190,8 +192,7 @@ fn cursor_affinity_disambiguates_soft_wrap_boundaries() {
     assert_eq!(2, result.lines.len());
     assert_eq!(LineEndReason::AutoWrap, result.lines[0].end_reason);
     let upstream = Cursor::from_offset(&result, &index, scalar_offset(1), Affinity::Upstream);
-    let downstream =
-        Cursor::from_offset(&result, &index, scalar_offset(1), Affinity::Downstream);
+    let downstream = Cursor::from_offset(&result, &index, scalar_offset(1), Affinity::Downstream);
     assert_eq!(
         result.lines[0].top,
         upstream.geometry(&result, &index, 1.0).top
@@ -357,7 +358,10 @@ fn cursor_line_movement_preserves_h_pos_and_clamps_at_document_edges() {
     let first_line = Selection::from_offset(&result, &index, scalar_offset(2));
     assert_eq!(
         scalar_offset(0),
-        first_line.previous_line(&result, &index, false).focus().offset()
+        first_line
+            .previous_line(&result, &index, false)
+            .focus()
+            .offset()
     );
     let last_line = Selection::from_offset(&result, &index, scalar_offset(6));
     assert_eq!(
@@ -380,10 +384,16 @@ fn cursor_hard_line_and_line_edges_handle_wrap_and_explicit_breaks() {
         inside.hard_line_start(&result, &index).offset()
     );
     let start = Cursor::from_offset(&result, &index, scalar_offset(0), Affinity::Downstream);
-    assert_eq!(scalar_offset(2), start.hard_line_end(&result, &index).offset());
+    assert_eq!(
+        scalar_offset(2),
+        start.hard_line_end(&result, &index).offset()
+    );
     assert_eq!(scalar_offset(1), start.line_end(&result, &index).offset());
     let line_two = Cursor::from_offset(&result, &index, scalar_offset(3), Affinity::Downstream);
-    assert_eq!(scalar_offset(2), line_two.previous_visual(&result, &index).offset());
+    assert_eq!(
+        scalar_offset(2),
+        line_two.previous_visual(&result, &index).offset()
+    );
 }
 
 #[test]
@@ -395,7 +405,9 @@ fn selection_word_point_and_drag_extension_keep_granularity() {
     let template = index
         .positioned_clusters
         .iter()
-        .find(|cluster| cluster.range.start() <= scalar_offset(6) && cluster.range.end() > scalar_offset(6))
+        .find(|cluster| {
+            cluster.range.start() <= scalar_offset(6) && cluster.range.end() > scalar_offset(6)
+        })
         .unwrap();
     let template_x = (template.left + template.right) * 0.5;
     let selection = Selection::word_from_point(&result, &index, template_x, y);
@@ -405,21 +417,17 @@ fn selection_word_point_and_drag_extension_keep_granularity() {
     let han = index
         .positioned_clusters
         .iter()
-        .find(|cluster| cluster.range.start() <= scalar_offset(11) && cluster.range.end() > scalar_offset(11))
+        .find(|cluster| {
+            cluster.range.start() <= scalar_offset(11) && cluster.range.end() > scalar_offset(11)
+        })
         .unwrap();
     let han_x = (han.left + han.right) * 0.5;
     let extended = selection.extend_to_point(&result, &index, han_x, y);
     assert_eq!(text_range(2, 12), extended.text_range());
-    assert_eq!(
-        SelectionGranularity::Word,
-        extended.granularity()
-    );
+    assert_eq!(SelectionGranularity::Word, extended.granularity());
     let backwards = selection.extend_to_point(&result, &index, 0.0, y);
     assert_eq!(text_range(0, 10), backwards.text_range());
-    assert_eq!(
-        scalar_offset(10),
-        backwards.anchor().offset()
-    );
+    assert_eq!(scalar_offset(10), backwards.anchor().offset());
     assert_eq!(scalar_offset(0), backwards.focus().offset());
 
     let shift_right = selection.shift_click_extension(&result, &index, han_x, y);
@@ -481,7 +489,10 @@ fn selection_collapse_edge_and_geometry_behave_like_core_queries() {
     );
     let selection = Selection::new(before, after);
     let expected = newline_index.selection_boxes(&newline_result, text_range(1, 2));
-    assert_eq!(expected, selection.geometry(&newline_result, &newline_index));
+    assert_eq!(
+        expected,
+        selection.geometry(&newline_result, &newline_index)
+    );
     let mut collected = Vec::new();
     selection.geometry_with(&newline_result, &newline_index, |rect| collected.push(rect));
     assert_eq!(expected, collected);
@@ -510,7 +521,10 @@ fn selection_keyboard_extension_keeps_anchor_and_resets_granularity() {
     assert_eq!(text_range(0, 4), word_extended.text_range());
     assert_eq!(
         scalar_offset(4),
-        word_extended.next_visual(&result, &index, false).focus().offset()
+        word_extended
+            .next_visual(&result, &index, false)
+            .focus()
+            .offset()
     );
     assert_eq!(
         scalar_offset(4),
@@ -546,12 +560,8 @@ fn selection_refresh_clamps_offsets_boundaries_granularity_and_h_pos() {
     assert_eq!(selection.anchor(), refreshed.anchor());
     assert_eq!(selection.focus(), refreshed.focus());
 
-    let inside_grapheme = Cursor::from_offset(
-        &result,
-        &index,
-        scalar_offset(1),
-        Affinity::Downstream,
-    );
+    let inside_grapheme =
+        Cursor::from_offset(&result, &index, scalar_offset(1), Affinity::Downstream);
     assert_eq!(scalar_offset(2), inside_grapheme.offset());
 
     let word = Selection::word_from_point(&result, &index, 5.0, 10.0);

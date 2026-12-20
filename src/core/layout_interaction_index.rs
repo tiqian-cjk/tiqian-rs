@@ -26,7 +26,8 @@ impl LayoutInteractionIndex {
         let positioned_clusters = positioned_clusters(result);
         let mut positioned_clusters_by_line = vec![Vec::new(); result.lines.len()];
         for positioned in &positioned_clusters {
-            if let Some(line) = positioned_clusters_by_line.get_mut(positioned.line_index as usize) {
+            if let Some(line) = positioned_clusters_by_line.get_mut(positioned.line_index as usize)
+            {
                 line.push(positioned.clone());
             }
         }
@@ -90,9 +91,13 @@ impl LayoutInteractionIndex {
         }
         let line_index = nearest_line_for_position(result, y);
         let line = &result.lines[line_index];
-        selection_offset_in_line(line, self.clusters_for_line(line_index), &self.text, x, |offset| {
-            self.cursor_rect(result, offset, 1.0).left
-        })
+        selection_offset_in_line(
+            line,
+            self.clusters_for_line(line_index),
+            &self.text,
+            x,
+            |offset| self.cursor_rect(result, offset, 1.0).left,
+        )
     }
 
     pub fn selection_word_range_for_position(

@@ -407,9 +407,7 @@ pub(crate) fn hard_line_end_cursor(
     line_index: usize,
 ) -> Cursor {
     let mut end = line_index;
-    while end + 1 < result.lines.len()
-        && result.lines[end].end_reason == LineEndReason::AutoWrap
-    {
+    while end + 1 < result.lines.len() && result.lines[end].end_reason == LineEndReason::AutoWrap {
         end += 1;
     }
     line_end_cursor(result, index, end)
