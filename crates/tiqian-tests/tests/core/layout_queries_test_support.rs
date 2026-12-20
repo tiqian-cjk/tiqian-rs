@@ -192,6 +192,7 @@ pub fn layout_from_debug(debug: &LayoutDebugInfo) -> LayoutOutput {
             line_adjustments: debug.line_white_space_adjustments.clone(),
             auto_space: debug.auto_space_decisions.clone(),
         },
+        empty_line: None,
     }
 }
 

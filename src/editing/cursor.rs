@@ -126,12 +126,7 @@ impl Cursor {
         width: f32,
     ) -> Rect {
         if result.lines.is_empty() {
-            return Rect {
-                left: 0.0,
-                top: 0.0,
-                right: 0.0,
-                bottom: 0.0,
-            };
+            return index.cursor_rect(result, self.offset, width);
         }
         let cursor = self.normalized(result, index);
         let Some(line_index) = cursor_visual_line_index(result, index, cursor) else {

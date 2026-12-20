@@ -1399,15 +1399,30 @@ pub fn get_cursor_rect(result: &LayoutResult, offset: ScalarOffset) -> Rect {
     get_cursor_rect_with_width(result, offset, 1.0)
 }
 
-/// 返回 `offset` 处指定视觉宽度的光标矩形。
-pub fn get_cursor_rect_with_width(result: &LayoutResult, offset: ScalarOffset, width: f32) -> Rect {
-    if result.lines.is_empty() {
-        return Rect {
+/// 返回空输入段落的行盒几何。
+///
+/// 空文本布局不会向 [`LayoutResult::lines`] 产出条目；布局引擎对空文本提供该单行几何，
+/// 供光标、空段选区占位与编辑层坐标查询使用。
+pub fn empty_line_box(result: &LayoutResult) -> Option<&LineBox> {
+    result.layout.empty_line.as_ref()
+}
+
+/// 空文本结果的光标矩形；不存在空行几何时保持历史全零返回。
+pub(crate) fn empty_line_cursor_rect(result: &LayoutResult, width: f32) -> Rect {
+    empty_line_box(result)
+        .map(|line| cursor_rect_for_line(line, &[], ScalarOffset::ZERO, width))
+        .unwrap_or(Rect {
             left: 0.0,
             top: 0.0,
             right: 0.0,
             bottom: 0.0,
-        };
+        })
+}
+
+/// 返回 `offset` 处指定视觉宽度的光标矩形。
+pub fn get_cursor_rect_with_width(result: &LayoutResult, offset: ScalarOffset, width: f32) -> Rect {
+    if result.lines.is_empty() {
+        return empty_line_cursor_rect(result, width);
     }
     let text_index = text_interaction_index(result);
     cursor_rect_with_text_index(result, &text_index, offset, width)
@@ -1420,12 +1435,7 @@ pub(crate) fn cursor_rect_with_text_index(
     width: f32,
 ) -> Rect {
     if result.lines.is_empty() {
-        return Rect {
-            left: 0.0,
-            top: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-        };
+        return empty_line_cursor_rect(result, width);
     }
     let text_length = result.input.content.text.scalar_len();
     let clamped = text_index.coerce_offset(offset.min(text_length), SourceBoundaryBias::Nearest);

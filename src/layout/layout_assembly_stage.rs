@@ -7,15 +7,17 @@
 use crate::common::HashMap;
 use alloc::vec::Vec;
 
-use super::super::core::geometry::Size;
+use super::super::core::geometry::{ScalarOffset, Size, TextRange};
+use super::super::core::int_range::IntRange;
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::LayoutDebugInfo;
 use super::super::core::layout_model::{
     AnnotationGeometry, Cluster, ClusterGeometryDecisionInfo, DecorationGeometry,
-    EmphasisDotGeometry, InlineObjectGeometry, LayoutOutput, LayoutResult,
-    LineEdgeTrimDecisionInfo, LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry,
+    EmphasisDotGeometry, InlineObjectGeometry, LayoutOutput, LayoutResult, LineBox,
+    LineEdgeTrimDecisionInfo, LineEndReason, LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry,
     ResolvedFontMetrics, ResolvedFontRole, WhiteSpaceGeometry,
 };
+use super::super::core::text_model::LastLineAlignment;
 use super::super::shaping::font_backend::FontBackend;
 use super::annotation_geometry_stage::{
     AnnotationGeometryRequest, AnnotationGeometryStageResult,
@@ -169,7 +171,7 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         width: widest_line.min(prep.input.constraints.max_width()),
         height: total_height,
     };
-    let layout = build_layout_output(
+    let mut layout = build_layout_output(
         prep,
         plan,
         line_solution,
@@ -178,6 +180,9 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         resolved_clusters,
         &annotation,
     );
+    if prep.text.is_empty() {
+        layout.empty_line = Some(build_empty_paragraph_line(prep, plan));
+    }
     #[cfg(feature = "debug-info")]
     let debug = build_paragraph_debug(
         debug_stage,
@@ -201,6 +206,36 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         #[cfg(feature = "debug-info")]
         debug,
     )
+}
+
+/// 构造函数式空段落的行盒几何，不进入 `LayoutResult.lines`。
+///
+/// 行高与基线来自 `line_metrics` 对空决策的默认值，缩进复用段首缩进与末行对齐规则，
+/// 使空段光标、选区占位与 huozi 的空段编辑坐标保持一致。
+fn build_empty_paragraph_line(
+    prep: &ParagraphLayoutPrep,
+    plan: &LineBreakPlanningStageResult,
+) -> LineBox {
+    let base_indent = plan.first_line_indent;
+    let limit = prep.measure - base_indent;
+    let alignment_inset = match prep.input.paragraph_style.last_line_alignment {
+        LastLineAlignment::Start => 0.0,
+        LastLineAlignment::Center => (limit / 2.0).max(0.0),
+        LastLineAlignment::End => limit.max(0.0),
+    };
+    LineBox::builder(
+        TextRange::new(ScalarOffset::ZERO, ScalarOffset::ZERO),
+        IntRange::EMPTY,
+        plan.base_line_metrics.baseline,
+        0.0,
+        plan.base_line_metrics.height,
+        0.0,
+        0.0,
+        0.0,
+    )
+    .indent(prep.grid_body_offset + base_indent + alignment_inset)
+    .end_reason(LineEndReason::ParagraphEnd)
+    .build()
 }
 
 /// 装配运行时数据。
@@ -287,6 +322,7 @@ fn build_layout_output(
             line_adjustments: resolve_line_white_space(&line_solution.lines, final_clusters),
             auto_space: prep.auto_space_decisions.to_vec(),
         },
+        empty_line: None,
     }
 }
 

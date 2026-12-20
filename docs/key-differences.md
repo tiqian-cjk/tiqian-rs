@@ -208,6 +208,17 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 删除记录见
 [`2026-09-19-feat-remove-unused-prepared-paragraph-json.md`](iteration/2026-09-19-feat-remove-unused-prepared-paragraph-json.md)。
 
+### 空输入段落几何
+
+Kotlin 上游对空文本不产出任何行盒或光标几何，空输入的光标查询退化为零矩形。Rust 在
+[R0016](adr/R0016-empty-paragraph-geometry.md) 中为布局引擎产生的空文本结果保留一个不进入
+`LayoutResult.lines` 的空行盒，并提供 `empty_line_box` 查询；可变宽度光标查询、交互索引与
+`Cursor::geometry` 在空结果上复用该行盒，`PlainEditor` 空输入因此获得有效的光标与 IME 候选区几何。
+
+这是 Rust 先行补齐的底层几何能力；`LayoutResult.lines`、空段占行约定与既有布局输出保持不变。后续
+同步时保留该字段与查询入口。实施与验证见
+[`2026-12-20-feat-empty-paragraph-geometry.md`](iteration/2026-12-20-feat-empty-paragraph-geometry.md)。
+
 ### PlainEditor 与 IME 组合输入
 
 Kotlin 上游没有与 parley `PlainEditor` 对应的核心纯文本编辑器状态层，IME preedit 与布局失效由平台

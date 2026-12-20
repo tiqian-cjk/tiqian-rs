@@ -4,9 +4,11 @@ use tiqian::core::geometry::{LayoutConstraints, Rect, Size, scalar_offset, text_
 use tiqian::core::int_range::IntRange;
 use tiqian::core::layout_interaction_index::LayoutInteractionIndex;
 use tiqian::core::layout_model::{Cluster, Glyph, GlyphRun, LayoutResult, LineBox, LineEndReason};
+use tiqian::core::layout_queries::{empty_line_box, get_cursor_rect_with_width};
 use tiqian::core::text::Text;
 use tiqian::core::text_model::{
-    InlineObjectSpan, LayoutInput, LineLengthGrid, ParagraphStyle, TiqianTextContent,
+    InlineObjectSpan, LastLineAlignment, LayoutInput, LineLengthGrid, ParagraphStyle,
+    TiqianTextContent,
 };
 use tiqian::core::units::Ic;
 use tiqian::editing::{Affinity, Cursor, Selection, SelectionGranularity};
@@ -573,4 +575,50 @@ fn selection_refresh_clamps_offsets_boundaries_granularity_and_h_pos() {
     let refreshed_moved = moved.refresh(&result, &index);
     assert_eq!(moved.focus(), refreshed_moved.focus());
     assert_eq!(SelectionGranularity::Cluster, refreshed_moved.granularity());
+}
+
+#[test]
+fn empty_paragraph_geometry_tracks_line_height_indent_and_alignment() {
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(
+        crate::support::DeterministicStubFontBackend::default(),
+    ))
+    .build();
+    let result = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("")),
+            LayoutConstraints::with_defaults(200.0),
+        )
+        .paragraph_style(
+            ParagraphStyle::builder()
+                .line_height(Some(30.0))
+                .first_line_indent(Some(Ic { count: 1.0 }))
+                .block_indent(Ic { count: 0.5 })
+                .line_length_grid(LineLengthGrid::with_enabled(false))
+                .last_line_alignment(LastLineAlignment::Center)
+                .build(),
+        )
+        .build(),
+    );
+    assert!(result.lines.is_empty());
+    let line = empty_line_box(&result).expect("空文本结果应保留空行几何");
+    assert_eq!(0.0, line.top);
+    assert_eq!(30.0, line.bottom);
+    assert_eq!(22.5, line.baseline);
+    // 首行缩进 1em + 段前缩进 0.5em = 24；居中偏移 (200 - 24) / 2 = 88。
+    assert_eq!(112.0, line.indent);
+
+    let index = LayoutInteractionIndex::new(&result);
+    let cursor = Cursor::from_offset(&result, &index, scalar_offset(0), Affinity::Downstream);
+    let expected = Rect {
+        left: 112.0,
+        top: 0.0,
+        right: 115.0,
+        bottom: 30.0,
+    };
+    assert_eq!(
+        expected,
+        get_cursor_rect_with_width(&result, scalar_offset(0), 3.0)
+    );
+    assert_eq!(expected, index.cursor_rect(&result, scalar_offset(0), 3.0));
+    assert_eq!(expected, cursor.geometry(&result, &index, 3.0));
 }

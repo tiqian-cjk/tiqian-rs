@@ -1,5 +1,6 @@
 use tiqian::api::ParagraphLayoutEngineBuilder;
 use tiqian::core::geometry::{scalar_offset, text_range};
+use tiqian::core::layout_queries::empty_line_box;
 use tiqian::core::text::Text;
 use tiqian::core::text_model::{LineLengthGrid, ParagraphStyle, RichTextLayerKind, TextStyle};
 use tiqian::core::units::Ic;
@@ -344,4 +345,36 @@ fn plain_editor_equal_length_replacement_maps_compose_endpoints() {
     assert_eq!(Some(text_range(1, 4)), editor.compose_range());
     editor.clear_compose();
     assert_eq!("acd", editor.raw_text());
+}
+
+#[test]
+fn plain_editor_empty_input_exposes_caret_and_ime_geometry() {
+    let mut editor = PlainEditor::new(TextStyle::default());
+    editor.set_paragraph_style(
+        ParagraphStyle::builder()
+            .line_height(Some(24.0))
+            .first_line_indent(Some(Ic { count: 1.0 }))
+            .line_length_grid(LineLengthGrid::with_enabled(false))
+            .build(),
+    );
+    editor.set_width(Some(200.0));
+    let mut engine = engine();
+    let view = editor.layout(&mut engine);
+    assert!(view.result().lines.is_empty());
+    let line = empty_line_box(view.result()).expect("空输入应保留空行几何");
+    assert_eq!(24.0, line.bottom - line.top);
+    assert_eq!(16.0, line.indent);
+
+    let caret = view.cursor_geometry(2.0).expect("空输入应显示光标");
+    assert_eq!(16.0, caret.left);
+    assert_eq!(18.0, caret.right);
+    assert_eq!(0.0, caret.top);
+    assert_eq!(24.0, caret.bottom);
+
+    let area = view.ime_cursor_area();
+    assert_eq!(0.0, area.top);
+    assert_eq!(24.0, area.bottom);
+    assert!(area.left >= 0.0);
+    assert!(area.right <= 200.0);
+    assert!(area.right > area.left);
 }

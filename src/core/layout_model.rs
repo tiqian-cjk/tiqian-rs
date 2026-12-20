@@ -401,6 +401,11 @@ pub struct LayoutOutput {
     pub inline_objects: Vec<InlineObjectGeometry>,
     /// 空白几何。
     pub white_space: WhiteSpaceGeometry,
+    /// 空输入段落的行盒几何。
+    ///
+    /// 空文本布局不向 `LayoutResult.lines` 产出条目；该字段保留由段样式推导的单行几何，
+    /// 供光标与空段几何查询使用。非空段落为 `None`。
+    pub empty_line: Option<LineBox>,
 }
 
 /// 一个行内对象在布局结果中的位置。

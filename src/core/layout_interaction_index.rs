@@ -3,9 +3,9 @@ use alloc::{vec, vec::Vec};
 use super::geometry::{Rect, ScalarOffset, TextRange};
 use super::layout_model::LayoutResult;
 use super::layout_queries::{
-    PositionedCluster, cursor_rect_for_line, line_index_for_clamped_offset, line_index_for_offset,
-    nearest_line_for_position, offset_for_position_in_line, positioned_clusters,
-    selection_box_for_line, selection_offset_in_line, text_interaction_index,
+    PositionedCluster, cursor_rect_for_line, empty_line_cursor_rect, line_index_for_clamped_offset,
+    line_index_for_offset, nearest_line_for_position, offset_for_position_in_line,
+    positioned_clusters, selection_box_for_line, selection_offset_in_line, text_interaction_index,
     word_range_for_position_in_line,
 };
 use super::source_interaction_boundaries::{SourceBoundaryBias, TextInteractionIndex};
@@ -55,12 +55,7 @@ impl LayoutInteractionIndex {
 
     pub fn cursor_rect(&self, result: &LayoutResult, offset: ScalarOffset, width: f32) -> Rect {
         if result.lines.is_empty() {
-            return Rect {
-                left: 0.0,
-                top: 0.0,
-                right: 0.0,
-                bottom: 0.0,
-            };
+            return empty_line_cursor_rect(result, width);
         }
         let text_length = result.input.content.text.scalar_len();
         let clamped = self
