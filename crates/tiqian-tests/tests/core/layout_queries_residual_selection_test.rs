@@ -666,3 +666,30 @@ fn selection_word_boundary_for_position_prefers_the_closer_later_line() {
         get_selection_word_boundary_for_position(&content, 5.0, 100.0)
     );
 }
+
+#[test]
+fn selection_word_boundary_for_position_keeps_first_equal_zero_width_cluster() {
+    let content = result(
+        "甲乙丙",
+        vec![
+            cluster(text_range(0, 1), "甲", 10.0),
+            cluster(text_range(1, 2), "乙", 0.0),
+            cluster(text_range(2, 3), "丙", 0.0),
+        ],
+        vec![line(
+            text_range(0, 3),
+            IntRange::new(0, 2),
+            15.0,
+            0.0,
+            20.0,
+            10.0,
+        )],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    assert_eq!(
+        Some(text_range(0, 1)),
+        get_selection_word_boundary_for_position(&content, 20.0, 10.0)
+    );
+}

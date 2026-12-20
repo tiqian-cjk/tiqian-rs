@@ -633,3 +633,65 @@ fn cursor_geometry_accepts_visual_width_and_shared_results() {
         cursor_rect(&index, &result, scalar_offset(2))
     );
 }
+
+#[test]
+fn selection_boxes_mark_crlf_offsets_inside_the_break_cluster() {
+    let result = result(
+        "a\r\nb",
+        vec![
+            cluster(text_range(0, 1), "a", 10.0),
+            cluster(text_range(1, 3), "\r\n", 0.0),
+            cluster(text_range(3, 4), "b", 10.0),
+        ],
+        vec![
+            line_with_reason(
+                text_range(0, 3),
+                IntRange::new(0, 1),
+                15.0,
+                0.0,
+                20.0,
+                10.0,
+                LineEndReason::MandatoryBreak,
+            ),
+            line_with_reason(
+                text_range(3, 4),
+                IntRange::new(2, 2),
+                35.0,
+                20.0,
+                40.0,
+                10.0,
+                LineEndReason::ParagraphEnd,
+            ),
+        ],
+        Vec::new(),
+        Vec::new(),
+        LayoutDebugInfo::default(),
+    );
+    let index = to_replay_index(&result);
+    assert_eq!(
+        vec![Rect {
+            left: 10.0,
+            top: 0.0,
+            right: 12.5,
+            bottom: 20.0,
+        }],
+        selection_boxes(&index, &result, text_range(2, 3))
+    );
+    assert_eq!(
+        vec![
+            Rect {
+                left: 10.0,
+                top: 0.0,
+                right: 12.5,
+                bottom: 20.0,
+            },
+            Rect {
+                left: 0.0,
+                top: 20.0,
+                right: 10.0,
+                bottom: 40.0,
+            },
+        ],
+        selection_boxes(&index, &result, text_range(2, 4))
+    );
+}

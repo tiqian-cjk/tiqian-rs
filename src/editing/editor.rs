@@ -5,7 +5,7 @@ use crate::core::geometry::{LayoutConstraints, Rect, ScalarOffset, TextRange};
 use crate::core::layout_interaction_index::LayoutInteractionIndex;
 use crate::core::layout_model::LayoutResult;
 use crate::core::layout_queries::get_text_for_copy;
-use crate::core::source_interaction_boundaries::TextInteractionIndex;
+use crate::core::source_interaction_boundaries::{SourceBoundaryBias, TextInteractionIndex};
 use crate::core::text::Text;
 use crate::core::text_model::{
     LayoutInput, ParagraphStyle, RichTextLayer, RichTextLayerKind, RichTextLinePaint,
@@ -160,8 +160,8 @@ impl PlainEditor {
 
     pub fn text(&self) -> SplitText<'_> {
         if let Some(compose) = self.compose {
-            let start = scalar_to_byte(&self.buffer, compose.start());
-            let end = scalar_to_byte(&self.buffer, compose.end());
+            let start = scalar_to_byte(&self.buffer, compose.start(), self.scalar_len);
+            let end = scalar_to_byte(&self.buffer, compose.end(), self.scalar_len);
             if start <= end && end <= self.buffer.len() {
                 return SplitText([&self.buffer[..start], &self.buffer[end..]]);
             }
@@ -179,8 +179,8 @@ impl PlainEditor {
         if start >= end {
             return None;
         }
-        let start_byte = scalar_to_byte(&self.buffer, start);
-        let end_byte = scalar_to_byte(&self.buffer, end);
+        let start_byte = scalar_to_byte(&self.buffer, start, self.scalar_len);
+        let end_byte = scalar_to_byte(&self.buffer, end, self.scalar_len);
         Some(&self.buffer[start_byte..end_byte])
     }
 
@@ -228,22 +228,35 @@ impl PlainEditor {
             self.delete_selection();
             return;
         }
-        let offset = self.selection.focus().offset().min(self.scalar_len);
-        if offset >= self.scalar_len {
-            return;
-        }
-        let index = self.buffer_interaction_index();
-        let boundaries = index.unit_boundaries();
-        let next_index = boundaries.partition_point(|&boundary| boundary <= offset);
-        let Some(&end) = boundaries.get(next_index) else {
+        let affinity = self.selection.focus().affinity();
+        let (normalized, range) = {
+            let temp_index;
+            let index = if self.layout_dirty {
+                temp_index = self.buffer_interaction_index();
+                &temp_index
+            } else {
+                &self.interaction_index.text
+            };
+            let normalized = index.coerce_offset(
+                self.selection.focus().offset().min(self.scalar_len),
+                SourceBoundaryBias::Nearest,
+            );
+            let boundaries = index.unit_boundaries();
+            let next_index = boundaries.partition_point(|&boundary| boundary <= normalized);
+            let range = boundaries
+                .get(next_index)
+                .copied()
+                .filter(|&end| end > normalized)
+                .map(|end| TextRange::new(normalized, end));
+            (normalized, range)
+        };
+        let cursor = self.buffer_cursor(normalized, affinity);
+        self.set_selection(Selection::new(cursor, cursor));
+        let Some(range) = range else {
             return;
         };
-        if end <= offset {
-            return;
-        }
-        let affinity = self.selection.focus().affinity();
-        self.replace_buffer_range(TextRange::new(offset, end), "");
-        let cursor = self.buffer_cursor(offset, affinity);
+        self.replace_buffer_range(range, "");
+        let cursor = self.buffer_cursor(normalized, affinity);
         self.set_selection(Selection::new(cursor, cursor));
     }
 
@@ -252,21 +265,34 @@ impl PlainEditor {
             self.delete_selection();
             return;
         }
-        let offset = self.selection.focus().offset().min(self.scalar_len);
-        if offset == ScalarOffset::ZERO {
-            return;
-        }
-        let index = self.buffer_interaction_index();
-        let boundaries = index.unit_boundaries();
-        let count = boundaries.partition_point(|&boundary| boundary < offset);
-        let Some(&start) = count
-            .checked_sub(1)
-            .and_then(|index| boundaries.get(index))
-        else {
+        let (normalized, range) = {
+            let temp_index;
+            let index = if self.layout_dirty {
+                temp_index = self.buffer_interaction_index();
+                &temp_index
+            } else {
+                &self.interaction_index.text
+            };
+            let normalized = index.coerce_offset(
+                self.selection.focus().offset().min(self.scalar_len),
+                SourceBoundaryBias::Nearest,
+            );
+            let boundaries = index.unit_boundaries();
+            let count = boundaries.partition_point(|&boundary| boundary < normalized);
+            let range = count
+                .checked_sub(1)
+                .and_then(|index| boundaries.get(index))
+                .copied()
+                .map(|start| TextRange::new(start, normalized));
+            (normalized, range)
+        };
+        let Some(range) = range else {
+            let cursor = self.buffer_cursor(normalized, Affinity::Downstream);
+            self.set_selection(Selection::new(cursor, cursor));
             return;
         };
-        self.replace_buffer_range(TextRange::new(start, offset), "");
-        let cursor = self.buffer_cursor(start, Affinity::Downstream);
+        self.replace_buffer_range(range, "");
+        let cursor = self.buffer_cursor(range.start(), Affinity::Downstream);
         self.set_selection(Selection::new(cursor, cursor));
     }
 
@@ -275,14 +301,29 @@ impl PlainEditor {
             self.delete_selection();
             return;
         }
-        let offset = self.selection.focus().offset().min(self.scalar_len);
-        let index = self.buffer_interaction_index();
-        let end = index.next_word_offset(offset);
-        if end <= offset {
+        let (normalized, range) = {
+            let temp_index;
+            let index = if self.layout_dirty {
+                temp_index = self.buffer_interaction_index();
+                &temp_index
+            } else {
+                &self.interaction_index.text
+            };
+            let normalized = index.coerce_offset(
+                self.selection.focus().offset().min(self.scalar_len),
+                SourceBoundaryBias::Nearest,
+            );
+            let end = index.next_word_offset(normalized);
+            let range = (end > normalized).then(|| TextRange::new(normalized, end));
+            (normalized, range)
+        };
+        let cursor = self.buffer_cursor(normalized, Affinity::Downstream);
+        self.set_selection(Selection::new(cursor, cursor));
+        let Some(range) = range else {
             return;
-        }
-        self.replace_buffer_range(TextRange::new(offset, end), "");
-        let cursor = self.buffer_cursor(offset, Affinity::Downstream);
+        };
+        self.replace_buffer_range(range, "");
+        let cursor = self.buffer_cursor(normalized, Affinity::Downstream);
         self.set_selection(Selection::new(cursor, cursor));
     }
 
@@ -291,14 +332,29 @@ impl PlainEditor {
             self.delete_selection();
             return;
         }
-        let offset = self.selection.focus().offset().min(self.scalar_len);
-        let index = self.buffer_interaction_index();
-        let start = index.previous_word_offset(offset);
-        if start >= offset {
+        let (normalized, range) = {
+            let temp_index;
+            let index = if self.layout_dirty {
+                temp_index = self.buffer_interaction_index();
+                &temp_index
+            } else {
+                &self.interaction_index.text
+            };
+            let normalized = index.coerce_offset(
+                self.selection.focus().offset().min(self.scalar_len),
+                SourceBoundaryBias::Nearest,
+            );
+            let start = index.previous_word_offset(normalized);
+            let range = (start < normalized).then(|| TextRange::new(start, normalized));
+            (normalized, range)
+        };
+        let Some(range) = range else {
+            let cursor = self.buffer_cursor(normalized, Affinity::Downstream);
+            self.set_selection(Selection::new(cursor, cursor));
             return;
-        }
-        self.replace_buffer_range(TextRange::new(start, offset), "");
-        let cursor = self.buffer_cursor(start, Affinity::Downstream);
+        };
+        self.replace_buffer_range(range, "");
+        let cursor = self.buffer_cursor(range.start(), Affinity::Downstream);
         self.set_selection(Selection::new(cursor, cursor));
     }
 
@@ -392,6 +448,27 @@ impl PlainEditor {
         }
         self.layout_result = engine.layout(builder.build());
         self.interaction_index = LayoutInteractionIndex::new(&self.layout_result);
+        let anchor = self.selection.anchor();
+        let focus = self.selection.focus();
+        let anchor = Cursor::from_offset(
+            &self.layout_result,
+            &self.interaction_index,
+            anchor.offset(),
+            anchor.affinity(),
+        );
+        let focus = Cursor::from_offset(
+            &self.layout_result,
+            &self.interaction_index,
+            focus.offset(),
+            focus.affinity(),
+        );
+        if anchor != self.selection.anchor() || focus != self.selection.focus() {
+            self.selection = if anchor.offset() == focus.offset() {
+                Selection::new(anchor, anchor)
+            } else {
+                Selection::new(anchor, focus)
+            };
+        }
         self.layout_dirty = false;
         self.generation.nudge();
     }
@@ -673,8 +750,8 @@ impl PlainEditor {
     }
 
     fn replace_buffer_range(&mut self, range: TextRange, replacement: &str) {
-        let start = scalar_to_byte(&self.buffer, range.start());
-        let end = scalar_to_byte(&self.buffer, range.end());
+        let start = scalar_to_byte(&self.buffer, range.start(), self.scalar_len);
+        let end = scalar_to_byte(&self.buffer, range.end(), self.scalar_len);
         let new_len = ScalarOffset::new(replacement.chars().count() as i32);
         self.buffer.replace_range(start..end, replacement);
         let delta = new_len.value() - (range.end() - range.start());
@@ -692,9 +769,6 @@ impl PlainEditor {
         let edit_end = range.end().value();
         let old_len = edit_end - edit_start;
         let new_len = new_len.value();
-        if new_len == old_len {
-            return;
-        }
         let delta = new_len - old_len;
         let compose_start = compose.start().value();
         let compose_end = compose.end().value();
@@ -850,13 +924,30 @@ impl<'a> EditorLayout<'a> {
     }
 }
 
-fn scalar_to_byte(buffer: &str, offset: ScalarOffset) -> usize {
+fn scalar_to_byte(buffer: &str, offset: ScalarOffset, scalar_len: ScalarOffset) -> usize {
     let target = offset.value().max(0) as usize;
-    buffer
-        .char_indices()
-        .nth(target)
-        .map(|(index, _)| index)
-        .unwrap_or(buffer.len())
+    let total = scalar_len.value().max(0) as usize;
+    if target == 0 {
+        return 0;
+    }
+    if target >= total {
+        return buffer.len();
+    }
+    let tail = total - target;
+    if tail < target {
+        buffer
+            .char_indices()
+            .rev()
+            .nth(tail - 1)
+            .map(|(index, _)| index)
+            .unwrap_or(0)
+    } else {
+        buffer
+            .char_indices()
+            .nth(target)
+            .map(|(index, _)| index)
+            .unwrap_or(buffer.len())
+    }
 }
 
 fn preedit_scalar_at_byte(text: &str, byte_index: usize) -> ScalarOffset {

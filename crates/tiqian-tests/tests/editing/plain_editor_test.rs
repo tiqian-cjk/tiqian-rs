@@ -298,3 +298,50 @@ fn plain_editor_text_for_copy_uses_core_projection() {
         view.selected_text_for_copy().unwrap().as_str()
     );
 }
+
+#[test]
+fn plain_editor_deletes_graphemes_after_edit_creates_internal_cursor() {
+    let (mut delete_editor, _engine) = editor("\nX");
+    delete_editor.insert_or_replace_selection("\r");
+    assert_eq!("\r\nX", delete_editor.raw_text());
+    delete_editor.delete();
+    assert_eq!("\r\n", delete_editor.raw_text());
+    assert_eq!(
+        scalar_offset(2),
+        delete_editor.raw_selection().focus().offset()
+    );
+
+    let (mut backdelete_editor, _engine) = editor("\nX");
+    backdelete_editor.insert_or_replace_selection("\r");
+    backdelete_editor.backdelete();
+    assert_eq!("X", backdelete_editor.raw_text());
+    assert_eq!(
+        scalar_offset(0),
+        backdelete_editor.raw_selection().focus().offset()
+    );
+
+    let (mut combining_editor, _engine) = editor("\u{0301}X");
+    combining_editor.insert_or_replace_selection("e");
+    assert_eq!("e\u{0301}X", combining_editor.raw_text());
+    combining_editor.backdelete();
+    assert_eq!("X", combining_editor.raw_text());
+    assert_eq!(
+        scalar_offset(0),
+        combining_editor.raw_selection().focus().offset()
+    );
+}
+
+#[test]
+fn plain_editor_equal_length_replacement_maps_compose_endpoints() {
+    let (mut editor, mut engine) = editor("abcd");
+    editor.move_to_offset(&mut engine, scalar_offset(2));
+    editor.set_compose("xy", None);
+    assert_eq!("abxycd", editor.raw_text());
+    assert_eq!(Some(text_range(2, 4)), editor.compose_range());
+    editor.select_range(&mut engine, text_range(1, 3));
+    editor.insert_or_replace_selection("UV");
+    assert_eq!("aUVycd", editor.raw_text());
+    assert_eq!(Some(text_range(1, 4)), editor.compose_range());
+    editor.clear_compose();
+    assert_eq!("acd", editor.raw_text());
+}

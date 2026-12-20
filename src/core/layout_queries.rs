@@ -1264,7 +1264,7 @@ fn uniform_text_style_vertical_bounds(
     (segment.baseline - ascent, segment.baseline + descent)
 }
 
-fn resolved_text_style_at(result: &LayoutResult, offset: ScalarOffset) -> TextStyle {
+fn resolved_text_style_ref_at(result: &LayoutResult, offset: ScalarOffset) -> &TextStyle {
     result
         .input
         .content
@@ -1272,8 +1272,12 @@ fn resolved_text_style_at(result: &LayoutResult, offset: ScalarOffset) -> TextSt
         .iter()
         .rev()
         .find(|span| offset >= span.range.start() && offset < span.range.end())
-        .map(|span| span.style.clone())
-        .unwrap_or_else(|| result.input.text_style.clone())
+        .map(|span| &span.style)
+        .unwrap_or(&result.input.text_style)
+}
+
+fn resolved_text_style_at(result: &LayoutResult, offset: ScalarOffset) -> TextStyle {
+    resolved_text_style_ref_at(result, offset).clone()
 }
 
 fn same_font_metric_style(left: &TextStyle, right: &TextStyle) -> bool {
@@ -1467,25 +1471,26 @@ fn caret_x_for_line(
     if offset >= clusters[clusters.len() - 1].range.end() {
         return clusters[clusters.len() - 1].right;
     }
-    x_for_offset(
-        clusters
-            .iter()
-            .find(|cluster| offset >= cluster.range.start() && offset <= cluster.range.end())
-            .expect("source offset must belong to a positioned cluster"),
-        offset,
-    )
+    let index = clusters.partition_point(|cluster| cluster.range.end() < offset);
+    let cluster = clusters.get(index).expect("source offset must belong to a positioned cluster");
+    if offset < cluster.range.start() || offset > cluster.range.end() {
+        panic!("source offset must belong to a positioned cluster");
+    }
+    x_for_offset(cluster, offset)
 }
 
 /// 返回单行贡献的选区高亮矩形。
 ///
 /// 这是 replay 调用方共享的唯一行级选区几何实现。除了占用 cluster 的分段外，被选中的显式换行
 /// 会在行内容后合成占位，使只选中换行符或空行时也有可见几何。软换行不生成占位。
-pub(crate) fn selection_box_for_line(
-    result: &LayoutResult,
+pub(crate) fn selection_box_for_line<'a>(
+    result: &'a LayoutResult,
     line: &LineBox,
     positioned: &[PositionedCluster],
+    text_index: &TextInteractionIndex,
     start: ScalarOffset,
     end: ScalarOffset,
+    break_width_cache: &mut Option<(&'a TextStyle, f32)>,
 ) -> Option<Rect> {
     if positioned.is_empty() {
         return None;
@@ -1499,7 +1504,7 @@ pub(crate) fn selection_box_for_line(
             caret_x_for_line(
                 positioned,
                 line.indent,
-                nearest_interaction_offset(result, line_start),
+                text_index.coerce_offset(line_start, SourceBoundaryBias::Nearest),
             )
         } else {
             positioned[0].left
@@ -1508,7 +1513,7 @@ pub(crate) fn selection_box_for_line(
             caret_x_for_line(
                 positioned,
                 line.indent,
-                nearest_interaction_offset(result, line_end),
+                text_index.coerce_offset(line_end, SourceBoundaryBias::Nearest),
             )
         } else {
             positioned[positioned.len() - 1].right
@@ -1525,7 +1530,8 @@ pub(crate) fn selection_box_for_line(
         let break_left = positioned
             .last()
             .map_or(line.indent, |cluster| cluster.left);
-        let break_right = break_left + selected_line_break_width(result, break_range.start());
+        let break_right = break_left
+            + selected_line_break_width(result, break_range.start(), break_width_cache);
         left = Some(left.map_or(break_left, |value| value.min(break_left)));
         right = Some(right.map_or(break_right, |value| value.max(break_right)));
     }
@@ -1549,24 +1555,33 @@ fn selected_explicit_line_break(
     (last.range.end() == line.range.end()).then_some(last.range)
 }
 
-fn selected_line_break_width(result: &LayoutResult, break_offset: ScalarOffset) -> f32 {
-    let style = resolved_text_style_at(result, break_offset);
+fn selected_line_break_width<'a>(
+    result: &'a LayoutResult,
+    break_offset: ScalarOffset,
+    cache: &mut Option<(&'a TextStyle, f32)>,
+) -> f32 {
+    let style = resolved_text_style_ref_at(result, break_offset);
+    if let Some((cached_style, width)) = cache
+        && (core::ptr::eq(*cached_style, style) || same_font_metric_style(cached_style, style))
+    {
+        return *width;
+    }
     let face_height = result
         .layout
         .font_metrics
         .iter()
         .filter(|metric| {
             same_font_metric_style(
-                &resolved_text_style_at(result, metric.range.start()),
-                &style,
+                resolved_text_style_ref_at(result, metric.range.start()),
+                style,
             )
         })
         .find(|metric| metric.metric_box == MetricBox::IdeographicEmBox)
         .or_else(|| {
             result.layout.font_metrics.iter().find(|metric| {
                 same_font_metric_style(
-                    &resolved_text_style_at(result, metric.range.start()),
-                    &style,
+                    resolved_text_style_ref_at(result, metric.range.start()),
+                    style,
                 )
             })
         })
@@ -1574,7 +1589,9 @@ fn selected_line_break_width(result: &LayoutResult, break_offset: ScalarOffset) 
         .unwrap_or(
             style.font_size * (BACKGROUND_FALLBACK_ASCENT_EM + BACKGROUND_FALLBACK_DESCENT_EM),
         );
-    face_height * SELECTED_LINE_BREAK_WIDTH_RATIO
+    let width = face_height * SELECTED_LINE_BREAK_WIDTH_RATIO;
+    *cache = Some((style, width));
+    width
 }
 
 /// 对静态文本点位置做命中测试，并按最近交互边界吸附。
@@ -1747,6 +1764,7 @@ pub(crate) fn cluster_at_or_nearest(
     if x >= cluster.left && x <= cluster.right {
         return cluster;
     }
+    let mut best = cluster;
     if candidate > 0 {
         let previous = &positioned[candidate - 1];
         let previous_distance = (x - previous.left)
@@ -1756,10 +1774,14 @@ pub(crate) fn cluster_at_or_nearest(
             .abs()
             .min((x - cluster.right).abs());
         if previous_distance <= candidate_distance {
-            return previous;
+            best = previous;
         }
     }
-    cluster
+    if best.right < x {
+        let first = positioned.partition_point(|cluster| cluster.right < best.right);
+        return &positioned[first];
+    }
+    best
 }
 
 pub(crate) fn text_interaction_index(result: &LayoutResult) -> TextInteractionIndex {
@@ -1995,12 +2017,7 @@ pub(crate) fn offset_for_x(cluster: &PositionedCluster, x: f32) -> ScalarOffset 
         return cluster.range.start();
     }
     if let Some(stops) = &cluster.source_stops {
-        let best = stops
-            .iter()
-            .enumerate()
-            .min_by(|(_, left), (_, right)| (x - **left).abs().total_cmp(&(x - **right).abs()))
-            .map(|(index, _)| index as i32)
-            .expect("sourceStops is non-empty");
+        let best = nearest_source_stop_index(stops, x) as i32;
         return (cluster.range.start() + best).clamp(cluster.range.start(), cluster.range.end());
     }
     if cluster.width() <= 0.0 {
@@ -2009,6 +2026,26 @@ pub(crate) fn offset_for_x(cluster: &PositionedCluster, x: f32) -> ScalarOffset 
     let ratio = ((x - cluster.left) / cluster.width()).clamp(0.0, 1.0);
     (cluster.range.start() + round(ratio * cluster.range.length() as f32) as i32)
         .clamp(cluster.range.start(), cluster.range.end())
+}
+
+fn nearest_source_stop_index(stops: &[f32], x: f32) -> usize {
+    if stops.is_empty() || !x.is_finite() {
+        return 0;
+    }
+    let index = stops.partition_point(|&stop| stop < x);
+    if index == 0 {
+        return 0;
+    }
+    if index >= stops.len() {
+        let last = stops[stops.len() - 1];
+        return stops.partition_point(|&stop| stop < last);
+    }
+    let left = index - 1;
+    if (x - stops[left]).abs() <= (stops[index] - x).abs() {
+        left
+    } else {
+        index
+    }
 }
 
 fn slice_rect(cluster: &PositionedCluster, start: ScalarOffset, end: ScalarOffset) -> Rect {

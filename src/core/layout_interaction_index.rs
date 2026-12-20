@@ -118,21 +118,29 @@ impl LayoutInteractionIndex {
         if start == end {
             return Vec::new();
         }
-        let first_line = self
-            .line_for_offset(result, start)
-            .clamp(0, result.lines.len() as i32 - 1) as usize;
-        let last_line = self
-            .line_for_offset(result, end)
-            .clamp(first_line as i32, result.lines.len() as i32 - 1) as usize;
+        let last_index = result.lines.len() - 1;
+        let first_line = result
+            .lines
+            .partition_point(|line| line.range.end() <= start)
+            .min(last_index);
+        let last_line = result
+            .lines
+            .partition_point(|line| line.range.start() < end)
+            .saturating_sub(1)
+            .max(first_line)
+            .min(last_index);
         let mut boxes = Vec::new();
+        let mut break_width_cache = None;
         for line_index in first_line..=last_line {
             let line = &result.lines[line_index];
             if let Some(rect) = selection_box_for_line(
                 result,
                 line,
                 self.clusters_for_line(line_index),
+                &self.text,
                 start,
                 end,
+                &mut break_width_cache,
             ) {
                 boxes.push(rect);
             }

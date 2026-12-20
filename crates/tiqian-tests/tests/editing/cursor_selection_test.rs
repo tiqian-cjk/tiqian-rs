@@ -520,3 +520,16 @@ fn selection_keyboard_extension_keeps_anchor_and_resets_granularity() {
             .end()
     );
 }
+
+#[test]
+fn explicit_newline_at_document_end_round_trips_visual_movement() {
+    let result = layout_with_width("a\n", 500.0);
+    let index = LayoutInteractionIndex::new(&result);
+    assert_eq!(2, result.lines.len());
+    let before = Cursor::from_offset(&result, &index, scalar_offset(1), Affinity::Downstream);
+    let after = before.next_visual(&result, &index);
+    assert_eq!(scalar_offset(2), after.offset());
+    let back = after.previous_visual(&result, &index);
+    assert_eq!(scalar_offset(1), back.offset());
+    assert_eq!(result.lines[0].top, back.geometry(&result, &index, 1.0).top);
+}
