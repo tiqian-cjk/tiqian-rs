@@ -24,6 +24,11 @@ impl Generation {
     fn nudge(&mut self) {
         self.0 = self.0.wrapping_add(1);
     }
+
+    /// 递增状态代号，供上层编辑器同步状态变化。
+    pub fn bump(&mut self) {
+        self.nudge();
+    }
 }
 
 /// 排除 IME preedit 区间的零分配分段文本视图。
