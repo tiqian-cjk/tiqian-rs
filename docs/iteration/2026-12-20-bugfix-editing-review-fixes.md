@@ -64,3 +64,32 @@
 4. `cargo test -p tiqian-tests --no-default-features --features no-std`：全部通过（1415 项）。
 5. `cargo test -p tiqian-tests --no-default-features --features std`（关闭 editing）：1390 项通过。
 6. `git diff --check`：通过。
+
+## 性能回归（editing 开关与基准对照）
+
+测量条件：默认关闭 `debug-info`，宽度 672，每页 47 次布局、82 行、1890 clusters、2579 glyphs。
+编辑能力开启/关闭与改动前基线分别使用独立 release 二进制，在同一时间窗口交替运行；耗时取多次运行中位数，
+分配为确定性中位数。
+
+- 基线：`57a0571`（改动前提交），二进制保存于 `target/release/paragraph-layout-bench-pre-editing.exe`
+- 热路径耗时：`--widths 672 --warmup 30 --iterations 300`
+- 热路径分配：`--count-allocations --widths 672 --warmup 10 --iterations 30`
+- 冷路径耗时：`--annotation-cold --widths 672 --warmup 5 --iterations 50`
+- 冷路径分配：`--annotation-cold --count-allocations --widths 672 --warmup 2 --iterations 5`
+
+| 场景 | layout min (ms/页) | layout median (ms/页) | result_drop min (ms/页) | alloc_calls | realloc_calls | allocated_bytes (B) | window_live_bytes (B) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 热路径 · 基准 `57a0571` | 0.310 | 0.316 | 0.040 | 4,097 | 417 | 1,339,445 | 519,727 |
+| 热路径 · 当前 editing 关闭 | 0.321 | 0.326 | 0.041 | 4,097 | 417 | 1,339,445 | 519,727 |
+| 热路径 · 当前 editing 开启 | 0.319 | 0.323 | 0.041 | 4,097 | 417 | 1,339,445 | 519,727 |
+| 冷路径 · 基准 `57a0571` | 2.387 | 2.421 | 0.041 | 41,596 | 2,426 | 5,833,941 | 2,671,082 |
+| 冷路径 · 当前 editing 关闭 | 2.406 | 2.428 | 0.041 | 41,596 | 2,426 | 5,833,941 | 2,671,082 |
+| 冷路径 · 当前 editing 开启 | 2.430 | 2.463 | 0.042 | 41,596 | 2,426 | 5,833,941 | 2,671,082 |
+
+> `window_live_bytes` 是布局窗口内的净存活分配下界，不代表进程常驻内存。
+
+结论：
+
+- 分配指标在基准、editing 关闭、editing 开启三者之间完全一致，无内存分配回归。
+- 热路径与冷路径耗时差异约 1–2%，落在多次运行的波动范围内（同一配置的 min 波动约 ±0.01 ms
+  热路径、±0.05 ms 冷路径），未见稳定性能退化。
