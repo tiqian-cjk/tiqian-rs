@@ -29,6 +29,7 @@ mod justifier_engine_test;
 mod justifier_jf_test;
 mod justifier_test;
 mod kinsoku_and_cohesion_repair_engine_test;
+mod layout_into_reuse_test;
 mod line_adjustment_push_in_test;
 mod line_adjustment_stage_coverage_test;
 mod line_break_planning_stage_coverage2_test;

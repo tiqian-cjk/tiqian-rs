@@ -69,17 +69,23 @@ impl core::fmt::Debug for SharedClusters {
     }
 }
 
+type PunctuationBaseState = (
+    Arc<HashMap<i32, PunctuationClusterGeometry>>,
+    Arc<HashMap<i32, GlueBudget>>,
+);
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PunctuationGeometryLedger {
     natural_clusters: SharedClusters,
     geometries: Arc<HashMap<i32, PunctuationClusterGeometry>>,
-    budgets: HashMap<i32, GlueBudget>,
+    budgets: Arc<HashMap<i32, GlueBudget>>,
     justification_delta_by_cluster: HashMap<i32, f32>,
     raw_edge_trim_by_cluster: HashMap<i32, f32>,
     ruby_spread_by_cluster: HashMap<i32, f32>,
     inline_box_advance_by_cluster: HashMap<i32, f32>,
     attached_inline_trailing_glue_by_cluster: HashMap<i32, f32>,
 }
+
 impl PunctuationGeometryLedger {
     pub fn from(
         natural_clusters: Vec<Cluster>,
@@ -96,7 +102,7 @@ impl PunctuationGeometryLedger {
     /// 直接共享 `ShapedPrep` 预构建的标点几何与初始预算，避免每次布局重跑 `build_geometries` 与 `consume_spacing`。
     pub(crate) fn from_shaped_prep(shaped_prep: Arc<ShapedPrep>) -> Self {
         let geometries = shaped_prep.punctuation_geometries.clone();
-        let budgets = shaped_prep.punctuation_budgets.clone();
+        let budgets = Arc::clone(&shaped_prep.punctuation_budgets);
         Self {
             natural_clusters: SharedClusters::Shaped(shaped_prep),
             geometries,
@@ -114,10 +120,7 @@ impl PunctuationGeometryLedger {
         natural_clusters: &[Cluster],
         punctuation_atoms: &[PunctuationAtom],
         spacing_plan: &PunctuationSpacingCompressionResult,
-    ) -> (
-        Arc<HashMap<i32, PunctuationClusterGeometry>>,
-        HashMap<i32, GlueBudget>,
-    ) {
+    ) -> PunctuationBaseState {
         let geometries = build_geometries(natural_clusters, punctuation_atoms);
         let initial_budgets: HashMap<i32, GlueBudget> = geometries
             .iter()
@@ -139,7 +142,7 @@ impl PunctuationGeometryLedger {
             &geometries,
             &spacing_plan.adjustments,
         );
-        (Arc::new(geometries), budgets)
+        (Arc::new(geometries), Arc::new(budgets))
     }
 
     fn from_shared(
@@ -165,7 +168,7 @@ impl PunctuationGeometryLedger {
         Self {
             natural_clusters,
             geometries: Arc::new(geometries),
-            budgets,
+            budgets: Arc::new(budgets),
             justification_delta_by_cluster: HashMap::new(),
             raw_edge_trim_by_cluster: HashMap::new(),
             ruby_spread_by_cluster: HashMap::new(),
@@ -187,29 +190,36 @@ impl PunctuationGeometryLedger {
         }
     }
     pub fn resolve_clusters(&self) -> Vec<Cluster> {
+        let mut out = Vec::new();
+        self.resolve_clusters_into(&mut out);
+        out
+    }
+
+    /// 将基础 cluster 解析结果写入可复用缓冲区，保留容量并清空旧内容。
+    pub(crate) fn resolve_clusters_into(&self, out: &mut Vec<Cluster>) {
+        out.clear();
+        if out.capacity() < self.natural_clusters.len() {
+            out.reserve_exact(self.natural_clusters.len() - out.len());
+        }
         let has_geometries = !self.geometries.is_empty();
-        self.natural_clusters
-            .iter()
-            .enumerate()
-            .map(|(i, c)| {
-                let resolved = self.resolved_advance(i as i32, c);
-                let shift = if has_geometries {
-                    self.geometries
-                        .get(&(i as i32))
-                        .map_or(0., |g| g.glyph_inline_shift)
-                } else {
-                    0.
-                };
-                if resolved == c.advance && shift == 0. {
-                    c.clone()
-                } else {
-                    let mut out = c.clone();
-                    out.advance = resolved;
-                    out.glyph_inline_shift += shift;
-                    out
-                }
-            })
-            .collect()
+        for (i, c) in self.natural_clusters.iter().enumerate() {
+            let resolved = self.resolved_advance(i as i32, c);
+            let shift = if has_geometries {
+                self.geometries
+                    .get(&(i as i32))
+                    .map_or(0., |g| g.glyph_inline_shift)
+            } else {
+                0.
+            };
+            if resolved == c.advance && shift == 0. {
+                out.push(c.clone());
+            } else {
+                let mut cluster = c.clone();
+                cluster.advance = resolved;
+                cluster.glyph_inline_shift += shift;
+                out.push(cluster);
+            }
+        }
     }
     pub fn with_inline_box_advances(&self, advance: &HashMap<i32, f32>) -> Self {
         if advance.is_empty() {
@@ -234,9 +244,23 @@ impl PunctuationGeometryLedger {
         if consumption.is_empty() {
             return;
         }
+        let mut changed = false;
         for (i, &amount) in consumption {
             if amount > 0.
-                && let Some(b) = self.budgets.get_mut(i)
+                && let Some(b) = self.budgets.get(i)
+                && (b.trailing_consumed + amount).min(b.trailing_natural) != b.trailing_consumed
+            {
+                changed = true;
+                break;
+            }
+        }
+        if !changed {
+            return;
+        }
+        let budgets = Arc::make_mut(&mut self.budgets);
+        for (i, &amount) in consumption {
+            if amount > 0.
+                && let Some(b) = budgets.get_mut(i)
             {
                 b.trailing_consumed = (b.trailing_consumed + amount).min(b.trailing_natural);
             }
@@ -251,9 +275,23 @@ impl PunctuationGeometryLedger {
         if consumption.is_empty() {
             return;
         }
+        let mut changed = false;
         for (i, &amount) in consumption {
             if amount > 0.
-                && let Some(b) = self.budgets.get_mut(i)
+                && let Some(b) = self.budgets.get(i)
+                && (b.leading_consumed + amount).min(b.leading_natural) != b.leading_consumed
+            {
+                changed = true;
+                break;
+            }
+        }
+        if !changed {
+            return;
+        }
+        let budgets = Arc::make_mut(&mut self.budgets);
+        for (i, &amount) in consumption {
+            if amount > 0.
+                && let Some(b) = budgets.get_mut(i)
             {
                 b.leading_consumed = (b.leading_consumed + amount).min(b.leading_natural);
             }
@@ -328,14 +366,25 @@ impl PunctuationGeometryLedger {
         atoms: &[PunctuationAtom],
         em: f32,
     ) -> AttachedInlinePunctuationBoundaryResult {
+        self.clone()
+            .into_attached_inline_punctuation_boundaries(attachments, atoms, em)
+    }
+
+    /// 消耗当前几何表并解析 attached inline 标点边界，避免无 attached 场景下克隆整张预算表。
+    pub(crate) fn into_attached_inline_punctuation_boundaries(
+        mut self,
+        attachments: &[InlineAttachment],
+        atoms: &[PunctuationAtom],
+        em: f32,
+    ) -> AttachedInlinePunctuationBoundaryResult {
         if self.budgets.is_empty() || !attachments.contains(&InlineAttachment::Previous) {
             return AttachedInlinePunctuationBoundaryResult {
-                geometry: self.clone(),
+                geometry: self,
                 trailing_glue_by_cluster: HashMap::new(),
                 decisions: Vec::new(),
             };
         }
-        let mut budgets = self.budgets.clone();
+        let mut budgets = (*self.budgets).clone();
         let mut glue = HashMap::new();
         let mut decisions = Vec::new();
         for b in resolve_attached_inline_virtual_boundaries(
@@ -422,20 +471,18 @@ impl PunctuationGeometryLedger {
                 });
             }
         }
-        let mut geometry = self.clone();
-        geometry.budgets = budgets;
+        self.budgets = Arc::new(budgets);
         for (i, a) in &glue {
-            let old = geometry
+            let old = self
                 .attached_inline_trailing_glue_by_cluster
                 .get(i)
                 .copied()
                 .unwrap_or(0.);
-            geometry
-                .attached_inline_trailing_glue_by_cluster
+            self.attached_inline_trailing_glue_by_cluster
                 .insert(*i, old.max(*a));
         }
         AttachedInlinePunctuationBoundaryResult {
-            geometry,
+            geometry: self,
             trailing_glue_by_cluster: glue,
             decisions,
         }
@@ -607,10 +654,20 @@ impl PunctuationGeometryLedger {
     /// 与 `to_decision_info()` 各自独立：后者带 `source_text`、`display_text`、
     /// `glyph_placement_reason`、`reason` 等诊断字段，这里只保留几何数值。
     pub fn to_resolved_geometry(&self) -> Vec<ResolvedClusterGeometry> {
+        let mut out = Vec::new();
+        self.to_resolved_geometry_into(&mut out);
+        out
+    }
+
+    /// 将运行时 cluster 几何写入可复用缓冲区；无几何时清空并返回。
+    pub(crate) fn to_resolved_geometry_into(&self, out: &mut Vec<ResolvedClusterGeometry>) {
+        out.clear();
         if self.geometries.is_empty() {
-            return Vec::new();
+            return;
         }
-        let mut out = Vec::with_capacity(self.geometries.len());
+        if out.capacity() < self.geometries.len() {
+            out.reserve_exact(self.geometries.len() - out.len());
+        }
         for (index, cluster) in self.natural_clusters.iter().enumerate() {
             let i = index as i32;
             let Some(g) = self.geometries.get(&i) else {
@@ -635,15 +692,14 @@ impl PunctuationGeometryLedger {
                 resolved_advance: self.resolved_advance(i, cluster),
             });
         }
-        out
     }
     fn consume_spacing(mut self, plan: &PunctuationSpacingCompressionResult) -> Self {
-        self.budgets = consume_by_range(
+        self.budgets = Arc::new(consume_by_range(
             &self.budgets,
             &self.natural_clusters,
             &self.geometries,
             &plan.adjustments,
-        );
+        ));
         self
     }
     fn resolved_advance(&self, i: i32, c: &Cluster) -> f32 {
@@ -913,7 +969,7 @@ mod tests {
             &atoms,
             &PunctuationSpacingCompressionResult::new(Vec::new()),
         );
-        ledger.budgets.clear();
+        Arc::make_mut(&mut ledger.budgets).clear();
         assert_eq!(8.0, ledger.resolve_clusters()[0].advance);
 
         let decorated = ledger

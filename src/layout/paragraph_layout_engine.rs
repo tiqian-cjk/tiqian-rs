@@ -13,10 +13,13 @@ use super::super::linebreak::hyphenation::Hyphenator;
 use super::super::shaping::font_backend::FontBackend;
 use super::default_hyphenator::default_hyphenator;
 use super::justifier::Justifier;
+use super::layout_assembly_stage::LayoutReuse;
 use super::line_adjustment_stage::{
-    LineAdjustmentRequest, LineAdjustmentStageOutcome, finish_paragraph_layout,
+    LayoutScratch, LineAdjustmentRequest, finish_paragraph_layout_with_scratch,
 };
-use super::line_break_planning_stage::{LineBreakPlanningRequest, plan_paragraph_lines};
+use super::line_break_planning_stage::{
+    LineBreakPlanningRequest, LinePlanningScratch, plan_paragraph_lines_with_scratch,
+};
 use super::line_breaker::{GreedyLineBreaker, LineBreaker};
 use super::progressive_break_decisions::ProgressiveBreakTier;
 use super::punctuation_model::{PunctuationAtomBuilder, PunctuationSpacingCompressor};
@@ -38,6 +41,8 @@ pub struct ParagraphLayoutEngine {
     justifier: Justifier,
     hyphenator: &'static dyn Hyphenator,
     annotation_cache: Box<dyn WidthIndependentAnnotationCache>,
+    planning_scratch: LinePlanningScratch,
+    layout_scratch: LayoutScratch,
 }
 
 pub struct ParagraphLayoutEngineBuilder {
@@ -98,13 +103,22 @@ impl ParagraphLayoutEngineBuilder {
             justifier: Justifier::default(),
             hyphenator: self.hyphenator,
             annotation_cache: self.annotation_cache,
+            planning_scratch: LinePlanningScratch::default(),
+            layout_scratch: LayoutScratch::default(),
         }
     }
 }
 
 impl ParagraphLayoutEngine {
     pub fn layout(&mut self, input: LayoutInput) -> LayoutResult {
-        self.layout_with_rejected_technical_tiers(input, HashMap::new())
+        let mut reuse = LayoutReuse::default();
+        self.layout_with_rejected_technical_tiers(input, HashMap::new(), &mut reuse)
+    }
+
+    /// 使用调用方持有的结果容器复用输出缓冲；旧内容会被清空并覆盖。
+    pub fn layout_into(&mut self, input: LayoutInput, result: &mut LayoutResult) {
+        let mut reuse = LayoutReuse::from_result(result);
+        *result = self.layout_with_rejected_technical_tiers(input, HashMap::new(), &mut reuse);
     }
 
     // 用于递归重试。
@@ -112,6 +126,7 @@ impl ParagraphLayoutEngine {
         &mut self,
         input: LayoutInput,
         rejected_technical_tiers_by_span: HashMap<TextRange, HashSet<ProgressiveBreakTier>>,
+        reuse: &mut LayoutReuse,
     ) -> LayoutResult {
         let cache_key =
             to_width_independent_annotation_key(&input, rejected_technical_tiers_by_span.clone());
@@ -128,8 +143,9 @@ impl ParagraphLayoutEngine {
             self.annotation_cache.put(cache_key, annotation.clone());
             annotation
         });
+        let mut cluster_buffer = core::mem::take(&mut reuse.clusters);
         let prep = build_layout_prep(
-            &input,
+            input,
             annotation.as_ref(),
             &rejected_technical_tiers_by_span,
             self.font_backend.as_ref(),
@@ -137,25 +153,33 @@ impl ParagraphLayoutEngine {
             &self.punctuation_atom_builder,
             &self.punctuation_spacing_compressor,
             true,
+            &mut cluster_buffer,
         );
-        let plan = plan_paragraph_lines(LineBreakPlanningRequest::new(
-            &prep,
-            self.font_backend.as_ref(),
-            self.font_metrics_normalizer.as_ref(),
-            &self.justifier,
-            self.line_breaker.as_ref(),
-        ));
-        match finish_paragraph_layout(LineAdjustmentRequest {
-            prep,
-            plan: &plan,
-            justifier: &self.justifier,
-            line_breaker_strategy_name: self.line_breaker.strategy_name(),
-            font_backend: self.font_backend.as_ref(),
-        }) {
-            LineAdjustmentStageOutcome::Finished(result) => *result,
-            LineAdjustmentStageOutcome::Retry {
-                rejected_technical_tiers_by_span,
-            } => self.layout_with_rejected_technical_tiers(input, rejected_technical_tiers_by_span),
+        let plan = plan_paragraph_lines_with_scratch(
+            LineBreakPlanningRequest::new(
+                &prep,
+                self.font_backend.as_ref(),
+                self.font_metrics_normalizer.as_ref(),
+                &self.justifier,
+                self.line_breaker.as_ref(),
+            ),
+            &mut self.planning_scratch,
+        );
+        match finish_paragraph_layout_with_scratch(
+            LineAdjustmentRequest {
+                prep,
+                plan: &plan,
+                justifier: &self.justifier,
+                line_breaker_strategy_name: self.line_breaker.strategy_name(),
+                font_backend: self.font_backend.as_ref(),
+            },
+            &mut self.layout_scratch,
+            reuse,
+        ) {
+            Ok(result) => result,
+            Err(retry) => {
+                self.layout_with_rejected_technical_tiers(retry.input, retry.rejected, reuse)
+            }
         }
     }
 }

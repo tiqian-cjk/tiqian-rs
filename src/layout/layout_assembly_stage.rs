@@ -12,12 +12,11 @@ use super::super::core::int_range::IntRange;
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::LayoutDebugInfo;
 use super::super::core::layout_model::{
-    AnnotationGeometry, Cluster, ClusterGeometryDecisionInfo, DecorationGeometry,
-    EmphasisDotGeometry, InlineObjectGeometry, LayoutOutput, LayoutResult, LineBox,
-    LineEdgeTrimDecisionInfo, LineEndReason, LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry,
-    ResolvedFontMetrics, ResolvedFontRole, WhiteSpaceGeometry,
+    Cluster, ClusterGeometryDecisionInfo, EmphasisDotGeometry, GlyphRun, InlineObjectGeometry,
+    LayoutOutput, LayoutResult, LineBox, LineEdgeTrimDecisionInfo, LineEndReason,
+    LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry, ResolvedFontMetrics, ResolvedFontRole,
 };
-use super::super::core::text_model::LastLineAlignment;
+use super::super::core::text_model::{LastLineAlignment, LayoutInput};
 use super::super::shaping::font_backend::FontBackend;
 use super::annotation_geometry_stage::{
     AnnotationGeometryRequest, AnnotationGeometryStageResult,
@@ -27,10 +26,31 @@ use super::annotation_geometry_stage::{
 use super::layout_debug_assembly::{LayoutDebugStageInput, build_layout_debug_info};
 use super::line_break_planning_stage::{LineBreakPlanningStageResult, ParagraphLayoutPrep};
 use super::line_geometry_stage::{
-    build_glyph_runs, build_line_boxes_with_trimmed_advances, resolve_line_vertical_geometry,
+    build_glyph_runs_into, build_line_boxes_with_trimmed_advances_into,
+    resolve_line_vertical_geometry,
 };
 use super::line_optimization::LineSolution;
 use super::white_space::LineWhiteSpaceAction;
+
+/// 跨 `layout_into` 调用复用的结果容器。
+#[derive(Default)]
+pub(crate) struct LayoutReuse {
+    pub(crate) clusters: Vec<Cluster>,
+    pub(crate) glyph_runs: Vec<GlyphRun>,
+    pub(crate) lines: Vec<LineBox>,
+    pub(crate) layout: LayoutOutput,
+}
+
+impl LayoutReuse {
+    pub(crate) fn from_result(result: &mut LayoutResult) -> Self {
+        Self {
+            clusters: core::mem::take(&mut result.clusters),
+            glyph_runs: core::mem::take(&mut result.glyph_runs),
+            lines: core::mem::take(&mut result.lines),
+            layout: core::mem::take(&mut result.layout),
+        }
+    }
+}
 
 /// 行调整阶段交给装配阶段的全部产出。
 pub struct LayoutAssemblyInput {
@@ -62,10 +82,46 @@ pub struct LayoutAssemblyRequest<'a> {
     pub debug_stage: LayoutDebugStageInput<'a>,
 }
 
+pub(crate) struct AssembledParagraph {
+    size: Size,
+    final_clusters: Vec<Cluster>,
+    glyph_runs: Vec<GlyphRun>,
+    lines: Vec<LineBox>,
+    layout: LayoutOutput,
+    pub(crate) trimmed_advances: Vec<f32>,
+    pub(crate) justify_delta_by_cluster: HashMap<i32, f32>,
+    #[cfg(feature = "debug-info")]
+    debug: LayoutDebugInfo,
+}
+
 /// 装配段落结果。
 ///
 /// `debug-info` 关闭时 `debug` 字段不存在，装配过程也不会触碰诊断数据。
 pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutResult {
+    let prep = request.prep;
+    assemble_paragraph_parts(request, &mut LayoutReuse::default()).into_result(prep.input.clone())
+}
+
+impl AssembledParagraph {
+    pub(crate) fn into_result(self, input: LayoutInput) -> LayoutResult {
+        build_layout_result(
+            input,
+            self.size,
+            self.final_clusters,
+            self.glyph_runs,
+            self.lines,
+            self.layout,
+            #[cfg(feature = "debug-info")]
+            self.debug,
+        )
+    }
+}
+
+/// 返回独立的结果字段，借用结束后引擎可直接移入原输入。
+pub(crate) fn assemble_paragraph_parts(
+    request: LayoutAssemblyRequest<'_>,
+    reuse: &mut LayoutReuse,
+) -> AssembledParagraph {
     let LayoutAssemblyRequest {
         prep,
         plan,
@@ -76,6 +132,7 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         #[cfg(feature = "debug-info")]
         debug_stage,
     } = request;
+    let input_ref = &prep.input;
     let LayoutAssemblyInput {
         trimmed_advances,
         final_clusters,
@@ -84,15 +141,17 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         resolved_clusters,
         geometry_decisions,
     } = input;
-    let glyph_runs = build_glyph_runs(
+    let mut glyph_runs = core::mem::take(&mut reuse.glyph_runs);
+    build_glyph_runs_into(
         &final_clusters,
         &prep.open_type_features_by_cluster_range,
         &prep.shaped_glyphs_by_cluster_range,
         &prep.atom_class_by_range,
         &prep.font_resolutions,
+        &mut glyph_runs,
     );
     let vertical_geometry = resolve_line_vertical_geometry(
-        &prep.input,
+        input_ref,
         prep.font_size,
         &prep.pinyin_spans,
         &prep.natural_clusters,
@@ -106,8 +165,8 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         plan.base_ascent,
         plan.base_descent,
     );
-    let line_boxes = build_line_boxes_with_trimmed_advances(
-        &prep.input,
+    let line_boxes = build_line_boxes_with_trimmed_advances_into(
+        input_ref,
         line_solution,
         &trimmed_advances,
         &final_clusters,
@@ -120,9 +179,11 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         &vertical_geometry.line_bottom,
         &|index| line_hyphen_advance_at(index as usize),
         &prep.hyphen_glyphs,
+        &mut reuse.lines,
+        !cfg!(feature = "debug-info"),
     );
     let annotation_request = AnnotationGeometryRequest {
-        input: &prep.input,
+        input: input_ref,
         font_size: prep.font_size,
         inline_object_by_cluster_index: &prep.inline_object_by_cluster_index,
         line_solution,
@@ -168,7 +229,7 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
             }
         });
     let size = Size {
-        width: widest_line.min(prep.input.constraints.max_width()),
+        width: widest_line.min(input_ref.constraints.max_width()),
         height: total_height,
     };
     let mut layout = build_layout_output(
@@ -179,9 +240,10 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         edge_trim_decisions,
         resolved_clusters,
         &annotation,
+        core::mem::take(&mut reuse.layout),
     );
     if prep.text.is_empty() {
-        layout.empty_line = Some(build_empty_paragraph_line(prep, plan));
+        layout.empty_line = Some(build_empty_paragraph_line(prep, plan, input_ref));
     }
     #[cfg(feature = "debug-info")]
     let debug = build_paragraph_debug(
@@ -196,16 +258,17 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
         &layout.line_edge_trims,
     );
     let lines = line_boxes.visible_lines;
-    build_layout_result(
-        prep.input.clone(),
+    AssembledParagraph {
         size,
         final_clusters,
         glyph_runs,
         lines,
         layout,
+        trimmed_advances,
+        justify_delta_by_cluster,
         #[cfg(feature = "debug-info")]
         debug,
-    )
+    }
 }
 
 /// 构造函数式空段落的行盒几何，不进入 `LayoutResult.lines`。
@@ -215,10 +278,11 @@ pub fn assemble_paragraph_layout(request: LayoutAssemblyRequest<'_>) -> LayoutRe
 fn build_empty_paragraph_line(
     prep: &ParagraphLayoutPrep,
     plan: &LineBreakPlanningStageResult,
+    input_ref: &LayoutInput,
 ) -> LineBox {
     let base_indent = plan.first_line_indent;
     let limit = prep.measure - base_indent;
-    let alignment_inset = match prep.input.paragraph_style.last_line_alignment {
+    let alignment_inset = match input_ref.paragraph_style.last_line_alignment {
         LastLineAlignment::Start => 0.0,
         LastLineAlignment::Center => (limit / 2.0).max(0.0),
         LastLineAlignment::End => limit.max(0.0),
@@ -241,6 +305,7 @@ fn build_empty_paragraph_line(
 /// 装配运行时数据。
 ///
 /// 每个分组都从上游决策直接产出，不从诊断记录复制。
+#[allow(clippy::too_many_arguments)]
 fn build_layout_output(
     prep: &ParagraphLayoutPrep,
     plan: &LineBreakPlanningStageResult,
@@ -249,8 +314,23 @@ fn build_layout_output(
     edge_trim_decisions: Vec<LineEdgeTrimDecisionInfo>,
     resolved_clusters: Vec<ResolvedClusterGeometry>,
     annotation: &AnnotationGeometryStageResult,
+    output: LayoutOutput,
 ) -> LayoutOutput {
-    let mut font_roles = Vec::with_capacity(prep.font_resolutions.len());
+    let LayoutOutput {
+        mut font_roles,
+        mut font_metrics,
+        mut punctuation,
+        mut spacing,
+        mut annotations,
+        mut decorations,
+        mut inline_objects,
+        mut white_space,
+        ..
+    } = output;
+    font_roles.clear();
+    if font_roles.capacity() < prep.font_resolutions.len() {
+        font_roles.reserve_exact(prep.font_resolutions.len() - font_roles.len());
+    }
     prep.for_each_sorted_font_resolution(|resolution| {
         // 与诊断记录保持一致：缺少选定候选证据的 resolution 不产出记录。
         if resolution.selected_attempt().is_some() {
@@ -261,10 +341,12 @@ fn build_layout_output(
             });
         }
     });
-    LayoutOutput {
-        font_roles,
-        font_metrics: plan
-            .metric_decisions
+    font_metrics.clear();
+    if font_metrics.capacity() < plan.metric_decisions.len() {
+        font_metrics.reserve_exact(plan.metric_decisions.len() - font_metrics.len());
+    }
+    font_metrics.extend(
+        plan.metric_decisions
             .iter()
             .map(|decision| ResolvedFontMetrics {
                 range: decision.range,
@@ -275,18 +357,25 @@ fn build_layout_output(
                 baseline_class: decision.layout_metrics.baseline_class,
                 metric_box: decision.layout_metrics.metric_box,
                 source: decision.layout_metrics.source,
-            })
-            .collect(),
-        clusters: resolved_clusters,
-        punctuation: prep.punctuation_atoms.to_vec(),
-        spacing: prep.spacing_plan.adjustments.clone(),
-        line_edge_trims: edge_trim_decisions,
-        annotations: AnnotationGeometry {
-            ruby: annotation.ruby_decisions.clone(),
-            bopomofo: annotation.bopomofo_decisions.clone(),
-        },
-        decorations: DecorationGeometry {
-            emphasis_dots: annotation
+            }),
+    );
+    punctuation.clear();
+    punctuation.extend_from_slice(&prep.punctuation_atoms);
+    spacing.clear();
+    spacing.extend(prep.spacing_plan.adjustments.iter().cloned());
+    annotations.ruby.clear();
+    annotations
+        .ruby
+        .extend(annotation.ruby_decisions.iter().cloned());
+    annotations.bopomofo.clear();
+    annotations
+        .bopomofo
+        .extend(annotation.bopomofo_decisions.iter().cloned());
+    decorations.emphasis_dots.clear();
+    decorations
+        .emphasis_dots
+        .extend(
+            annotation
                 .decoration_decisions
                 .iter()
                 .map(|decision| EmphasisDotGeometry {
@@ -297,31 +386,50 @@ fn build_layout_output(
                     anchor_x: decision.anchor_x,
                     anchor_y: decision.anchor_y,
                     dot_diameter: decision.dot_diameter,
-                })
-                .collect(),
-            segments: annotation.decoration_segments.clone(),
-        },
-        inline_objects: annotation
-            .inline_object_decisions
+                }),
+        );
+    decorations.segments.clear();
+    decorations
+        .segments
+        .extend(annotation.decoration_segments.iter().cloned());
+    inline_objects.clear();
+    inline_objects.extend(annotation.inline_object_decisions.iter().map(|decision| {
+        InlineObjectGeometry {
+            range: decision.range,
+            cluster_index: decision.cluster_index,
+            line_index: decision.line_index,
+            advance: decision.advance,
+            ascent: decision.ascent,
+            descent: decision.descent,
+        }
+    }));
+    white_space.units.clear();
+    white_space.units.extend(
+        prep.natural_clusters
             .iter()
-            .map(|decision| InlineObjectGeometry {
-                range: decision.range,
-                cluster_index: decision.cluster_index,
-                line_index: decision.line_index,
-                advance: decision.advance,
-                ascent: decision.ascent,
-                descent: decision.descent,
-            })
-            .collect(),
-        white_space: WhiteSpaceGeometry {
-            units: prep
-                .natural_clusters
-                .iter()
-                .filter_map(|cluster| prep.white_space_units.get(&cluster.range).copied())
-                .collect(),
-            line_adjustments: resolve_line_white_space(&line_solution.lines, final_clusters),
-            auto_space: prep.auto_space_decisions.to_vec(),
-        },
+            .filter_map(|cluster| prep.white_space_units.get(&cluster.range).copied()),
+    );
+    white_space.line_adjustments.clear();
+    resolve_line_white_space_into(
+        &line_solution.lines,
+        final_clusters,
+        &mut white_space.line_adjustments,
+    );
+    white_space.auto_space.clear();
+    white_space
+        .auto_space
+        .extend_from_slice(&prep.auto_space_decisions);
+    LayoutOutput {
+        font_roles,
+        font_metrics,
+        clusters: resolved_clusters,
+        punctuation,
+        spacing,
+        line_edge_trims: edge_trim_decisions,
+        annotations,
+        decorations,
+        inline_objects,
+        white_space,
         empty_line: None,
     }
 }
@@ -332,6 +440,16 @@ pub fn resolve_line_white_space(
     final_clusters: &[Cluster],
 ) -> Vec<LineWhiteSpaceDecisionInfo> {
     let mut out = Vec::new();
+    resolve_line_white_space_into(lines, final_clusters, &mut out);
+    out
+}
+
+fn resolve_line_white_space_into(
+    lines: &[super::line_optimization::LineCandidate],
+    final_clusters: &[Cluster],
+    out: &mut Vec<LineWhiteSpaceDecisionInfo>,
+) {
+    out.clear();
     for (index, line) in lines.iter().enumerate() {
         for adjustment in &line.white_space_adjustments {
             let mut adjustment = *adjustment;
@@ -366,7 +484,6 @@ pub fn resolve_line_white_space(
             }
         }
     }
-    out
 }
 
 /// 装配诊断记录。仅在 `debug-info` 开启时编译。

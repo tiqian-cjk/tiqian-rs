@@ -311,9 +311,10 @@ impl DesktopParagraphDemo {
                             DemoMode::PlainEditor => self.plain.copy_selection_text(),
                         };
                         if let Some(text) = text
-                            && let Ok(mut clipboard) = arboard::Clipboard::new() {
-                                let _ = clipboard.set_text(text.as_str().to_owned());
-                            }
+                            && let Ok(mut clipboard) = arboard::Clipboard::new()
+                        {
+                            let _ = clipboard.set_text(text.as_str().to_owned());
+                        }
                         return;
                     }
                     "x" => {
@@ -500,9 +501,10 @@ impl DesktopParagraphDemo {
                 _ => {}
             }
             if let Some(text) = event.text
-                && !text.is_empty() {
-                    self.dispatch_command(window, RichEditorCommand::InsertText(text.to_string()));
-                }
+                && !text.is_empty()
+            {
+                self.dispatch_command(window, RichEditorCommand::InsertText(text.to_string()));
+            }
         }
     }
 
@@ -733,7 +735,7 @@ impl DesktopParagraphDemo {
         let padding_i = metrics.padding as i32;
         let renderer = DemoRenderer::new(&self.catalog, scale);
         self.scene.reset();
-        
+
         let ime_area: Option<Rect> = match self.mode {
             DemoMode::RichDocument => {
                 self.rich
@@ -820,8 +822,7 @@ impl DesktopParagraphDemo {
                         AlphaColor::<Srgb>::from_rgba8(17, 24, 39, 255),
                     );
                 }
-                self
-                    .rich
+                self.rich
                     .active_ime_cursor_area()
                     .map(|rect| page_rect_to_window(rect, padding_i, self.scroll_y))
             }

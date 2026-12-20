@@ -18,15 +18,13 @@ pub enum SelectionGranularity {
     Line,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 enum AnchorBase {
     #[default]
     Cluster,
     Word(Cursor, Cursor),
     Line(Cursor, Cursor),
 }
-
 
 /// 布局文本中的选区状态。
 #[derive(Clone, Copy, Debug, Default)]

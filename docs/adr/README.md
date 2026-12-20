@@ -25,3 +25,4 @@ Alternatives considered 和 Verification 说明当时的取舍与验证证据；
 - [R0014 PlainEditor 与 IME 组合输入](R0014-plain-editor-and-ime.md)
 - [R0015 选区刷新与可编辑富文本 Demo 模型](R0015-selection-refresh-and-rich-demo-model.md)
 - [R0016 空输入段落的行盒几何](R0016-empty-paragraph-geometry.md)
+- [R0017 可复用的布局结果容器](R0017-reusable-layout-result.md)

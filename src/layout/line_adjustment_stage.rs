@@ -10,11 +10,12 @@ use super::super::core::layout_model::{ContextualKinsokuDecisionInfo, Impossible
 use super::super::core::layout_model::{
     LayoutResult, LineEdgeTrimDecisionInfo, LineEdgeTrimReason, LineEdgeTrimSide, LineEndReason,
 };
+use super::super::core::text_model::LayoutInput;
 use super::super::font::font_metrics::BaselineClass;
 use super::super::shaping::font_backend::FontBackend;
-use super::justifier::{JustificationRequest, Justifier};
+use super::justifier::{JustificationPlan, JustificationRequest, Justifier};
 use super::layout_assembly_stage::{
-    LayoutAssemblyInput, LayoutAssemblyRequest, assemble_paragraph_layout,
+    LayoutAssemblyInput, LayoutAssemblyRequest, LayoutReuse, assemble_paragraph_parts,
 };
 #[cfg(feature = "debug-info")]
 use super::layout_debug_assembly::LayoutDebugStageInput;
@@ -36,6 +37,11 @@ pub enum LineAdjustmentStageOutcome {
     },
 }
 
+pub(crate) struct LayoutRetry {
+    pub(crate) input: LayoutInput,
+    pub(crate) rejected: HashMap<TextRange, HashSet<ProgressiveBreakTier>>,
+}
+
 pub struct LineAdjustmentRequest<'a> {
     pub prep: ParagraphLayoutPrep,
     pub plan: &'a LineBreakPlanningStageResult,
@@ -44,10 +50,32 @@ pub struct LineAdjustmentRequest<'a> {
     pub font_backend: &'a dyn FontBackend,
 }
 
-#[cfg_attr(feature = "debug-info", allow(unused_mut))]
-pub fn finish_paragraph_layout(
+#[derive(Default)]
+pub(crate) struct LayoutScratch {
+    pub(crate) trimmed_advances: Vec<f32>,
+    pub(crate) justify_delta_by_cluster: HashMap<i32, f32>,
+    pub(crate) justification_plans: Vec<Option<JustificationPlan>>,
+    pub(crate) auto_space_raw_trims: HashMap<i32, f32>,
+}
+
+pub fn finish_paragraph_layout(request: LineAdjustmentRequest<'_>) -> LineAdjustmentStageOutcome {
+    match finish_paragraph_layout_with_scratch(
+        request,
+        &mut LayoutScratch::default(),
+        &mut LayoutReuse::default(),
+    ) {
+        Ok(result) => LineAdjustmentStageOutcome::Finished(Box::new(result)),
+        Err(retry) => LineAdjustmentStageOutcome::Retry {
+            rejected_technical_tiers_by_span: retry.rejected,
+        },
+    }
+}
+
+pub(crate) fn finish_paragraph_layout_with_scratch(
     mut request: LineAdjustmentRequest<'_>,
-) -> LineAdjustmentStageOutcome {
+    scratch: &mut LayoutScratch,
+    reuse: &mut LayoutReuse,
+) -> Result<LayoutResult, Box<LayoutRetry>> {
     let plan = request.plan;
     let line_solution = &plan.line_solution;
     #[cfg(feature = "debug-info")]
@@ -257,20 +285,23 @@ pub fn finish_paragraph_layout(
         }
     }
 
-    let mut geometry = prep.base_geometry.clone();
-    geometry.consume_trailing_in_place(&push_in_trailing);
-    geometry.consume_leading_in_place(&push_in_leading);
-    let mut edge_trim_decisions = geometry.consume_line_edge_glue_in_place(
-        &line_solution.lines,
-        prep.adjustment_style.line_end_punctuation == LineEndPunctuationStyle::ForceHalfWidth,
-    );
-    let (auto_space_edge_trims, auto_space_edge_decisions) =
-        resolve_auto_space_edge_trims(prep, plan, &push_in_raw_trims);
-    let mut raw_trims = auto_space_edge_trims;
+    let force_line_end_half_width =
+        prep.adjustment_style.line_end_punctuation == LineEndPunctuationStyle::ForceHalfWidth;
+    let mut raw_trims = core::mem::take(&mut scratch.auto_space_raw_trims);
+    raw_trims.clear();
+    let auto_space_edge_decisions =
+        resolve_auto_space_edge_trims(prep, plan, &push_in_raw_trims, &mut raw_trims);
     for (index, amount) in push_in_raw_trims {
         add_amount(&mut raw_trims, index, amount);
     }
+    let geometry = &mut request.prep.base_geometry;
+    geometry.consume_trailing_in_place(&push_in_trailing);
+    geometry.consume_leading_in_place(&push_in_leading);
+    let mut edge_trim_decisions =
+        geometry.consume_line_edge_glue_in_place(&line_solution.lines, force_line_end_half_width);
     geometry.apply_raw_edge_trims(&raw_trims);
+    raw_trims.clear();
+    scratch.auto_space_raw_trims = raw_trims;
     // 关闭 debug-info 时后续不再读取 `prep.clusters`，直接复用其缓冲区并原地更新 advance。
     #[cfg(not(feature = "debug-info"))]
     let mut trimmed_clusters =
@@ -302,146 +333,151 @@ pub fn finish_paragraph_layout(
     }
     edge_trim_decisions.extend(auto_space_edge_decisions);
 
-    let mut justification_plans: Vec<_> = line_solution
-        .lines
-        .iter()
-        .enumerate()
-        .map(|(line_index, line)| {
-            if line_index == line_solution.lines.len() - 1
-                || line.cluster_range.is_empty()
-                || line.end_reason != LineEndReason::AutoWrap
-            {
-                return None;
-            }
-            let selected_technical_break = plan
-                .progressive_break_opportunities
-                .get(&(line.cluster_range.last() + 1));
-            let preferred_tracking_span = selected_technical_break
-                .filter(|break_opportunity| {
-                    break_opportunity.tier == ProgressiveBreakTier::Emergency
-                })
-                .map(|break_opportunity| break_opportunity.span_range);
-            let preferred_emergency_tracking_boundaries =
-                preferred_tracking_span.map_or_else(HashMap::new, |span| {
-                    plan.emergency_tracking_boundary_after_clusters
-                        .iter()
-                        .filter_map(|(left, reason)| {
-                            let right = left + 1;
-                            (prep.natural_clusters[*left as usize].range.start() >= span.start()
-                                && prep.natural_clusters[right as usize].range.end() <= span.end())
-                            .then_some((*left, *reason))
-                        })
-                        .collect()
-                });
-            let range = line
-                .measurement
-                .as_ref()
-                .map_or(line.in_measure_cluster_range(), |measurement| {
-                    measurement.alignment_range(line.in_measure_cluster_range())
-                });
-            let justification = JustificationRequest {
-                adjusted_clusters: &trimmed_clusters,
-                cluster_roles: &prep.cluster_roles,
-                east_asian_spacing_edges: &prep.east_asian_spacing_edges,
-                line_cluster_range: range,
-                max_width: (if line.cluster_range.first() == 0 {
-                    prep.measure - plan.first_line_indent
-                } else {
-                    prep.measure - plan.block_indent
-                }) - line_hyphen_advance_at(line_index),
-                font_size: prep.font_size,
-                skip: false,
-                #[cfg(feature = "debug-info")]
-                skip_reason: None,
-                allow_sino_western_gap_stretch: prep
-                    .adjustment_style
-                    .allow_sino_western_gap_adjustment,
-                cjk_latin_space_base_em: prep.clreq_profile.auto_space.gap_em,
-                cjk_latin_space_max_em: prep.clreq_profile.auto_space.stretch_max_em,
-                no_stretch_boundary_clusters: &plan.no_stretch_boundary_clusters,
-                no_stretch_boundary_after_clusters: &plan.no_stretch_boundary_after_clusters,
-                western_bracket_cjk_inter_char_boundary_after_clusters: &plan
-                    .western_bracket_cjk_inter_char_boundary_after_clusters,
-                attached_inline_physical_boundary_after_clusters: &plan
-                    .attached_inline_physical_boundary_after_clusters,
-                attached_inline_virtual_boundary_after_clusters: &plan
-                    .attached_inline_virtual_boundary_after_clusters,
-                attached_inline_virtual_sino_western_boundary_after_clusters: &plan
-                    .attached_inline_virtual_sino_western_boundary_after_clusters,
-                uniform_inline_object_boundary_after_clusters: &prep
-                    .uniform_inline_object_boundary_after_clusters,
-                preferred_inline_object_boundary_after_clusters: &prep
-                    .preferred_inline_object_boundary_after_clusters,
-                technical_boundary_after_clusters: &plan.technical_boundary_after_clusters,
-                emergency_tracking_boundary_after_clusters: &plan
-                    .emergency_tracking_boundary_after_clusters,
-                preferred_emergency_tracking_boundary_after_clusters:
-                    &preferred_emergency_tracking_boundaries,
-            };
-            let mut result = request.justifier.justify(justification.clone());
-            if let Some(measurement) = &line.measurement
-                && measurement.has_tabs(line.cluster_range)
-                && !result.allocations.is_empty()
-            {
-                // Tab 会吸收其前方拉伸；只在含 Tab 的最终行上求解预算，不改机会或容量。
-                let target = justification.max_width;
-                let original_deficit = result.deficit_before;
-                let stages = request.justifier.prepare_stages(justification.clone());
-                let mut low = 0.0;
-                let mut high =
-                    original_deficit + measurement.justification_tab_budget(line.cluster_range);
-                let mut best_budget = 0.0;
-                let mut deltas = vec![0.0; (range.last() - range.first() + 1).max(0) as usize];
-                let mut final_width = |budget| {
-                    stages.fill_deltas(budget, &mut deltas);
-                    measurement.justified_width(range, &trimmed_clusters, &deltas)
+    let mut justification_plans = core::mem::take(&mut scratch.justification_plans);
+    justification_plans.clear();
+    justification_plans.extend(
+        line_solution
+            .lines
+            .iter()
+            .enumerate()
+            .map(|(line_index, line)| {
+                if line_index == line_solution.lines.len() - 1
+                    || line.cluster_range.is_empty()
+                    || line.end_reason != LineEndReason::AutoWrap
+                {
+                    return None;
+                }
+                let selected_technical_break = plan
+                    .progressive_break_opportunities
+                    .get(&(line.cluster_range.last() + 1));
+                let preferred_tracking_span = selected_technical_break
+                    .filter(|break_opportunity| {
+                        break_opportunity.tier == ProgressiveBreakTier::Emergency
+                    })
+                    .map(|break_opportunity| break_opportunity.span_range);
+                let preferred_emergency_tracking_boundaries =
+                    preferred_tracking_span.map_or_else(HashMap::new, |span| {
+                        plan.emergency_tracking_boundary_after_clusters
+                            .iter()
+                            .filter_map(|(left, reason)| {
+                                let right = left + 1;
+                                (prep.natural_clusters[*left as usize].range.start()
+                                    >= span.start()
+                                    && prep.natural_clusters[right as usize].range.end()
+                                        <= span.end())
+                                .then_some((*left, *reason))
+                            })
+                            .collect()
+                    });
+                let range = line
+                    .measurement
+                    .as_ref()
+                    .map_or(line.in_measure_cluster_range(), |measurement| {
+                        measurement.alignment_range(line.in_measure_cluster_range())
+                    });
+                let justification = JustificationRequest {
+                    adjusted_clusters: &trimmed_clusters,
+                    cluster_roles: &prep.cluster_roles,
+                    east_asian_spacing_edges: &prep.east_asian_spacing_edges,
+                    line_cluster_range: range,
+                    max_width: (if line.cluster_range.first() == 0 {
+                        prep.measure - plan.first_line_indent
+                    } else {
+                        prep.measure - plan.block_indent
+                    }) - line_hyphen_advance_at(line_index),
+                    font_size: prep.font_size,
+                    skip: false,
+                    #[cfg(feature = "debug-info")]
+                    skip_reason: None,
+                    allow_sino_western_gap_stretch: prep
+                        .adjustment_style
+                        .allow_sino_western_gap_adjustment,
+                    cjk_latin_space_base_em: prep.clreq_profile.auto_space.gap_em,
+                    cjk_latin_space_max_em: prep.clreq_profile.auto_space.stretch_max_em,
+                    no_stretch_boundary_clusters: &plan.no_stretch_boundary_clusters,
+                    no_stretch_boundary_after_clusters: &plan.no_stretch_boundary_after_clusters,
+                    western_bracket_cjk_inter_char_boundary_after_clusters: &plan
+                        .western_bracket_cjk_inter_char_boundary_after_clusters,
+                    attached_inline_physical_boundary_after_clusters: &plan
+                        .attached_inline_physical_boundary_after_clusters,
+                    attached_inline_virtual_boundary_after_clusters: &plan
+                        .attached_inline_virtual_boundary_after_clusters,
+                    attached_inline_virtual_sino_western_boundary_after_clusters: &plan
+                        .attached_inline_virtual_sino_western_boundary_after_clusters,
+                    uniform_inline_object_boundary_after_clusters: &prep
+                        .uniform_inline_object_boundary_after_clusters,
+                    preferred_inline_object_boundary_after_clusters: &prep
+                        .preferred_inline_object_boundary_after_clusters,
+                    technical_boundary_after_clusters: &plan.technical_boundary_after_clusters,
+                    emergency_tracking_boundary_after_clusters: &plan
+                        .emergency_tracking_boundary_after_clusters,
+                    preferred_emergency_tracking_boundary_after_clusters:
+                        &preferred_emergency_tracking_boundaries,
                 };
-                let mut best_width = final_width(low);
-                let upper_width = final_width(high);
-                if upper_width <= target {
-                    best_width = upper_width;
-                    low = high;
-                    best_budget = low;
-                } else {
-                    // 固定次数限制浮点求解成本；无 Tab 的常见路径不进入此循环。
+                let mut result = request.justifier.justify(justification.clone());
+                if let Some(measurement) = &line.measurement
+                    && measurement.has_tabs(line.cluster_range)
+                    && !result.allocations.is_empty()
+                {
+                    // Tab 会吸收其前方拉伸；只在含 Tab 的最终行上求解预算，不改机会或容量。
+                    let target = justification.max_width;
+                    let original_deficit = result.deficit_before;
+                    let stages = request.justifier.prepare_stages(justification.clone());
+                    let mut low = 0.0;
+                    let mut high =
+                        original_deficit + measurement.justification_tab_budget(line.cluster_range);
+                    let mut best_budget = 0.0;
+                    let mut deltas = vec![0.0; (range.last() - range.first() + 1).max(0) as usize];
+                    let mut final_width = |budget| {
+                        stages.fill_deltas(budget, &mut deltas);
+                        measurement.justified_width(range, &trimmed_clusters, &deltas)
+                    };
+                    let mut best_width = final_width(low);
+                    let upper_width = final_width(high);
+                    if upper_width <= target {
+                        best_width = upper_width;
+                        low = high;
+                        best_budget = low;
+                    } else {
+                        // 固定次数限制浮点求解成本；无 Tab 的常见路径不进入此循环。
+                        for _ in 0..32 {
+                            let middle = (low + high) * 0.5;
+                            if middle == low || middle == high {
+                                break;
+                            }
+                            let width = final_width(middle);
+                            if width <= target {
+                                low = middle;
+                                best_budget = middle;
+                                best_width = width;
+                            } else {
+                                high = middle;
+                            }
+                        }
+                    }
+                    // 在 Tab 吸收形成的平台上取首次达到最佳宽度的预算，避免无效耗尽容量。
+                    let mut left = 0.0;
+                    let mut right = low;
                     for _ in 0..32 {
-                        let middle = (low + high) * 0.5;
-                        if middle == low || middle == high {
+                        let middle = (left + right) * 0.5;
+                        if middle == left || middle == right {
                             break;
                         }
                         let width = final_width(middle);
-                        if width <= target {
-                            low = middle;
+                        if width >= best_width && width <= target {
+                            right = middle;
                             best_budget = middle;
-                            best_width = width;
                         } else {
-                            high = middle;
+                            left = middle;
                         }
                     }
+                    result = stages.plan(best_budget);
+                    result.deficit_before = original_deficit;
+                    result.unfilled_deficit = (target - best_width).max(0.0);
                 }
-                // 在 Tab 吸收形成的平台上取首次达到最佳宽度的预算，避免无效耗尽容量。
-                let mut left = 0.0;
-                let mut right = low;
-                for _ in 0..32 {
-                    let middle = (left + right) * 0.5;
-                    if middle == left || middle == right {
-                        break;
-                    }
-                    let width = final_width(middle);
-                    if width >= best_width && width <= target {
-                        right = middle;
-                        best_budget = middle;
-                    } else {
-                        left = middle;
-                    }
-                }
-                result = stages.plan(best_budget);
-                result.deficit_before = original_deficit;
-                result.unfilled_deficit = (target - best_width).max(0.0);
-            }
-            Some(result)
-        })
-        .collect();
+                Some(result)
+            }),
+    );
 
     let mut newly_rejected_technical_tiers: HashMap<TextRange, HashSet<ProgressiveBreakTier>> =
         HashMap::new();
@@ -487,12 +523,14 @@ pub fn finish_paragraph_layout(
         for (span, tiers) in newly_rejected_technical_tiers {
             rejected.entry(span).or_default().extend(tiers);
         }
-        return LineAdjustmentStageOutcome::Retry {
-            rejected_technical_tiers_by_span: rejected,
-        };
+        return Err(Box::new(LayoutRetry {
+            input: request.prep.input,
+            rejected,
+        }));
     }
 
-    let mut justify_delta_by_cluster = HashMap::new();
+    let mut justify_delta_by_cluster = core::mem::take(&mut scratch.justify_delta_by_cluster);
+    justify_delta_by_cluster.clear();
     for allocation in justification_plans
         .iter()
         .flatten()
@@ -504,13 +542,16 @@ pub fn finish_paragraph_layout(
             allocation.delta,
         );
     }
-    geometry.apply_justification_deltas(&justify_delta_by_cluster);
-    let final_geometry = geometry;
+    request
+        .prep
+        .base_geometry
+        .apply_justification_deltas(&justify_delta_by_cluster);
+    let prep = &request.prep;
+    let final_geometry = &prep.base_geometry;
     // 仅保留裁边后的 advance 供行框计算，随后原地将 `trimmed_clusters` 升级为 `final_clusters`。
-    let trimmed_advances: Vec<f32> = trimmed_clusters
-        .iter()
-        .map(|cluster| cluster.advance)
-        .collect();
+    let mut trimmed_advances = core::mem::take(&mut scratch.trimmed_advances);
+    trimmed_advances.clear();
+    trimmed_advances.extend(trimmed_clusters.iter().map(|cluster| cluster.advance));
     let mut final_clusters = trimmed_clusters;
     for (cluster_index, cluster) in final_clusters.iter_mut().enumerate() {
         if let Some(&delta) = justify_delta_by_cluster.get(&(cluster_index as i32)) {
@@ -556,7 +597,8 @@ pub fn finish_paragraph_layout(
     } else {
         Vec::new()
     };
-    let mut resolved_clusters = final_geometry.to_resolved_geometry();
+    let mut resolved_clusters = core::mem::take(&mut reuse.layout.clusters);
+    final_geometry.to_resolved_geometry_into(&mut resolved_clusters);
     let mut geometry_cursor = 0;
     let has_decisions = !geometry_decisions.is_empty();
     let has_resolved = !resolved_clusters.is_empty();
@@ -613,76 +655,81 @@ pub fn finish_paragraph_layout(
             justification.unfilled_deficit = (target - (occupied - hanging)).max(0.0);
         }
     }
-    LineAdjustmentStageOutcome::Finished(Box::new(assemble_paragraph_layout(
-        LayoutAssemblyRequest {
-            prep,
-            plan,
+    let assembly_input = LayoutAssemblyInput {
+        trimmed_advances,
+        final_clusters,
+        justify_delta_by_cluster,
+        edge_trim_decisions,
+        resolved_clusters,
+        geometry_decisions,
+    };
+    let assembly = LayoutAssemblyRequest {
+        prep,
+        plan,
+        line_solution,
+        input: assembly_input,
+        line_hyphen_advance_at: &line_hyphen_advance_at,
+        font_backend: request.font_backend,
+        #[cfg(feature = "debug-info")]
+        debug_stage: LayoutDebugStageInput {
+            text: &prep.text,
+            font_resolutions: &prep.font_resolutions,
+            substitution_rollbacks: &prep.substitution_rollbacks,
+            punctuation_glyph_substitutor: &prep.punctuation_glyph_substitutor,
+            substitutions: &prep.substitutions,
+            shaping_decisions: prep.shaping_decisions.clone(),
+            metric_decisions: &plan.metric_decisions,
+            punctuation_atoms: &prep.punctuation_atoms,
+            geometry_decisions: Vec::new(),
+            spacing_plan: &prep.spacing_plan,
+            attached_punctuation_boundary: &prep.attached_punctuation_boundary,
+            role_override_infos: &prep.role_override_infos,
+            line_breaker_strategy_name: request.line_breaker_strategy_name,
+            laid_out_lines: &[],
             line_solution,
-            input: LayoutAssemblyInput {
-                trimmed_advances,
-                final_clusters,
-                justify_delta_by_cluster,
-                edge_trim_decisions,
-                resolved_clusters,
-                geometry_decisions,
-            },
-            line_hyphen_advance_at: &line_hyphen_advance_at,
-            font_backend: request.font_backend,
-            #[cfg(feature = "debug-info")]
-            debug_stage: LayoutDebugStageInput {
-                text: &prep.text,
-                font_resolutions: &prep.font_resolutions,
-                substitution_rollbacks: &prep.substitution_rollbacks,
-                punctuation_glyph_substitutor: &prep.punctuation_glyph_substitutor,
-                substitutions: &prep.substitutions,
-                shaping_decisions: prep.shaping_decisions.clone(),
-                metric_decisions: &plan.metric_decisions,
-                punctuation_atoms: &prep.punctuation_atoms,
-                geometry_decisions: Vec::new(),
-                spacing_plan: &prep.spacing_plan,
-                attached_punctuation_boundary: &prep.attached_punctuation_boundary,
-                role_override_infos: &prep.role_override_infos,
-                line_breaker_strategy_name: request.line_breaker_strategy_name,
-                laid_out_lines: &[],
-                line_solution,
-                clusters: &prep.clusters,
-                justification_plans: &justification_plans,
-                auto_space_decisions: &prep.auto_space_decisions,
-                edge_trim_decisions: Vec::new(),
-                decoration_decisions: Vec::new(),
-                decoration_segments: Vec::new(),
-                ruby_decisions: Vec::new(),
-                bopomofo_decisions: Vec::new(),
-                mandatory_break_decisions: &prep.mandatory_break_decisions,
-                max_lines_decision: None,
-                line_spacing_decision: plan.line_spacing_decision.clone(),
-                ruby_line_height_decision: None,
-                inline_object_line_height_decision: None,
-                kinsoku_decision: plan.kinsoku_decision.clone(),
-                contextual_kinsoku_decisions,
-                line_length_grid_decision: prep.line_length_grid_decision.clone(),
-                first_line_indent_decision: plan.first_line_indent_decision.clone(),
-                inline_box_decisions: &prep.inline_box_decisions,
-                inline_object_decisions: &[],
-                inline_object_punctuation_attachment_decisions: &prep
-                    .inline_object_punctuation_attachment_decisions,
-                zero_width_break_decisions: &prep.zero_width_break_decisions,
-                break_opportunity_decisions: &prep.break_opportunity_decisions,
-                emergency_tracking_eligibility_decisions: &prep
-                    .emergency_tracking_eligibility_decisions,
-                progressive_break_opportunities: &plan.progressive_break_opportunities,
-            },
+            clusters: &prep.clusters,
+            justification_plans: &justification_plans,
+            auto_space_decisions: &prep.auto_space_decisions,
+            edge_trim_decisions: Vec::new(),
+            decoration_decisions: Vec::new(),
+            decoration_segments: Vec::new(),
+            ruby_decisions: Vec::new(),
+            bopomofo_decisions: Vec::new(),
+            mandatory_break_decisions: &prep.mandatory_break_decisions,
+            max_lines_decision: None,
+            line_spacing_decision: plan.line_spacing_decision.clone(),
+            ruby_line_height_decision: None,
+            inline_object_line_height_decision: None,
+            kinsoku_decision: plan.kinsoku_decision.clone(),
+            contextual_kinsoku_decisions,
+            line_length_grid_decision: prep.line_length_grid_decision.clone(),
+            first_line_indent_decision: plan.first_line_indent_decision.clone(),
+            inline_box_decisions: &prep.inline_box_decisions,
+            inline_object_decisions: &[],
+            inline_object_punctuation_attachment_decisions: &prep
+                .inline_object_punctuation_attachment_decisions,
+            zero_width_break_decisions: &prep.zero_width_break_decisions,
+            break_opportunity_decisions: &prep.break_opportunity_decisions,
+            emergency_tracking_eligibility_decisions: &prep
+                .emergency_tracking_eligibility_decisions,
+            progressive_break_opportunities: &plan.progressive_break_opportunities,
         },
-    )))
+    };
+    let mut parts = assemble_paragraph_parts(assembly, reuse);
+    scratch.trimmed_advances = core::mem::take(&mut parts.trimmed_advances);
+    scratch.justify_delta_by_cluster = core::mem::take(&mut parts.justify_delta_by_cluster);
+    justification_plans.clear();
+    scratch.justification_plans = justification_plans;
+    Ok(parts.into_result(request.prep.input))
 }
 
 fn resolve_auto_space_edge_trims(
     prep: &ParagraphLayoutPrep,
     plan: &LineBreakPlanningStageResult,
     push_in_raw_trims: &HashMap<i32, f32>,
-) -> (HashMap<i32, f32>, Vec<LineEdgeTrimDecisionInfo>) {
+    trims: &mut HashMap<i32, f32>,
+) -> Vec<LineEdgeTrimDecisionInfo> {
     let auto_space_gap = prep.clreq_profile.auto_space.gap_em * prep.font_size;
-    let mut trims = HashMap::new();
     let mut decisions = Vec::new();
     for line in &plan.line_solution.lines {
         if line.cluster_range.is_empty() {
@@ -700,7 +747,7 @@ fn resolve_auto_space_edge_trims(
                 } else {
                     LineEdgeTrimSide::Trailing
                 };
-                add_amount(&mut trims, cluster_index, adjustment.occupied_advance);
+                add_amount(trims, cluster_index, adjustment.occupied_advance);
                 decisions.push(LineEdgeTrimDecisionInfo {
                     line_range: line.source_range,
                     cluster_range: prep.natural_clusters[cluster_index as usize].range,
@@ -718,7 +765,7 @@ fn resolve_auto_space_edge_trims(
             .get(&trailing_index)
             .filter(|amount| **amount > 0.0)
         {
-            add_amount(&mut trims, trailing_index, *amount);
+            add_amount(trims, trailing_index, *amount);
             decisions.push(LineEdgeTrimDecisionInfo {
                 line_range: line.source_range,
                 cluster_range: prep.natural_clusters[trailing_index as usize].range,
@@ -744,7 +791,7 @@ fn resolve_auto_space_edge_trims(
                 .min(discardable);
             let remaining = (discardable - consumed_before).max(0.0);
             if remaining > 0.0 {
-                add_amount(&mut trims, trailing_index, remaining);
+                add_amount(trims, trailing_index, remaining);
                 decisions.push(LineEdgeTrimDecisionInfo {
                     line_range: line.source_range,
                     cluster_range: prep.natural_clusters[trailing_index as usize].range,
@@ -757,7 +804,7 @@ fn resolve_auto_space_edge_trims(
             }
         }
     }
-    (trims, decisions)
+    decisions
 }
 
 fn add_amount(target: &mut HashMap<i32, f32>, index: i32, amount: f32) {

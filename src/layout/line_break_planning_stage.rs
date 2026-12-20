@@ -1,7 +1,7 @@
 // 对应 Kotlin 源文件：engine/src/commonMain/kotlin/org/tiqian/layout/LineBreakPlanningStage.kt
 
 use crate::common::{Arc, HashMap, HashSet};
-use alloc::{string::String, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 use super::super::clreq::clreq_profile::{
     AdjustmentStylePolicy, ClreqProfile, ClreqPunctuationGlyphSubstitutor, PunctuationClass,
@@ -131,6 +131,10 @@ pub struct ParagraphLayoutPrep {
 }
 
 /// 从塑造结果派生，不读取当前行宽或禁则档。
+type MetricMemo = Option<Arc<once_cell::race::OnceBox<Arc<Vec<Option<usize>>>>>>;
+type LineMeasurementCache =
+    Option<Arc<once_cell::race::OnceBox<Arc<super::line_measurement::LineMeasurement>>>>;
+
 #[derive(Clone)]
 pub struct ShapedPrep {
     pub east_asian_spacing_edges: Vec<EastAsianSpacingEdges>,
@@ -148,13 +152,18 @@ pub struct ShapedPrep {
     /// 与行宽无关的标点几何表缓存，供 `PunctuationGeometryLedger` 直接共享。
     pub(crate) punctuation_geometries: Arc<HashMap<i32, PunctuationClusterGeometry>>,
     /// 经标点压缩后的初始胶水预算缓存。
-    pub(crate) punctuation_budgets: HashMap<i32, GlueBudget>,
+    pub(crate) punctuation_budgets: Arc<HashMap<i32, GlueBudget>>,
     pub ruby_and_bopomofo_spread: HashMap<i32, f32>,
     pub natural_inline_attachments: Vec<InlineAttachment>,
     pub(crate) base_groups: [Arc<once_cell::race::OnceBox<Arc<BaseBoundaryPlan>>>; 2],
     pub(crate) boundary_memo: Option<Arc<once_cell::race::OnceBox<PlanningBoundaryData>>>,
     /// 缓存宽度无关的按簇度量决策索引映射（仅依赖自然簇与字体解析 range）。
-    pub(crate) metric_memo: Option<Arc<once_cell::race::OnceBox<Arc<Vec<Option<usize>>>>>>,
+    pub(crate) metric_memo: MetricMemo,
+    /// 缓存在无行内对象挂接时与行宽无关的 `LineMeasurement`。
+    pub(crate) line_measurement_cache: LineMeasurementCache,
+    /// 缓存在无 attached 行内标点时与行宽无关的 `ShrinkOpportunity` 列表。
+    pub(crate) shrink_opportunities_cache:
+        Option<Arc<once_cell::race::OnceBox<Vec<ShrinkOpportunity>>>>,
 }
 
 pub(crate) struct BaseBoundaryPlan {
@@ -541,7 +550,27 @@ impl<'a> LineBreakPlanningRequest<'a> {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct LinePlanningScratch {
+    hangable_clusters: HashSet<i32>,
+    extendable_hang_ranges: Vec<IntRange>,
+    forbidden_line_start_clusters: HashSet<i32>,
+    forbidden_line_end_clusters: HashSet<i32>,
+    hyphen_break_clusters: HashSet<i32>,
+    cjk_inter_char_boundaries: HashSet<i32>,
+    sino_western_boundaries: HashSet<i32>,
+    shrink_opportunities: Vec<ShrinkOpportunity>,
+}
+
 pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakPlanningStageResult {
+    let mut scratch = LinePlanningScratch::default();
+    plan_paragraph_lines_with_scratch(request, &mut scratch)
+}
+
+pub(crate) fn plan_paragraph_lines_with_scratch(
+    request: LineBreakPlanningRequest<'_>,
+    scratch: &mut LinePlanningScratch,
+) -> LineBreakPlanningStageResult {
     let prep = request.prep;
     let uncached_boundary_data;
     let boundary_data = if let Some(memo) = &prep.shaped_prep.boundary_memo {
@@ -746,12 +775,15 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         source: prep.resolved_kinsoku.source,
         adaptive_measure_cells: prep.resolved_kinsoku.adaptive_measure_cells,
     };
-    let hangable_clusters: HashSet<_> = match prep.resolved_kinsoku.hanging {
-        super::super::clreq::clreq_profile::HangingPunctuationStyle::Disabled => HashSet::new(),
-        super::super::clreq::clreq_profile::HangingPunctuationStyle::PauseStops => {
-            boundary_data.pause_stop_hangable.clone()
-        }
-    };
+    let mut resolved_hangable_clusters = core::mem::take(&mut scratch.hangable_clusters);
+    if matches!(
+        prep.resolved_kinsoku.hanging,
+        super::super::clreq::clreq_profile::HangingPunctuationStyle::PauseStops
+    ) {
+        resolved_hangable_clusters.clone_from(&boundary_data.pause_stop_hangable);
+    } else {
+        resolved_hangable_clusters.clear();
+    }
     let ascii_point_mark_kinsoku = attached_ascii_point_mark_kinsoku(
         &prep.natural_clusters,
         &prep.cluster_roles,
@@ -768,50 +800,49 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         prep.measure - block_indent,
         prep.measure - first_line_indent,
     );
-    let mut resolved_hangable_clusters = hangable_clusters;
     resolved_hangable_clusters
         .extend(&ascii_point_mark_kinsoku.impossible_measure_hang_eligible_clusters);
     resolved_hangable_clusters
         .extend(&inline_object_kinsoku.impossible_measure_hang_eligible_clusters);
     let unicode_punctuation_boundaries = &prep.base_groups.punctuation;
     let attached_inline = &boundary_data.attached;
-    let forbidden_line_start_clusters: HashSet<_> = prep
-        .natural_clusters
-        .iter()
-        .enumerate()
-        .filter_map(|(index, cluster)| {
-            let index = index as i32;
-            (boundary_data.attached_forbidden.contains(&index)
-                || prep.zero_width_break_clusters.contains(&index)
-                || (prep.cluster_roles.get(index as usize) == Some(&FontRole::CjkPunctuation)
-                    && prep.kinsoku_rule.forbidden_at_line_start(cluster))
-                || unicode_punctuation_boundaries
-                    .forbidden_line_start_clusters
-                    .contains(&index)
-                || ascii_point_mark_kinsoku
-                    .forbidden_line_start_clusters
-                    .contains(&index)
-                || inline_object_kinsoku
-                    .forbidden_line_start_clusters
-                    .contains(&index))
-            .then_some(index)
-        })
-        .collect();
-    let forbidden_line_end_clusters: HashSet<_> = prep
-        .natural_clusters
-        .iter()
-        .enumerate()
-        .filter_map(|(index, cluster)| {
-            let index = index as i32;
-            ((prep.cluster_roles.get(index as usize) == Some(&FontRole::CjkPunctuation)
-                && prep.kinsoku_rule.forbidden_at_line_end(cluster))
-                || unicode_punctuation_boundaries
-                    .forbidden_line_end_clusters
-                    .contains(&index))
-            .then_some(index)
-        })
-        .collect();
-    let hyphen_break_clusters = &boundary_data.hyphen;
+    let mut forbidden_line_start_clusters =
+        core::mem::take(&mut scratch.forbidden_line_start_clusters);
+    forbidden_line_start_clusters.clear();
+    for (index, cluster) in prep.natural_clusters.iter().enumerate() {
+        let index = index as i32;
+        if boundary_data.attached_forbidden.contains(&index)
+            || prep.zero_width_break_clusters.contains(&index)
+            || (prep.cluster_roles.get(index as usize) == Some(&FontRole::CjkPunctuation)
+                && prep.kinsoku_rule.forbidden_at_line_start(cluster))
+            || unicode_punctuation_boundaries
+                .forbidden_line_start_clusters
+                .contains(&index)
+            || ascii_point_mark_kinsoku
+                .forbidden_line_start_clusters
+                .contains(&index)
+            || inline_object_kinsoku
+                .forbidden_line_start_clusters
+                .contains(&index)
+        {
+            forbidden_line_start_clusters.insert(index);
+        }
+    }
+    let mut forbidden_line_end_clusters = core::mem::take(&mut scratch.forbidden_line_end_clusters);
+    forbidden_line_end_clusters.clear();
+    for (index, cluster) in prep.natural_clusters.iter().enumerate() {
+        let index = index as i32;
+        if (prep.cluster_roles.get(index as usize) == Some(&FontRole::CjkPunctuation)
+            && prep.kinsoku_rule.forbidden_at_line_end(cluster))
+            || unicode_punctuation_boundaries
+                .forbidden_line_end_clusters
+                .contains(&index)
+        {
+            forbidden_line_end_clusters.insert(index);
+        }
+    }
+    let mut hyphen_break_clusters = core::mem::take(&mut scratch.hyphen_break_clusters);
+    hyphen_break_clusters.clone_from(&boundary_data.hyphen);
     let technical_whitespace_capacity = request
         .justifier
         .progressive_technical_whitespace_stretch_capacity(prep.font_size);
@@ -898,79 +929,80 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     let has_inline_no_stretch = !prep
         .inline_object_attachment_no_stretch_boundaries
         .is_empty();
-    let cjk_inter_char_boundaries: HashSet<_> = if !has_inline_no_stretch
+    let mut cjk_inter_char_boundaries = core::mem::take(&mut scratch.cjk_inter_char_boundaries);
+    cjk_inter_char_boundaries.clear();
+    if !has_inline_no_stretch
         && prep
             .uniform_inline_object_boundary_after_clusters
             .is_empty()
     {
-        boundary_data.base_cjk_inter_char_boundaries.clone()
+        cjk_inter_char_boundaries.clone_from(&boundary_data.base_cjk_inter_char_boundaries);
     } else {
-        let mut boundaries = if !has_inline_no_stretch {
-            boundary_data.base_cjk_inter_char_boundaries.clone()
+        if !has_inline_no_stretch {
+            cjk_inter_char_boundaries.clone_from(&boundary_data.base_cjk_inter_char_boundaries);
         } else {
-            let mut set: HashSet<_> = (1..prep.natural_clusters.len())
-                .filter_map(|right| {
-                    (!attached_inline
-                        .suppressed_physical_boundary_after_clusters
-                        .contains(&(right as i32 - 1))
-                        && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
-                        && prep.cluster_roles.get(right - 1) == Some(&FontRole::CjkText)
-                        && prep.cluster_roles.get(right) == Some(&FontRole::CjkText))
-                    .then_some(right as i32)
-                })
-                .collect();
-            set.extend(
+            cjk_inter_char_boundaries.clear();
+            for right in 1..prep.natural_clusters.len() {
+                if !attached_inline
+                    .suppressed_physical_boundary_after_clusters
+                    .contains(&(right as i32 - 1))
+                    && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
+                    && prep.cluster_roles.get(right - 1) == Some(&FontRole::CjkText)
+                    && prep.cluster_roles.get(right) == Some(&FontRole::CjkText)
+                {
+                    cjk_inter_char_boundaries.insert(right as i32);
+                }
+            }
+            cjk_inter_char_boundaries.extend(
                 attached_inline
                     .ordinary_western_boundary_after_clusters
                     .iter()
                     .map(|left| left + 1),
             );
-            set.extend(
+            cjk_inter_char_boundaries.extend(
                 attached_inline
                     .virtual_boundary_after_clusters
                     .keys()
                     .map(|left| left + 1),
             );
-            set
-        };
-        boundaries.extend(
-            prep.uniform_inline_object_boundary_after_clusters
-                .iter()
-                .filter_map(|left| {
-                    let right = left + 1;
-                    (!no_stretch_boundary_after_clusters.contains(left)
-                        && !no_stretch_boundary_clusters.contains(left)
-                        && !no_stretch_boundary_clusters.contains(&right))
-                    .then_some(right)
-                }),
-        );
-        boundaries
-    };
-    let sino_western_boundaries: HashSet<_> = if !has_inline_no_stretch {
-        boundary_data.base_sino_western_boundaries.clone()
+        }
+        for left in &prep.uniform_inline_object_boundary_after_clusters {
+            let right = left + 1;
+            if !no_stretch_boundary_after_clusters.contains(left)
+                && !no_stretch_boundary_clusters.contains(left)
+                && !no_stretch_boundary_clusters.contains(&right)
+            {
+                cjk_inter_char_boundaries.insert(right);
+            }
+        }
+    }
+    let mut sino_western_boundaries = core::mem::take(&mut scratch.sino_western_boundaries);
+    sino_western_boundaries.clear();
+    if !has_inline_no_stretch {
+        sino_western_boundaries.clone_from(&boundary_data.base_sino_western_boundaries);
     } else {
-        let mut set: HashSet<_> = (1..prep.natural_clusters.len())
-            .filter_map(|right| {
-                (!attached_inline
-                    .suppressed_physical_boundary_after_clusters
-                    .contains(&(right as i32 - 1))
-                    && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
-                    && is_east_asian_spacing_boundary_at(
-                        right,
-                        &prep.natural_clusters,
-                        &prep.east_asian_spacing_edges,
-                    ))
-                .then_some(right as i32)
-            })
-            .collect();
-        set.extend(
+        sino_western_boundaries.clear();
+        for right in 1..prep.natural_clusters.len() {
+            if !attached_inline
+                .suppressed_physical_boundary_after_clusters
+                .contains(&(right as i32 - 1))
+                && !no_stretch_boundary_after_clusters.contains(&(right as i32 - 1))
+                && is_east_asian_spacing_boundary_at(
+                    right,
+                    &prep.natural_clusters,
+                    &prep.east_asian_spacing_edges,
+                )
+            {
+                sino_western_boundaries.insert(right as i32);
+            }
+        }
+        sino_western_boundaries.extend(
             attached_inline
                 .virtual_sino_western_boundary_after_clusters
                 .iter()
                 .map(|left| left + 1),
         );
-        set
-    };
+    }
     let attached_inline_unbreakable_ranges = &boundary_data.attached_inline_unbreakable_ranges;
     let mut unbreakable_ranges: Vec<_> = prep
         .input
@@ -1012,23 +1044,29 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
     let line_solution = if prep.text.is_empty() {
         super::line_optimization::LineSolution::new(Vec::new())
     } else {
+        let mut shrink_opportunities = core::mem::take(&mut scratch.shrink_opportunities);
+        shrink_opportunities.clone_from(&prep.shrink_opportunities);
+        let mut extendable_hang_ranges = core::mem::take(&mut scratch.extendable_hang_ranges);
+        extendable_hang_ranges.clear();
+        extendable_hang_ranges.extend(
+            ascii_point_mark_kinsoku
+                .extendable_hang_ranges
+                .iter()
+                .chain(&inline_object_kinsoku.extendable_hang_ranges)
+                .map(|&(first, last)| IntRange::new(first, last)),
+        );
         let mut config = LineBreakerConfig {
-            shrink_opportunities: prep.shrink_opportunities.clone(),
+            shrink_opportunities,
             unbreakable_ranges: UnbreakableRanges::with_base(
                 unbreakable_ranges,
                 prep.base_groups.groups.clone(),
             ),
             first_line_indent: first_line_indent - block_indent,
             hangable_clusters: resolved_hangable_clusters,
-            extendable_hang_ranges: ascii_point_mark_kinsoku
-                .extendable_hang_ranges
-                .iter()
-                .chain(&inline_object_kinsoku.extendable_hang_ranges)
-                .map(|&(first, last)| IntRange::new(first, last))
-                .collect(),
+            extendable_hang_ranges,
             forbidden_line_start_clusters: Some(forbidden_line_start_clusters),
             forbidden_line_end_clusters,
-            hyphen_break_clusters: hyphen_break_clusters.clone(),
+            hyphen_break_clusters,
             cjk_inter_char_boundaries,
             max_cjk_stretch_per_gap: HYPHEN_LAST_RESORT_CJK_STRETCH_EM * prep.font_size,
             sino_western_boundaries,
@@ -1100,32 +1138,32 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
                 }
             }
         };
-        config.measurement = Some(Arc::new(
-            super::line_measurement::LineMeasurement::new(
-                &prep.natural_clusters,
-                &prep.clusters,
-                &prep.white_space_units,
-                &prep.auto_space_decisions,
-                prep.input.paragraph_style.white_space,
-                prep.input.paragraph_style.text_wrap,
-                interval,
-                &tab_minimums,
-                block_indent,
-                config.first_line_indent,
-            )
-            .with_progressive(
-                &prep.clusters,
-                &config.progressive_break_opportunities,
-                &config.cjk_inter_char_boundaries,
-                &config.sino_western_boundaries,
-            ),
+        config.measurement = Some(cached_line_measurement(
+            prep,
+            &config,
+            interval,
+            &tab_minimums,
+            block_indent,
         ));
-        request.line_breaker.break_lines(
+        let solution = request.line_breaker.break_lines(
             &prep.natural_clusters,
             &prep.clusters,
             prep.measure - block_indent,
             &config,
-        )
+        );
+        scratch.shrink_opportunities = core::mem::take(&mut config.shrink_opportunities);
+        scratch.hangable_clusters = core::mem::take(&mut config.hangable_clusters);
+        scratch.extendable_hang_ranges = core::mem::take(&mut config.extendable_hang_ranges);
+        scratch.forbidden_line_start_clusters = config
+            .forbidden_line_start_clusters
+            .take()
+            .unwrap_or_default();
+        scratch.forbidden_line_end_clusters =
+            core::mem::take(&mut config.forbidden_line_end_clusters);
+        scratch.hyphen_break_clusters = core::mem::take(&mut config.hyphen_break_clusters);
+        scratch.cjk_inter_char_boundaries = core::mem::take(&mut config.cjk_inter_char_boundaries);
+        scratch.sino_western_boundaries = core::mem::take(&mut config.sino_western_boundaries);
+        solution
     };
     LineBreakPlanningStageResult {
         metric_decisions,
@@ -1164,6 +1202,59 @@ pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakP
         progressive_break_opportunities,
         line_solution,
     }
+}
+
+fn build_line_measurement(
+    prep: &ParagraphLayoutPrep,
+    config: &LineBreakerConfig,
+    interval: f32,
+    tab_minimums: &HashMap<i32, f32>,
+    block_indent: f32,
+) -> Arc<super::line_measurement::LineMeasurement> {
+    Arc::new(
+        super::line_measurement::LineMeasurement::new(
+            &prep.natural_clusters,
+            &prep.clusters,
+            &prep.white_space_units,
+            &prep.auto_space_decisions,
+            prep.input.paragraph_style.white_space,
+            prep.input.paragraph_style.text_wrap,
+            interval,
+            tab_minimums,
+            block_indent,
+            config.first_line_indent,
+        )
+        .with_progressive(
+            &prep.clusters,
+            &config.progressive_break_opportunities,
+            &config.cjk_inter_char_boundaries,
+            &config.sino_western_boundaries,
+        ),
+    )
+}
+
+fn cached_line_measurement(
+    prep: &ParagraphLayoutPrep,
+    config: &LineBreakerConfig,
+    interval: f32,
+    tab_minimums: &HashMap<i32, f32>,
+    block_indent: f32,
+) -> Arc<super::line_measurement::LineMeasurement> {
+    let build = || build_line_measurement(prep, config, interval, tab_minimums, block_indent);
+    // 保留的 Tab 依赖本次后端测量值；换行模式不在段落注释键中。
+    if tab_minimums.is_empty()
+        && prep.inline_object_attached_marks.is_empty()
+        && let Some(cache) = &prep.shaped_prep.line_measurement_cache
+    {
+        let cached = cache.get_or_init(|| Box::new(build()));
+        if cached.first_line_indent.to_bits() == config.first_line_indent.to_bits()
+            && cached.block_indent.to_bits() == block_indent.to_bits()
+            && cached.wrap == prep.input.paragraph_style.text_wrap
+        {
+            return Arc::clone(cached);
+        }
+    }
+    build()
 }
 
 fn cluster_index_range_for_source_range(

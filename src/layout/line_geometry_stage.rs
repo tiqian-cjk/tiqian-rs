@@ -111,87 +111,132 @@ pub(crate) fn build_line_boxes_with_trimmed_advances(
     line_hyphen_advance_at: &dyn Fn(i32) -> f32,
     hyphen_glyphs: &[Glyph],
 ) -> LineBoxStageResult {
-    let laid_out_lines: Vec<_> = line_solution
-        .lines
-        .iter()
-        .enumerate()
-        .map(|(line_index, candidate)| {
-            // 空行归一为正零；悬挂仅从测量扣除，最终 advance 保留。
-            let white_space_hang: f32 = candidate.measurement.as_ref().map_or_else(
-                || {
-                    candidate
-                        .white_space_adjustments
-                        .iter()
-                        .map(|record| record.hanging_advance)
-                        .sum()
-                },
-                |measurement| {
-                    measurement.final_hanging_advance_from_advances(
+    let mut laid_out_lines = Vec::new();
+    build_line_boxes_with_trimmed_advances_into(
+        input,
+        line_solution,
+        trimmed_advances,
+        final_clusters,
+        first_line_indent,
+        block_indent,
+        measure,
+        grid_body_offset,
+        line_baseline,
+        line_top,
+        line_bottom,
+        line_hyphen_advance_at,
+        hyphen_glyphs,
+        &mut laid_out_lines,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_line_boxes_with_trimmed_advances_into(
+    input: &LayoutInput,
+    line_solution: &LineSolution,
+    trimmed_advances: &[f32],
+    final_clusters: &[Cluster],
+    first_line_indent: f32,
+    block_indent: f32,
+    measure: f32,
+    grid_body_offset: f32,
+    line_baseline: &[f32],
+    line_top: &[f32],
+    line_bottom: &[f32],
+    line_hyphen_advance_at: &dyn Fn(i32) -> f32,
+    hyphen_glyphs: &[Glyph],
+    laid_out_lines: &mut Vec<LineBox>,
+    move_visible: bool,
+) -> LineBoxStageResult {
+    let total_lines = line_solution.lines.len();
+    let visible_count = (input.constraints.max_lines() as usize).min(total_lines);
+    // 诊断和公开阶段需要全部行；普通装配只保留可见行。
+    let count = if move_visible {
+        visible_count
+    } else {
+        total_lines
+    };
+    laid_out_lines.clear();
+    laid_out_lines.reserve_exact(count);
+    for (line_index, candidate) in line_solution.lines.iter().take(count).enumerate() {
+        // 空行归一为正零；悬挂仅从测量扣除，最终 advance 保留。
+        let white_space_hang: f32 = candidate.measurement.as_ref().map_or_else(
+            || {
+                candidate
+                    .white_space_adjustments
+                    .iter()
+                    .map(|record| record.hanging_advance)
+                    .sum()
+            },
+            |measurement| {
+                measurement.final_hanging_advance_from_advances(
+                    candidate.cluster_range,
+                    candidate.end_reason,
+                    candidate.measurement_limit,
+                    trimmed_advances,
+                )
+            },
+        );
+        let adjusted_width: f32 = (candidate
+            .cluster_range
+            .into_iter()
+            .filter(|index| !candidate.hanging_cluster_indices.contains(index))
+            .map(|index| trimmed_advances[index as usize])
+            .sum::<f32>()
+            + 0.0
+            - white_space_hang)
+            .max(0.0);
+        let visual_width: f32 = candidate
+            .cluster_range
+            .into_iter()
+            .map(|index| final_clusters[index as usize].advance)
+            .sum::<f32>()
+            + 0.0;
+        let hanging_punctuation_advance: f32 = candidate
+            .hanging_cluster_indices
+            .iter()
+            .map(|index| final_clusters[*index as usize].advance)
+            .sum::<f32>()
+            + 0.0;
+        let final_white_space_hang =
+            candidate
+                .measurement
+                .as_ref()
+                .map_or(white_space_hang, |measurement| {
+                    measurement.final_hanging_advance(
                         candidate.cluster_range,
                         candidate.end_reason,
                         candidate.measurement_limit,
-                        trimmed_advances,
+                        final_clusters,
                     )
-                },
-            );
-            let adjusted_width: f32 = (candidate
+                });
+        let alignment_width =
+            (visual_width - hanging_punctuation_advance - final_white_space_hang).max(0.0);
+        let drawable = !candidate.cluster_range.is_empty()
+            && candidate
                 .cluster_range
                 .into_iter()
-                .filter(|index| !candidate.hanging_cluster_indices.contains(index))
-                .map(|index| trimmed_advances[index as usize])
-                .sum::<f32>()
-                + 0.0
-                - white_space_hang)
-                .max(0.0);
-            let visual_width: f32 = candidate
-                .cluster_range
-                .into_iter()
-                .map(|index| final_clusters[index as usize].advance)
-                .sum::<f32>()
-                + 0.0;
-            let hanging_punctuation_advance: f32 = candidate
-                .hanging_cluster_indices
-                .iter()
-                .map(|index| final_clusters[*index as usize].advance)
-                .sum::<f32>()
-                + 0.0;
-            let final_white_space_hang =
-                candidate
-                    .measurement
-                    .as_ref()
-                    .map_or(white_space_hang, |measurement| {
-                        measurement.final_hanging_advance(
-                            candidate.cluster_range,
-                            candidate.end_reason,
-                            candidate.measurement_limit,
-                            final_clusters,
-                        )
-                    });
-            let alignment_width =
-                (visual_width - hanging_punctuation_advance - final_white_space_hang).max(0.0);
-            let drawable = !candidate.cluster_range.is_empty()
-                && candidate
-                    .cluster_range
-                    .into_iter()
-                    .any(|index| !final_clusters[index as usize].display_text.is_empty());
-            let base_indent = if !drawable {
-                0.0
-            } else if candidate.cluster_range.first() == 0 {
-                first_line_indent
-            } else {
-                block_indent
-            };
-            let hyphen_advance = line_hyphen_advance_at(line_index as i32);
-            let limit = measure - base_indent;
-            let alignment_inset = if candidate.end_reason == LineEndReason::AutoWrap {
-                0.0
-            } else {
-                match input.paragraph_style.last_line_alignment {
-                    LastLineAlignment::Start => 0.0,
-                    LastLineAlignment::Center => ((limit - alignment_width) / 2.0).max(0.0),
-                    LastLineAlignment::End => (limit - alignment_width).max(0.0),
-                }
-            };
+                .any(|index| !final_clusters[index as usize].display_text.is_empty());
+        let base_indent = if !drawable {
+            0.0
+        } else if candidate.cluster_range.first() == 0 {
+            first_line_indent
+        } else {
+            block_indent
+        };
+        let hyphen_advance = line_hyphen_advance_at(line_index as i32);
+        let limit = measure - base_indent;
+        let alignment_inset = if candidate.end_reason == LineEndReason::AutoWrap {
+            0.0
+        } else {
+            match input.paragraph_style.last_line_alignment {
+                LastLineAlignment::Start => 0.0,
+                LastLineAlignment::Center => ((limit - alignment_width) / 2.0).max(0.0),
+                LastLineAlignment::End => (limit - alignment_width).max(0.0),
+            }
+        };
+        laid_out_lines.push(
             LineBox::builder(
                 candidate.source_range,
                 candidate.cluster_range,
@@ -212,14 +257,16 @@ pub(crate) fn build_line_boxes_with_trimmed_advances(
             } else {
                 Vec::new()
             })
-            .build()
-        })
-        .collect();
-    let visible_count = (input.constraints.max_lines() as usize).min(laid_out_lines.len());
-    let visible_lines = laid_out_lines[..visible_count].to_vec();
-    let max_lines_decision = (visible_lines.len() < laid_out_lines.len()).then(|| {
-        MaxLinesDecisionInfo::new(laid_out_lines.len() as i32, visible_lines.len() as i32)
-    });
+            .build(),
+        );
+    }
+    let visible_lines = if move_visible {
+        core::mem::take(laid_out_lines)
+    } else {
+        laid_out_lines[..visible_count].to_vec()
+    };
+    let max_lines_decision = (visible_lines.len() < total_lines)
+        .then(|| MaxLinesDecisionInfo::new(total_lines as i32, visible_lines.len() as i32));
     let visible_line_ranges = line_solution
         .lines
         .iter()
@@ -227,7 +274,7 @@ pub(crate) fn build_line_boxes_with_trimmed_advances(
         .map(|line| line.cluster_range)
         .collect();
     LineBoxStageResult {
-        laid_out_lines,
+        laid_out_lines: core::mem::take(laid_out_lines),
         visible_lines,
         max_lines_decision,
         visible_line_ranges,
@@ -250,6 +297,49 @@ pub fn resolve_line_vertical_geometry(
     base_ascent: f32,
     base_descent: f32,
 ) -> LineVerticalGeometryStageResult {
+    // 无注音且无行内对象时，所有逐行修正项都为零；直接生成等距行高几何，跳过逐行
+    // SmallVec 和临时决策容器，保持与通用路径相同的 baseline/top/bottom 计算。
+    if pinyin_spans.is_empty()
+        && inline_object_by_cluster_index.is_empty()
+        && existing_interline_space >= 0.0
+        && base_line_metrics.baseline >= 0.0
+        && base_ascent >= 0.0
+        && base_descent >= 0.0
+    {
+        let line_count = line_solution.lines.len();
+        let base_bottom = base_line_metrics.height - base_line_metrics.baseline;
+        let mut line_baseline = Vec::with_capacity(line_count);
+        let mut line_top = Vec::with_capacity(line_count);
+        let mut line_bottom = Vec::with_capacity(line_count);
+        // 与通用路径逐行相加的舍入顺序一致，边界使用两条实际基线之差。
+        let mut baseline = base_line_metrics.baseline;
+        let mut top = 0.0;
+        for index in 0..line_count {
+            let next = baseline + base_line_metrics.height;
+            let extent = if index + 1 == line_count {
+                base_bottom.max(0.0)
+            } else {
+                resolve_inline_object_line_boundary_extent(
+                    base_bottom,
+                    base_descent,
+                    next - baseline,
+                    base_ascent,
+                )
+            };
+            line_baseline.push(baseline);
+            line_top.push(top);
+            top = baseline + extent;
+            line_bottom.push(top);
+            baseline = next;
+        }
+        return LineVerticalGeometryStageResult {
+            ruby_line_height_decision: None,
+            inline_object_line_height_decision: None,
+            line_baseline,
+            line_top,
+            line_bottom,
+        };
+    }
     let pinyin_ranges: Vec<_> = pinyin_spans
         .iter()
         .filter_map(|ruby| {
@@ -553,12 +643,34 @@ pub fn build_glyph_runs(
     font_resolutions: &HashMap<TextRange, FontResolution>,
 ) -> Vec<GlyphRun> {
     let mut runs = Vec::with_capacity(1);
+    build_glyph_runs_into(
+        final_clusters,
+        open_type_features_by_cluster_range,
+        shaped_glyphs_by_cluster_range,
+        atom_class_by_range,
+        font_resolutions,
+        &mut runs,
+    );
+    runs
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_glyph_runs_into(
+    final_clusters: &[Cluster],
+    open_type_features_by_cluster_range: &HashMap<TextRange, Vec<String>>,
+    shaped_glyphs_by_cluster_range: &HashMap<TextRange, Vec<Glyph>>,
+    atom_class_by_range: &HashMap<TextRange, PunctuationClass>,
+    font_resolutions: &HashMap<TextRange, FontResolution>,
+    runs: &mut Vec<GlyphRun>,
+) {
+    // 按原顺序覆盖 run，避免将短 run 的容量交给长 run。
+    let mut written = 0;
     let mut run_clusters: smallvec::SmallVec<[&Cluster; 2]> = smallvec::SmallVec::new();
     let mut run_features: &[String] = &[];
     let has_features = !open_type_features_by_cluster_range.is_empty();
     let has_atoms = !atom_class_by_range.is_empty();
 
-    let flush_run = |clusters: &[&Cluster], features: &[String], runs: &mut Vec<GlyphRun>| {
+    let mut flush_run = |clusters: &[&Cluster], features: &[String]| {
         if clusters.is_empty() {
             return;
         }
@@ -580,7 +692,14 @@ pub fn build_glyph_runs(
         } else {
             features.to_vec()
         };
-        let mut glyphs = Vec::with_capacity(clusters.len());
+        let mut glyphs = runs
+            .get_mut(written)
+            .map(|run| core::mem::take(&mut run.glyphs))
+            .unwrap_or_default();
+        glyphs.clear();
+        if glyphs.capacity() < clusters.len() {
+            glyphs.reserve_exact(clusters.len() - glyphs.len());
+        }
         let mut advance = 0.0;
         for (fallback_id, cluster) in clusters.iter().enumerate() {
             advance += cluster.advance;
@@ -599,7 +718,7 @@ pub fn build_glyph_runs(
                 );
             }
         }
-        runs.push(GlyphRun::with_open_type_features(
+        let run = GlyphRun::with_open_type_features(
             TextRange::new(
                 clusters.first().unwrap().range.start(),
                 clusters.last().unwrap().range.end(),
@@ -608,7 +727,13 @@ pub fn build_glyph_runs(
             glyphs,
             advance,
             open_type_features,
-        ));
+        );
+        if written == runs.len() {
+            runs.push(run);
+        } else {
+            runs[written] = run;
+        }
+        written += 1;
     };
 
     // 单遍扫描可渲染簇并复用单一缓冲，避免 `Vec<Vec<&Cluster>>` 二维分配与重复查表。
@@ -631,14 +756,14 @@ pub fn build_glyph_runs(
         {
             run_clusters.push(cluster);
         } else {
-            flush_run(&run_clusters, run_features, &mut runs);
+            flush_run(&run_clusters, run_features);
             run_clusters.clear();
             run_clusters.push(cluster);
             run_features = features;
         }
     }
-    flush_run(&run_clusters, run_features, &mut runs);
-    runs
+    flush_run(&run_clusters, run_features);
+    runs.truncate(written);
 }
 
 /// 破折号只有一个字形时，把墨迹居中到 cluster 的 advance 内。

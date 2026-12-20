@@ -145,6 +145,17 @@ cargo run -p tiqian-bench --release --bin paragraph-layout-bench -- --fresh-engi
 专项工具：`crates/tiqian-bench/src/white-space-bench.rs` 测量空白策略的耗时与累计分配；
 `tools/text-autospace-probe.html` 用于浏览器空白与自动间距对照。具体测量条件和结果保存在对应迭代记录中。
 
+### 与 Parley 的直接对照
+
+`parley-compare-bench` 与 `parley-compare-count` 在同一输入、字体和宽度配置下直接比较 `tiqian` 与 crates.io `parley 0.11.1`。计时与分配统计分成两个二进制，避免计数分配器影响耗时：
+
+```shell
+cargo run -p tiqian-bench --release --bin parley-compare-bench -- --csv target/tiqian-parley-timing.csv
+cargo run -p tiqian-bench --release --bin parley-compare-count > target/tiqian-parley-count.csv
+```
+
+该基准的配置、限制和结果见 [2026-12-20 性能迭代记录](iteration/2026-12-20-perf-tiqian-parley-layout.md)。连续布局且调用方持有结果容器时，可使用 `ParagraphLayoutEngine::layout_into` 复用结果容器容量；调用后旧结果内容失效，引擎不保留历史结果。性能记录中的 `body reuse` 单独测量同宽覆盖。
+
 ## 覆盖率
 
 在提供 Bash 的环境中运行：

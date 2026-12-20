@@ -65,6 +65,10 @@ Kotlin 上游在普通布局路径中分别使用 fallback、文本 shaping 与�
 
 Rust 按请求源文本中的首个明确 Unicode Script 生成 ISO 15924 标签。与上游目前将 CJK 默认标为 `Hani`、仅将 Hangul 标为 `Hang` 的策略不同，Rust 也会为 Hiragana 和 Katakana 分别传递 `Hira`、`Kana`。无明确 Script 时，CJK 角色回退为 `Hani`，WesternText 回退为 `Latn`。这是 R0010 的有意行为差异，后续同步需保留并验证新标签对接入后端的兼容性。
 
+### 布局结果容器复用 API（R0017）
+
+Rust 新增 `ParagraphLayoutEngine::layout_into(&mut self, LayoutInput, &mut LayoutResult)`，允许调用方复用结果容器容量。该 API 不保证每个内部集合都复用，也不改变公开结果字段类型。现有 `layout()` 签名、`LayoutResult` 字段类型和布局输出保持不变，引擎不保留历史结果，复用覆盖后旧结果内容失效。该能力主要用于连续改宽和重复测量，属于 Rust 先行 API 差异，后续同步不要求上游补齐。设计见 [`R0017-reusable-layout-result.md`](adr/R0017-reusable-layout-result.md)，性能与验证见 [2026-12-20 性能迭代记录](iteration/2026-12-20-perf-tiqian-parley-layout.md)。
+
 ### 连续同样式 CJK 文本批量 Shaping（已实现）
 
 Kotlin 上游对 `CjkText` 按单字粒度逐一调用文本 shaping。Rust 已接受并实现 R0009：在 `shape_paragraph` 中，

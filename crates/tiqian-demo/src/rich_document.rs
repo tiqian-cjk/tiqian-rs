@@ -58,15 +58,13 @@ pub struct DemoAnnotation {
     pub kind: DemoAnnotationKind,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-#[derive(Default)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct DemoTextStyle {
     pub font_families: Option<Vec<String>>,
     pub font_size: Option<f32>,
     pub font_weight: Option<i32>,
     pub italic: Option<bool>,
 }
-
 
 impl DemoTextStyle {
     fn to_override(&self, physical_scale: f32) -> TextStyleOverride {
@@ -423,11 +421,12 @@ fn projected_ops(
         ops.clear();
     }
     if let Some(text_style) = &style.text_style
-        && !style.inline_code {
-            ops.push(ProjectedOp::TextStyle(
-                text_style.to_override(physical_scale),
-            ));
-        }
+        && !style.inline_code
+    {
+        ops.push(ProjectedOp::TextStyle(
+            text_style.to_override(physical_scale),
+        ));
+    }
     if let Some(foreground) = style.foreground {
         ops.push(ProjectedOp::Paints(vec![RichTextPaint::Fill {
             argb: foreground,
