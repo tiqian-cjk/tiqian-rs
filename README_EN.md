@@ -26,6 +26,7 @@ The current focus is simplified Chinese horizontal writing.
 - Ruby and decorations: pinyin, bopomofo, emphasis dots, mourning marks, proper-noun marks, book-title marks
 - Rich text: colors, backgrounds, underline, line-through, links, technical text, inline code
 - Layout result: glyph replay, ruby and decoration geometry, structured layout decisions, plus range geometry, caret, selection, copy, and hit testing
+- Plain-text editing (`editing` feature, enabled by default): `Cursor`, `Selection`, `PlainEditor`, IME preedit, caret and selection geometry, and redraw invalidation
 - Runtime: `std` by default, with a `no_std + alloc` configuration
 
 ## Performance
