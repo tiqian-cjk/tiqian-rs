@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.12.0 (2026-12-21)
+
+### Chore
+
+ - <csr-id-d2965f64944d5da85ed5f19e6911d78f729d6dfe/> format & clippy
+ - <csr-id-57a0571614d7178d48f4959d8198d8282053a34b/> format
+
+### New Features
+
+ - <csr-id-9e7b4d5d35cae3380e0a45dbb6d409e14e48c840/> add reusable layout result buffers
+ - <csr-id-c11bae2d4645f294ff92d4b84bae8797fcca110b/> expose Generation bump for state synchronization
+ - <csr-id-bcd58205f6bee03710551112fc41865247180f57/> provide caret geometry for empty paragraphs
+ - <csr-id-06ec3e2409836a3f5dc5b16b553dee5bacc9a97e/> add editable rich document demo and plain editor mode
+ - <csr-id-7db06601b7d5521d6e886c1e336e322771388e56/> add PlainEditor and IME preedit support
+ - <csr-id-acad94d7865128d7102bbcf5e1dd978dbe5108f5/> add cursor and selection model
+ - <csr-id-83ea178b5ff80cd417f0b3d5067d8478619ed253/> add interaction index and text boundary cache
+
+### Bug Fixes
+
+ - <csr-id-ffed5263e67fa0da05b50a8057330b91f6e16601/> address review findings in geometry and editor
+ - <csr-id-89d6abaa6862846f7fb51b04c67e04c584fcebff/> unify selection and caret geometry with explicit line breaks
+
+### Performance
+
+ - <csr-id-bfc0988bffd56eff40745df124885e2a8d75cbb0/> reduce short-lived vector allocations
+   Reserve capacity for small buffers and use SmallVec for short arrays.
+
+### Commit Statistics
+
+<csr-read-only-do-not-edit/>
+
+ - 12 commits contributed to the release over the course of 1 calendar day.
+ - 4 days passed between releases.
+ - 12 commits were understood as [conventional](https://www.conventionalcommits.org).
+ - 0 issues like '(#ID)' were seen in commit messages
+
+### Commit Details
+
+<csr-read-only-do-not-edit/>
+
+<details><summary>view details</summary>
+
+ * **Uncategorized**
+    - Add reusable layout result buffers ([`9e7b4d5`](https://github.com/tiqian-cjk/tiqian-rs/commit/9e7b4d5d35cae3380e0a45dbb6d409e14e48c840))
+    - Expose Generation bump for state synchronization ([`c11bae2`](https://github.com/tiqian-cjk/tiqian-rs/commit/c11bae2d4645f294ff92d4b84bae8797fcca110b))
+    - Provide caret geometry for empty paragraphs ([`bcd5820`](https://github.com/tiqian-cjk/tiqian-rs/commit/bcd58205f6bee03710551112fc41865247180f57))
+    - Format & clippy ([`d2965f6`](https://github.com/tiqian-cjk/tiqian-rs/commit/d2965f64944d5da85ed5f19e6911d78f729d6dfe))
+    - Add editable rich document demo and plain editor mode ([`06ec3e2`](https://github.com/tiqian-cjk/tiqian-rs/commit/06ec3e2409836a3f5dc5b16b553dee5bacc9a97e))
+    - Address review findings in geometry and editor ([`ffed526`](https://github.com/tiqian-cjk/tiqian-rs/commit/ffed5263e67fa0da05b50a8057330b91f6e16601))
+    - Add PlainEditor and IME preedit support ([`7db0660`](https://github.com/tiqian-cjk/tiqian-rs/commit/7db06601b7d5521d6e886c1e336e322771388e56))
+    - Add cursor and selection model ([`acad94d`](https://github.com/tiqian-cjk/tiqian-rs/commit/acad94d7865128d7102bbcf5e1dd978dbe5108f5))
+    - Add interaction index and text boundary cache ([`83ea178`](https://github.com/tiqian-cjk/tiqian-rs/commit/83ea178b5ff80cd417f0b3d5067d8478619ed253))
+    - Unify selection and caret geometry with explicit line breaks ([`89d6aba`](https://github.com/tiqian-cjk/tiqian-rs/commit/89d6abaa6862846f7fb51b04c67e04c584fcebff))
+    - Format ([`57a0571`](https://github.com/tiqian-cjk/tiqian-rs/commit/57a0571614d7178d48f4959d8198d8282053a34b))
+    - Reduce short-lived vector allocations ([`bfc0988`](https://github.com/tiqian-cjk/tiqian-rs/commit/bfc0988bffd56eff40745df124885e2a8d75cbb0))
+</details>
+
 ## 0.11.0 (2026-12-17)
 
 ### Chore
