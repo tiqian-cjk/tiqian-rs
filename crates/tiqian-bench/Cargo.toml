@@ -20,6 +20,8 @@ debug-info = ["tiqian/debug-info", "tiqian-demo/debug-info"]
 tiqian = { path = "../..", default-features = false }
 # 部分探针复用 demo 的字体目录与样张，避免重复定义输入语料。
 tiqian-demo = { path = "../tiqian-demo", default-features = false }
+# 仅用于与 tiqian 直接对照的等价基准；不进入 tiqian 生产依赖图。
+parley = { version = "=0.11.1", default-features = false, features = ["std"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 mimalloc = "0.1.47"
@@ -39,6 +41,14 @@ path = "src/lookahead-boundary-index-bench.rs"
 [[bin]]
 name = "paragraph-layout-bench"
 path = "src/paragraph-layout-bench.rs"
+
+[[bin]]
+name = "parley-compare-bench"
+path = "src/parley-compare-bench.rs"
+
+[[bin]]
+name = "parley-compare-count"
+path = "src/parley-compare-count.rs"
 
 [[bin]]
 name = "progressive-break-density-bench"
