@@ -22,3 +22,4 @@ Alternatives considered 和 Verification 说明当时的取舍与验证证据；
 - [R0011 显式换行选区几何与可变宽度光标几何](R0011-selection-geometry-and-caret-width.md)
 - [R0012 底层交互索引与纯文本交互边界](R0012-interaction-index-and-text-boundaries.md)
 - [R0013 纯文本光标与选区状态模型](R0013-cursor-selection-model.md)
+- [R0014 PlainEditor 与 IME 组合输入](R0014-plain-editor-and-ime.md)

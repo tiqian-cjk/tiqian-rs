@@ -72,8 +72,9 @@ tiqian = { version = "0.8", default-features = false, features = ["no-std"] }
 
 The `debug-info` feature adds structured decisions to the layout result for diagnosis and tests.
 
-The `editing` feature is enabled by default and provides plain-text editing types such as `Cursor` and
-`Selection`; disable default features and enable only the `std` preset to turn it off.
+The `editing` feature is enabled by default and provides plain-text editing types such as `Cursor`,
+`Selection`, and `PlainEditor` with IME preedit support; disable default features and enable only the
+`std` preset to turn it off.
 
 ## Usage
 

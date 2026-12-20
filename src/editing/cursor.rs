@@ -2,9 +2,7 @@ use crate::core::geometry::{Rect, ScalarOffset};
 use crate::core::layout_interaction_index::LayoutInteractionIndex;
 use crate::core::layout_model::{LayoutResult, LineEndReason};
 use crate::core::layout_queries::{cursor_rect_for_line, selection_offset_in_line};
-use crate::core::source_interaction_boundaries::{
-    InteractionWordKind, SourceBoundaryBias,
-};
+use crate::core::source_interaction_boundaries::SourceBoundaryBias;
 
 /// 光标在同一个 source offset 上的附着方向。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -234,31 +232,12 @@ impl Cursor {
     /// 向右移动到下一个词单元边界，跳过连续空白。
     pub fn next_visual_word(self, result: &LayoutResult, index: &LayoutInteractionIndex) -> Self {
         let cursor = self.normalized(result, index);
-        let boundaries = index.text.unit_boundaries();
-        let kinds = index.text.unit_kinds();
-        if boundaries.len() < 2 {
-            return cursor;
-        }
-        let count = boundaries.partition_point(|&boundary| boundary <= cursor.offset);
-        if count >= boundaries.len() {
-            return cursor;
-        }
-        let mut unit = count - 1;
-        while unit < kinds.len() && kinds[unit] == InteractionWordKind::Whitespace {
-            unit += 1;
-        }
-        if unit >= kinds.len() {
-            let offset = *boundaries.last().unwrap_or(&cursor.offset);
-            return Self::raw(offset, Affinity::Upstream);
-        }
-        if kinds[unit] == InteractionWordKind::Word {
-            while unit < kinds.len() && kinds[unit] == InteractionWordKind::Word {
-                unit += 1;
-            }
+        let offset = index.text.next_word_offset(cursor.offset);
+        if offset == cursor.offset {
+            cursor
         } else {
-            unit += 1;
+            Self::raw(offset, Affinity::Upstream)
         }
-        Self::raw(boundaries[unit], Affinity::Upstream)
     }
 
     /// 向左移动到上一个词单元边界，跳过连续空白。
@@ -268,28 +247,12 @@ impl Cursor {
         index: &LayoutInteractionIndex,
     ) -> Self {
         let cursor = self.normalized(result, index);
-        let boundaries = index.text.unit_boundaries();
-        let kinds = index.text.unit_kinds();
-        if boundaries.len() < 2 {
-            return cursor;
+        let offset = index.text.previous_word_offset(cursor.offset);
+        if offset == cursor.offset {
+            cursor
+        } else {
+            Self::raw(offset, Affinity::Downstream)
         }
-        let count = boundaries.partition_point(|&boundary| boundary < cursor.offset);
-        if count == 0 {
-            return cursor;
-        }
-        let mut unit = count - 1;
-        while kinds[unit] == InteractionWordKind::Whitespace {
-            if unit == 0 {
-                return Self::raw(ScalarOffset::ZERO, Affinity::Downstream);
-            }
-            unit -= 1;
-        }
-        if kinds[unit] == InteractionWordKind::Word {
-            while unit > 0 && kinds[unit - 1] == InteractionWordKind::Word {
-                unit -= 1;
-            }
-        }
-        Self::raw(boundaries[unit], Affinity::Downstream)
     }
 
     pub fn next_line(

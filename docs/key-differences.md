@@ -208,6 +208,24 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 删除记录见
 [`2026-09-19-feat-remove-unused-prepared-paragraph-json.md`](iteration/2026-09-19-feat-remove-unused-prepared-paragraph-json.md)。
 
+### PlainEditor 与 IME 组合输入
+
+Kotlin 上游没有与 parley `PlainEditor` 对应的核心纯文本编辑器状态层，IME preedit 与布局失效由平台
+输入控件维护。
+
+Rust 在 [R0014](adr/R0014-plain-editor-and-ime.md) 中于 `editing` feature 内提供：
+
+- `PlainEditor` 管理纯文本缓冲、样式、宽度、选区、compose 区间、缓存的 `LayoutResult` / 交互索引与
+  `Generation`，外部 `ParagraphLayoutEngine` 由调用方持有；
+- 纯状态编辑与删除不依赖引擎，按原子交互单元或纯文本词移动删除；
+- `layout(&mut engine)` 返回只读 `EditorLayout` 视图，提供选区/光标几何、IME 候选区、复制投影与文本视图；
+- IME preedit 使用平台 byte offset 作为组合内 cursor 输入并换算为 scalar，`text()` 通过 `SplitText`
+  零分配排除 preedit，自动生成 preedit 下划线与 source boundary，并处理隐藏光标、提交与取消。
+
+这是 Rust 先行提供的核心编辑器状态层；布局输出与既有查询不变。后续同步时保留该层，不将其与平台输入
+控件合并。实施与验证见
+[`2026-12-20-feat-plain-editor-ime.md`](iteration/2026-12-20-feat-plain-editor-ime.md)。
+
 ### 纯文本光标与选区状态模型
 
 Kotlin 上游把光标与选区交互分散在平台选择控制器中，核心库没有独立的 `Cursor` / `Selection` 状态模型，

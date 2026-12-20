@@ -72,8 +72,8 @@ tiqian = { version = "0.8", default-features = false, features = ["no-std"] }
 
 `debug-info` feature 会在布局结果中附带结构化决策，供诊断与测试使用。
 
-`editing` feature 默认开启，提供 `Cursor`、`Selection` 等纯文本编辑能力；关闭默认 feature 并只启用 `std`
-预设可单独关闭该能力。
+`editing` feature 默认开启，提供 `Cursor`、`Selection`、`PlainEditor` 与 IME preedit 等纯文本编辑能力；
+关闭默认 feature 并只启用 `std` 预设可单独关闭该能力。
 
 ## 使用
 

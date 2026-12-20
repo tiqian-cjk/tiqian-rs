@@ -144,6 +144,62 @@ impl TextInteractionIndex {
         &self.inline_objects
     }
 
+    /// 光标向右移动一个词单元后的边界（跳过连续空白）。
+    pub fn next_word_offset(&self, offset: ScalarOffset) -> ScalarOffset {
+        let offset = offset.min(self.text_length);
+        let boundaries = self.unit_boundaries();
+        let kinds = self.unit_kinds();
+        if boundaries.len() < 2 {
+            return offset;
+        }
+        let count = boundaries.partition_point(|&boundary| boundary <= offset);
+        if count >= boundaries.len() {
+            return offset;
+        }
+        let mut unit = count - 1;
+        while unit < kinds.len() && kinds[unit] == InteractionWordKind::Whitespace {
+            unit += 1;
+        }
+        if unit >= kinds.len() {
+            return *boundaries.last().unwrap_or(&offset);
+        }
+        if kinds[unit] == InteractionWordKind::Word {
+            while unit < kinds.len() && kinds[unit] == InteractionWordKind::Word {
+                unit += 1;
+            }
+        } else {
+            unit += 1;
+        }
+        boundaries[unit]
+    }
+
+    /// 光标向左移动一个词单元后的边界（跳过连续空白）。
+    pub fn previous_word_offset(&self, offset: ScalarOffset) -> ScalarOffset {
+        let offset = offset.min(self.text_length);
+        let boundaries = self.unit_boundaries();
+        let kinds = self.unit_kinds();
+        if boundaries.len() < 2 {
+            return offset;
+        }
+        let count = boundaries.partition_point(|&boundary| boundary < offset);
+        if count == 0 {
+            return offset;
+        }
+        let mut unit = count - 1;
+        while kinds[unit] == InteractionWordKind::Whitespace {
+            if unit == 0 {
+                return ScalarOffset::ZERO;
+            }
+            unit -= 1;
+        }
+        if kinds[unit] == InteractionWordKind::Word {
+            while unit > 0 && kinds[unit - 1] == InteractionWordKind::Word {
+                unit -= 1;
+            }
+        }
+        boundaries[unit]
+    }
+
     pub fn coerce_offset(&self, offset: ScalarOffset, bias: SourceBoundaryBias) -> ScalarOffset {
         let clamped = offset.min(self.text_length);
         if let Some(inline_object) = self.inline_objects.iter().find(|inline_object| {

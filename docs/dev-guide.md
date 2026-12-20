@@ -51,7 +51,7 @@ cargo run -p tiqian-demo --release
 | `math-std` / `math-libm` | 选择浮点数学实现；前者启用 `runtime-std` |
 | `shared-auto` / `shared-portable` | 按目标原子能力选择 Arc / 强制使用 portable Arc |
 | `debug-info` | 结构化诊断及上游原因文本，独立于运行环境；默认关闭 |
-| `editing` | 纯文本光标与选区能力；只依赖 core 与 alloc；默认开启并包含在 `no-std` 预设中 |
+| `editing` | 纯文本编辑能力（`Cursor`、`Selection`、`PlainEditor`、IME）；只依赖 core 与 alloc；默认开启并包含在 `no-std` 预设中 |
 
 `default` 启用 `std,editing`；`std` 预设选择 `runtime-std,collections-hashbrown,math-std,shared-auto`；
 `no-std` 预设选择 `collections-hashbrown,math-libm,shared-auto,editing`。Cargo feature 只能叠加：每类组件必须且只能选一个，
