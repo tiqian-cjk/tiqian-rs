@@ -168,6 +168,34 @@ impl Selection {
         Self::new(self.anchor, focus)
     }
 
+    /// 布局或文本变化后，将选区端点约束到当前布局的合法交互边界。
+    pub fn refresh(
+        self,
+        result: &LayoutResult,
+        index: &LayoutInteractionIndex,
+    ) -> Self {
+        let refresh_cursor = |cursor: Cursor| {
+            Cursor::from_offset(result, index, cursor.offset(), cursor.affinity())
+        };
+        let anchor = refresh_cursor(self.anchor);
+        let focus = refresh_cursor(self.focus);
+        let anchor_base = match self.anchor_base {
+            AnchorBase::Cluster => AnchorBase::Cluster,
+            AnchorBase::Word(start, end) => {
+                AnchorBase::Word(refresh_cursor(start), refresh_cursor(end))
+            }
+            AnchorBase::Line(start, end) => {
+                AnchorBase::Line(refresh_cursor(start), refresh_cursor(end))
+            }
+        };
+        Self {
+            anchor,
+            focus,
+            anchor_base,
+            h_pos: self.h_pos,
+        }
+    }
+
     pub fn geometry(&self, result: &LayoutResult, index: &LayoutInteractionIndex) -> Vec<Rect> {
         index.selection_boxes(result, self.text_range())
     }

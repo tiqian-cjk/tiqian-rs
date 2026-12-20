@@ -23,3 +23,4 @@ Alternatives considered 和 Verification 说明当时的取舍与验证证据；
 - [R0012 底层交互索引与纯文本交互边界](R0012-interaction-index-and-text-boundaries.md)
 - [R0013 纯文本光标与选区状态模型](R0013-cursor-selection-model.md)
 - [R0014 PlainEditor 与 IME 组合输入](R0014-plain-editor-and-ime.md)
+- [R0015 选区刷新与可编辑富文本 Demo 模型](R0015-selection-refresh-and-rich-demo-model.md)

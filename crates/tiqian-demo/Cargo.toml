@@ -9,8 +9,9 @@ version = "0.0.0"
 publish = false
 
 [features]
-default = ["std"]
+default = ["std", "editing"]
 std = ["tiqian/std"]
+editing = ["tiqian/editing", "dep:arboard"]
 no-std = ["tiqian/no-std"]
 debug-info = ["tiqian/debug-info"]
 
@@ -19,8 +20,14 @@ tiqian = { path = "../..", default-features = false }
 harfrust = "0.16"
 pollster = "1.0"
 skrifa = "0.50"
+arboard = { version = "3.7", optional = true }
 vello = "0.12"
 winit = "0.30"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 mimalloc = "0.1.47"
+
+[[bin]]
+name = "tiqian-demo"
+path = "src/main.rs"
+required-features = ["editing"]

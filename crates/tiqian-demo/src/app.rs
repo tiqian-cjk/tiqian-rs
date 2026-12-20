@@ -1,31 +1,41 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use tiqian::api::ParagraphLayoutEngineBuilder;
-use tiqian::core::geometry::LayoutConstraints;
+use tiqian::core::geometry::Rect;
 use tiqian::core::layout_model::LayoutResult;
 use tiqian::core::layout_result_replay_index::{LayoutResultReplayIndex, to_replay_index};
-use tiqian::core::text_model::LineLengthGrid;
 use tiqian::layout::paragraph_layout_engine::ParagraphLayoutEngine;
-use vello::peniko::color::palette::css::WHITE;
+use vello::kurbo::{Affine, Rect as KurboRect};
+use vello::peniko::color::{AlphaColor, Srgb};
+use vello::peniko::{Fill, color::palette::css::WHITE};
 use vello::util::{RenderContext, RenderSurface};
 use vello::wgpu;
 use vello::{AaConfig, Renderer, RendererOptions, Scene};
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalSize};
-use winit::event::{MouseScrollDelta, WindowEvent};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
+use winit::keyboard::{Key, ModifiersState, NamedKey};
 use winit::window::{Window, WindowId};
 
 use crate::font_backend::DemoFontCatalog;
+use crate::plain_editor_demo::PlainEditorDemo;
 use crate::renderer::DemoRenderer;
-use crate::sample::{DemoDocument, DemoDocumentDemoBlock, build_document_demo};
+use crate::rich_editor::{RichBlockLayout, RichEditor, RichEditorCommand};
 
-const WINDOW_TITLE: &str = "Tiqian paragraph demo";
 const INITIAL_LOGICAL_WIDTH: f64 = 720.0;
 const INITIAL_LOGICAL_HEIGHT: f64 = 480.0;
 const LOGICAL_PADDING: f32 = 24.0;
-const TOP_LEVEL_GAP_LOGICAL: f32 = 20.0;
 const WHEEL_LINE_LOGICAL: f32 = 40.0;
+const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(450);
+const DOUBLE_CLICK_DISTANCE: f64 = 8.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DemoMode {
+    RichDocument,
+    PlainEditor,
+}
 
 pub struct DesktopParagraphDemo {
     catalog: DemoFontCatalog,
@@ -34,9 +44,18 @@ pub struct DesktopParagraphDemo {
     renderers: Vec<Option<Renderer>>,
     state: RenderState,
     scene: Scene,
-    page: Option<DemoPage>,
-    layout_key: Option<LayoutKey>,
+    mode: DemoMode,
+    rich: RichEditor,
+    plain: PlainEditorDemo,
     scroll_y: i32,
+    plain_scroll_y: i32,
+    plain_content_height: f32,
+    modifiers: ModifiersState,
+    cursor_position: PhysicalPosition<f64>,
+    dragging: bool,
+    click_count: u32,
+    last_click_time: Option<Instant>,
+    last_click_position: PhysicalPosition<f64>,
 }
 
 #[derive(Debug)]
@@ -49,123 +68,49 @@ enum RenderState {
     Suspended(Option<Arc<Window>>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct LayoutKey {
-    physical_content_width: u32,
-    scale_factor: f32,
+struct WindowMetrics {
+    padding: u32,
+    content_width: f32,
+    viewport_height: f32,
+    scale: f32,
 }
 
-struct DemoPage {
-    blocks: Vec<DemoPageBlock>,
-    height: f32,
-    left_overhang: f32,
-    top_overhang: f32,
+fn window_metrics(window: &Window) -> WindowMetrics {
+    let scale = window.scale_factor() as f32;
+    let size = window.inner_size();
+    let padding = (LOGICAL_PADDING * scale).round().max(0.0) as u32;
+    let content_width = size.width.saturating_sub(padding.saturating_mul(2)).max(1) as f32;
+    let viewport_height = size.height.saturating_sub(padding.saturating_mul(2)) as f32;
+    WindowMetrics {
+        padding,
+        content_width,
+        viewport_height,
+        scale,
+    }
 }
 
-enum DemoPageBlock {
-    Text {
-        layout: LayoutResult,
-        replay_index: LayoutResultReplayIndex,
-        y: f32,
-        paint_top: f32,
-        paint_bottom: f32,
-    },
-    ListItem {
-        marker_layout: LayoutResult,
-        marker_replay_index: LayoutResultReplayIndex,
-        marker_y: f32,
-        body_layout: Box<LayoutResult>,
-        body_replay_index: Box<LayoutResultReplayIndex>,
-        gutter: f32,
-        y: f32,
-        paint_top: f32,
-        paint_bottom: f32,
-    },
+fn clamp_scroll(scroll: i32, content_height: f32, viewport_height: f32) -> i32 {
+    let maximum = (content_height - viewport_height).ceil().max(0.0) as i32;
+    scroll.clamp(0, maximum)
 }
 
-fn layout_paint_overhang(
-    layout: &LayoutResult,
-    replay_index: &LayoutResultReplayIndex,
-) -> (f32, f32, f32, f32) {
-    let width = layout.input.constraints.max_width();
-    let positions = &replay_index.interaction.positioned_clusters;
-    let mut left = 0.0_f32;
-    let mut top = 0.0_f32;
-    let mut right = 0.0_f32;
-    let mut bottom = 0.0_f32;
-    for glyph in layout.glyph_runs.iter().flat_map(|run| &run.glyphs) {
-        let Some(bounds) = glyph.bounds else {
-            continue;
-        };
-        let Some(cluster) = positions
-            .iter()
-            .find(|cluster| cluster.range == glyph.cluster_range)
-        else {
-            continue;
-        };
-        left = left.max(-(cluster.draw_x + glyph.x + bounds.left));
-        top = top.max(-(cluster.baseline + glyph.y + bounds.top));
-        right = right.max(cluster.draw_x + glyph.x + bounds.right - width);
-        bottom = bottom.max(cluster.baseline + glyph.y + bounds.bottom - layout.size.height);
+fn page_rect_to_window(rect: Rect, padding: i32, scroll_y: i32) -> Rect {
+    Rect {
+        left: rect.left + padding as f32,
+        right: rect.right + padding as f32,
+        top: rect.top + padding as f32 - scroll_y as f32,
+        bottom: rect.bottom + padding as f32 - scroll_y as f32,
     }
-    for ruby in &layout.layout.annotations.ruby {
-        let origin_x = ruby.center_x - ruby.width / 2.0;
-        let mut cluster_pen_x = 0.0;
-        let mut cluster_advance = 0.0;
-        let mut previous_range = None;
-        for glyph in &ruby.glyphs {
-            if previous_range.is_some_and(|range| range != glyph.cluster_range) {
-                cluster_pen_x += cluster_advance;
-                cluster_advance = 0.0;
-            }
-            if let Some(bounds) = glyph.bounds {
-                left = left.max(-(origin_x + cluster_pen_x + glyph.x + bounds.left));
-                top = top.max(-(ruby.baseline_y + glyph.y + bounds.top));
-                right = right.max(origin_x + cluster_pen_x + glyph.x + bounds.right - width);
-                bottom = bottom.max(ruby.baseline_y + glyph.y + bounds.bottom - layout.size.height);
-            }
-            cluster_advance += glyph.advance;
-            previous_range = Some(glyph.cluster_range);
-        }
-        left = left.max(-origin_x);
-        top = top.max(-(ruby.baseline_y - ruby.ascent));
-        right = right.max(origin_x + ruby.width - width);
-        bottom = bottom.max(ruby.baseline_y + ruby.descent - layout.size.height);
-    }
-    for bopomofo in &layout.layout.annotations.bopomofo {
-        for placement in &bopomofo.placements {
-            for glyph in &placement.glyphs {
-                let Some(bounds) = glyph.bounds else {
-                    continue;
-                };
-                left = left.max(-(placement.draw_x + glyph.x + bounds.left));
-                top = top.max(-(placement.baseline_y + glyph.y + bounds.top));
-                right = right.max(placement.draw_x + glyph.x + bounds.right - width);
-                bottom =
-                    bottom.max(placement.baseline_y + glyph.y + bounds.bottom - layout.size.height);
-            }
-            left = left.max(-placement.left);
-            top = top.max(-placement.top);
-            right = right.max(placement.left + placement.width - width);
-            bottom = bottom.max(placement.top + placement.height - layout.size.height);
-        }
-    }
-    for decoration in &layout.layout.decorations.emphasis_dots {
-        if decoration.applied && decoration.dot_diameter > 0.0 {
-            let radius = decoration.dot_diameter / 2.0;
-            left = left.max(-(decoration.anchor_x - radius));
-            top = top.max(-(decoration.anchor_y - radius));
-            right = right.max(decoration.anchor_x + radius - width);
-            bottom = bottom.max(decoration.anchor_y + radius - layout.size.height);
-        }
-    }
-    for segment in &layout.layout.decorations.segments {
-        left = left.max(-segment.left);
-        top = top.max(-segment.top);
-        right = right.max(segment.right - width);
-        bottom = bottom.max(segment.bottom - layout.size.height);
-    }
-    (left.max(0.0), top.max(0.0), right.max(0.0), bottom.max(0.0))
+}
+
+fn paint_fill_rect(scene: &mut Scene, rect: Rect, color: AlphaColor<Srgb>) {
+    let shape = KurboRect::new(
+        rect.left as f64,
+        rect.top as f64,
+        rect.right as f64,
+        rect.bottom as f64,
+    );
+    scene.fill(Fill::NonZero, Affine::IDENTITY, color, None, &shape);
 }
 
 impl DesktopParagraphDemo {
@@ -178,158 +123,615 @@ impl DesktopParagraphDemo {
             renderers: Vec::new(),
             state: RenderState::Suspended(None),
             scene: Scene::new(),
-            page: None,
-            layout_key: None,
+            mode: DemoMode::RichDocument,
+            rich: RichEditor::new(),
+            plain: PlainEditorDemo::new(),
             scroll_y: 0,
+            plain_scroll_y: 0,
+            plain_content_height: 0.0,
+            modifiers: ModifiersState::empty(),
+            cursor_position: PhysicalPosition::new(0.0, 0.0),
+            dragging: false,
+            click_count: 0,
+            last_click_time: None,
+            last_click_position: PhysicalPosition::new(0.0, 0.0),
         }
     }
 
-    fn update_layout(&mut self, physical_size: PhysicalSize<u32>, scale_factor: f64) {
-        let scale_factor = scale_factor as f32;
-        let padding = (LOGICAL_PADDING * scale_factor).round().max(0.0) as u32;
-        let physical_content_width = physical_size
-            .width
-            .saturating_sub(padding.saturating_mul(2))
-            .max(1);
-        let key = LayoutKey {
-            physical_content_width,
-            scale_factor,
-        };
-        if self.layout_key == Some(key) {
-            return;
+    fn current_scroll(&self) -> i32 {
+        match self.mode {
+            DemoMode::RichDocument => self.scroll_y,
+            DemoMode::PlainEditor => self.plain_scroll_y,
         }
+    }
 
-        let t = std::time::Instant::now();
+    fn content_point(&self, window: &Window, position: PhysicalPosition<f64>) -> (f32, f32) {
+        let metrics = window_metrics(window);
+        (
+            position.x as f32 - metrics.padding as f32,
+            position.y as f32 - metrics.padding as f32 + self.current_scroll() as f32,
+        )
+    }
 
-        let document = build_document_demo(physical_content_width as f32, scale_factor);
+    fn set_window_title(&self, window: &Window) {
+        let title = match self.mode {
+            DemoMode::RichDocument => {
+                "Tiqian paragraph demo — RichDocument（点击段落编辑，F1 切换 PlainEditor，Esc 取消焦点）"
+            }
+            DemoMode::PlainEditor => {
+                "Tiqian paragraph demo — PlainEditor（F1 切换 RichDocument）"
+            }
+        };
+        window.set_title(title);
+    }
 
-        let mut blocks = Vec::new();
-        let mut y = 0.0;
-        let mut left_overhang = 0.0_f32;
-        let mut top_overhang = 0.0_f32;
-        for (index, block) in document.blocks.into_iter().enumerate() {
-            match block {
-                DemoDocumentDemoBlock::Paragraph(document) => {
-                    let layout = self.layout_document(document, physical_content_width as f32);
-                    let replay_index = to_replay_index(&layout);
-                    let (left, top, _right, bottom) = layout_paint_overhang(&layout, &replay_index);
-                    left_overhang = left_overhang.max(left);
-                    top_overhang = top_overhang.max(top - y);
-                    let block_y = y;
-                    let paint_top = block_y - top;
-                    let paint_bottom = block_y + layout.size.height + bottom;
-                    y += layout.size.height;
-                    blocks.push(DemoPageBlock::Text {
-                        layout,
-                        replay_index,
-                        y: block_y,
-                        paint_top,
-                        paint_bottom,
-                    });
-                    if index < 3 {
-                        y += TOP_LEVEL_GAP_LOGICAL * scale_factor;
-                    }
+    fn toggle_mode(&mut self, window: &Window) {
+        let metrics = window_metrics(window);
+        match self.mode {
+            DemoMode::RichDocument => {
+                if self.rich.is_composing() {
+                    self.rich.clear_preedit(
+                        &mut self.engine,
+                        metrics.content_width,
+                        metrics.scale,
+                    );
                 }
-                DemoDocumentDemoBlock::NarrowParagraph {
-                    document,
-                    max_width,
-                } => {
-                    let layout = self.layout_document(document, max_width);
-                    let replay_index = to_replay_index(&layout);
-                    let (left, top, _right, bottom) = layout_paint_overhang(&layout, &replay_index);
-                    left_overhang = left_overhang.max(left);
-                    top_overhang = top_overhang.max(top - y);
-                    let block_y = y;
-                    let paint_top = block_y - top;
-                    let paint_bottom = block_y + layout.size.height + bottom;
-                    y += layout.size.height;
-                    blocks.push(DemoPageBlock::Text {
-                        layout,
-                        replay_index,
-                        y: block_y,
-                        paint_top,
-                        paint_bottom,
-                    });
+                self.mode = DemoMode::PlainEditor;
+            }
+            DemoMode::PlainEditor => {
+                if self.plain.is_composing() {
+                    self.plain.clear_preedit(
+                        &mut self.engine,
+                        metrics.content_width,
+                        metrics.scale,
+                    );
                 }
-                DemoDocumentDemoBlock::ListItem { marker, body } => {
-                    let marker = *marker;
-                    let body = *body;
-                    let font_size = body.input.text_style.font_size;
-                    let mut marker_measurement = marker.clone();
-                    marker_measurement.input.paragraph_style.line_length_grid =
-                        LineLengthGrid::with_enabled(false);
-                    let marker_measurement_layout =
-                        self.layout_document(marker_measurement, 100_000.0);
-                    let gutter = (marker_measurement_layout.size.width / font_size)
-                        .ceil()
-                        .max(1.0)
-                        * font_size;
-                    let marker_layout = self.layout_document(marker, gutter);
-                    let body_layout = self
-                        .layout_document(body, (physical_content_width as f32 - gutter).max(1.0));
-                    let marker_replay_index = to_replay_index(&marker_layout);
-                    let body_replay_index = to_replay_index(&body_layout);
-                    let marker_y = body_layout
-                        .lines
-                        .first()
-                        .zip(marker_layout.lines.first())
-                        .map_or(0.0, |(body, marker)| body.baseline - marker.baseline);
-                    let (marker_left, marker_top, _marker_right, marker_bottom) =
-                        layout_paint_overhang(&marker_layout, &marker_replay_index);
-                    let (body_left, body_top, _body_right, body_bottom) =
-                        layout_paint_overhang(&body_layout, &body_replay_index);
-                    left_overhang = left_overhang.max(marker_left);
-                    left_overhang = left_overhang.max(body_left - gutter);
-                    top_overhang = top_overhang.max(marker_top - (y + marker_y));
-                    top_overhang = top_overhang.max(body_top - y);
-                    let height = body_layout
-                        .size
-                        .height
-                        .max(marker_y + marker_layout.size.height);
-                    let paint_top = (y + marker_y - marker_top).min(y - body_top);
-                    let paint_bottom = (y + marker_y + marker_layout.size.height + marker_bottom)
-                        .max(y + body_layout.size.height + body_bottom);
-                    blocks.push(DemoPageBlock::ListItem {
-                        marker_layout,
-                        marker_replay_index,
-                        marker_y,
-                        body_layout: Box::new(body_layout),
-                        body_replay_index: Box::new(body_replay_index),
-                        gutter,
-                        y,
-                        paint_top,
-                        paint_bottom,
-                    });
-                    y += height;
-                }
-                DemoDocumentDemoBlock::Section { height } => y += height,
+                self.mode = DemoMode::RichDocument;
             }
         }
-
-        println!(
-            "layout demo page with physical_content_width={} in {:?}",
-            physical_content_width,
-            t.elapsed()
-        );
-
-        self.page = Some(DemoPage {
-            blocks,
-            height: y,
-            left_overhang: left_overhang.max(0.0).ceil(),
-            top_overhang: top_overhang.max(0.0).ceil(),
-        });
-        self.layout_key = Some(key);
-        self.clamp_scroll(physical_size.height, padding);
+        self.set_window_title(window);
+        window.request_redraw();
     }
 
-    fn layout_document(
-        &mut self,
-        mut document: DemoDocument,
-        physical_content_width: f32,
-    ) -> LayoutResult {
-        document.input.constraints =
-            LayoutConstraints::with_defaults(physical_content_width.max(1.0));
-        self.engine.layout(document.input)
+    fn dispatch_command(&mut self, window: &Window, command: RichEditorCommand) {
+        let metrics = window_metrics(window);
+        match self.mode {
+            DemoMode::RichDocument => self.rich.apply_command(
+                &mut self.engine,
+                metrics.content_width,
+                metrics.scale,
+                command,
+            ),
+            DemoMode::PlainEditor => self.plain.apply_command(
+                &mut self.engine,
+                metrics.content_width,
+                metrics.scale,
+                command,
+            ),
+        }
+        self.ensure_cursor_visible(window);
+        window.request_redraw();
+    }
+
+    fn ensure_cursor_visible(&mut self, window: &Window) {
+        let metrics = window_metrics(window);
+        match self.mode {
+            DemoMode::RichDocument => {
+                if let Some(rect) = self.rich.active_cursor_geometry(1.0) {
+                    if rect.top < self.scroll_y as f32 {
+                        self.scroll_y = rect.top.floor().max(0.0) as i32;
+                    } else if rect.bottom > self.scroll_y as f32 + metrics.viewport_height {
+                        self.scroll_y =
+                            (rect.bottom - metrics.viewport_height).ceil().max(0.0) as i32;
+                    }
+                    self.scroll_y = clamp_scroll(
+                        self.scroll_y,
+                        self.rich.page_height(),
+                        metrics.viewport_height,
+                    );
+                }
+            }
+            DemoMode::PlainEditor => {
+                let view = self.plain.layout(
+                    &mut self.engine,
+                    metrics.content_width,
+                    metrics.scale,
+                );
+                let cursor = view.cursor_geometry(1.0);
+                let content_height = view.result().size.height;
+                self.plain_content_height = content_height;
+                drop(view);
+                if let Some(rect) = cursor {
+                    if rect.top < self.plain_scroll_y as f32 {
+                        self.plain_scroll_y = rect.top.floor().max(0.0) as i32;
+                    } else if rect.bottom > self.plain_scroll_y as f32 + metrics.viewport_height {
+                        self.plain_scroll_y =
+                            (rect.bottom - metrics.viewport_height).ceil().max(0.0) as i32;
+                    }
+                    self.plain_scroll_y = clamp_scroll(
+                        self.plain_scroll_y,
+                        content_height,
+                        metrics.viewport_height,
+                    );
+                }
+            }
+        }
+    }
+
+    fn handle_keyboard(&mut self, window: &Window, event: KeyEvent) {
+        if event.state != ElementState::Pressed {
+            return;
+        }
+        if matches!(event.logical_key, Key::Named(NamedKey::F1)) {
+            self.toggle_mode(window);
+            return;
+        }
+        let action_mod = self.modifiers.control_key() || self.modifiers.super_key();
+        let shift = self.modifiers.shift_key();
+        let composing = match self.mode {
+            DemoMode::RichDocument => self.rich.is_composing(),
+            DemoMode::PlainEditor => self.plain.is_composing(),
+        };
+        if matches!(event.logical_key, Key::Named(NamedKey::Escape)) {
+            let metrics = window_metrics(window);
+            match self.mode {
+                DemoMode::RichDocument => {
+                    if composing {
+                        self.rich.clear_preedit(
+                            &mut self.engine,
+                            metrics.content_width,
+                            metrics.scale,
+                        );
+                    } else {
+                        self.rich.clear_focus(
+                            &mut self.engine,
+                            metrics.content_width,
+                            metrics.scale,
+                        );
+                    }
+                }
+                DemoMode::PlainEditor => {
+                    if composing {
+                        self.plain.clear_preedit(
+                            &mut self.engine,
+                            metrics.content_width,
+                            metrics.scale,
+                        );
+                    } else {
+                        self.plain.collapse_selection();
+                    }
+                }
+            }
+            window.request_redraw();
+            return;
+        }
+        if composing {
+            return;
+        }
+        if action_mod {
+            if let Key::Character(character) = &event.logical_key {
+                match character.to_lowercase().as_str() {
+                    "a" => {
+                        self.dispatch_command(window, RichEditorCommand::SelectAll);
+                        return;
+                    }
+                    "c" => {
+                        let text = match self.mode {
+                            DemoMode::RichDocument => self.rich.copy_selection_text(),
+                            DemoMode::PlainEditor => self.plain.copy_selection_text(),
+                        };
+                        if let Some(text) = text {
+                            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                let _ = clipboard.set_text(text.as_str().to_owned());
+                            }
+                        }
+                        return;
+                    }
+                    "x" => {
+                        let metrics = window_metrics(window);
+                        let text = match self.mode {
+                            DemoMode::RichDocument => self.rich.cut_selection_text(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                            ),
+                            DemoMode::PlainEditor => self.plain.cut_selection_text(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                            ),
+                        };
+                        if let Some(text) = text {
+                            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                                let _ = clipboard.set_text(text.as_str().to_owned());
+                            }
+                            self.ensure_cursor_visible(window);
+                            window.request_redraw();
+                        }
+                        return;
+                    }
+                    "v" => {
+                        let text = arboard::Clipboard::new()
+                            .ok()
+                            .and_then(|mut clipboard| clipboard.get_text().ok())
+                            .unwrap_or_default();
+                        if !text.is_empty() {
+                            self.dispatch_command(
+                                window,
+                                RichEditorCommand::InsertText(text),
+                            );
+                        }
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+            if matches!(event.logical_key, Key::Named(NamedKey::ArrowLeft)) {
+                self.dispatch_command(
+                    window,
+                    if shift {
+                        RichEditorCommand::SelectWordLeft
+                    } else {
+                        RichEditorCommand::MoveWordLeft
+                    },
+                );
+                return;
+            }
+            if matches!(event.logical_key, Key::Named(NamedKey::ArrowRight)) {
+                self.dispatch_command(
+                    window,
+                    if shift {
+                        RichEditorCommand::SelectWordRight
+                    } else {
+                        RichEditorCommand::MoveWordRight
+                    },
+                );
+                return;
+            }
+            if matches!(event.logical_key, Key::Named(NamedKey::Backspace)) {
+                self.dispatch_command(window, RichEditorCommand::DeleteWordBackward);
+                return;
+            }
+            if matches!(event.logical_key, Key::Named(NamedKey::Delete)) {
+                self.dispatch_command(window, RichEditorCommand::DeleteWordForward);
+                return;
+            }
+            if matches!(event.logical_key, Key::Named(NamedKey::Home)) {
+                self.dispatch_command(
+                    window,
+                    if shift {
+                        RichEditorCommand::SelectBlockStart
+                    } else {
+                        RichEditorCommand::MoveBlockStart
+                    },
+                );
+                return;
+            }
+            if matches!(event.logical_key, Key::Named(NamedKey::End)) {
+                self.dispatch_command(
+                    window,
+                    if shift {
+                        RichEditorCommand::SelectBlockEnd
+                    } else {
+                        RichEditorCommand::MoveBlockEnd
+                    },
+                );
+                return;
+            }
+        } else {
+            match event.logical_key {
+                Key::Named(NamedKey::ArrowLeft) => {
+                    self.dispatch_command(
+                        window,
+                        if shift {
+                            RichEditorCommand::SelectLeft
+                        } else {
+                            RichEditorCommand::MoveLeft
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::ArrowRight) => {
+                    self.dispatch_command(
+                        window,
+                        if shift {
+                            RichEditorCommand::SelectRight
+                        } else {
+                            RichEditorCommand::MoveRight
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::ArrowUp) => {
+                    self.dispatch_command(
+                        window,
+                        if shift {
+                            RichEditorCommand::SelectUp
+                        } else {
+                            RichEditorCommand::MoveUp
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::ArrowDown) => {
+                    self.dispatch_command(
+                        window,
+                        if shift {
+                            RichEditorCommand::SelectDown
+                        } else {
+                            RichEditorCommand::MoveDown
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::Home) => {
+                    self.dispatch_command(
+                        window,
+                        if shift {
+                            RichEditorCommand::SelectLineStart
+                        } else {
+                            RichEditorCommand::MoveLineStart
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::End) => {
+                    self.dispatch_command(
+                        window,
+                        if shift {
+                            RichEditorCommand::SelectLineEnd
+                        } else {
+                            RichEditorCommand::MoveLineEnd
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::Backspace) => {
+                    self.dispatch_command(
+                        window,
+                        if action_mod {
+                            RichEditorCommand::DeleteWordBackward
+                        } else {
+                            RichEditorCommand::DeleteBackward
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::Delete) => {
+                    self.dispatch_command(
+                        window,
+                        if action_mod {
+                            RichEditorCommand::DeleteWordForward
+                        } else {
+                            RichEditorCommand::DeleteForward
+                        },
+                    );
+                    return;
+                }
+                Key::Named(NamedKey::Enter) => {
+                    self.dispatch_command(window, RichEditorCommand::InsertNewline);
+                    return;
+                }
+                _ => {}
+            }
+            if let Some(text) = event.text {
+                if !text.is_empty() {
+                    self.dispatch_command(
+                        window,
+                        RichEditorCommand::InsertText(text.to_string()),
+                    );
+                }
+            }
+        }
+    }
+
+    fn handle_pointer_down(&mut self, window: &Window, position: PhysicalPosition<f64>) {
+        let now = Instant::now();
+        let close_in_time = self
+            .last_click_time
+            .is_some_and(|last| now.duration_since(last) <= DOUBLE_CLICK_INTERVAL);
+        let close_in_space = (position.x - self.last_click_position.x).abs()
+            <= DOUBLE_CLICK_DISTANCE
+            && (position.y - self.last_click_position.y).abs() <= DOUBLE_CLICK_DISTANCE;
+        self.click_count = if close_in_time && close_in_space {
+            self.click_count.saturating_add(1).min(3)
+        } else {
+            1
+        };
+        self.last_click_time = Some(now);
+        self.last_click_position = position;
+        let metrics = window_metrics(window);
+        let (x, y) = self.content_point(window, position);
+        match self.mode {
+            DemoMode::RichDocument => self.rich.pointer_down(
+                &mut self.engine,
+                metrics.content_width,
+                metrics.scale,
+                x,
+                y,
+                self.click_count,
+                self.modifiers.shift_key(),
+            ),
+            DemoMode::PlainEditor => self.plain.pointer_down(
+                &mut self.engine,
+                metrics.content_width,
+                metrics.scale,
+                x,
+                y,
+                self.click_count,
+                self.modifiers.shift_key(),
+            ),
+        }
+        self.ensure_cursor_visible(window);
+        window.request_redraw();
+    }
+
+    fn handle_pointer_drag(&mut self, window: &Window, position: PhysicalPosition<f64>) {
+        let metrics = window_metrics(window);
+        let (x, y) = self.content_point(window, position);
+        match self.mode {
+            DemoMode::RichDocument => self.rich.pointer_drag_extend(
+                &mut self.engine,
+                metrics.content_width,
+                metrics.scale,
+                x,
+                y,
+            ),
+            DemoMode::PlainEditor => self.plain.pointer_drag_extend(
+                &mut self.engine,
+                metrics.content_width,
+                metrics.scale,
+                x,
+                y,
+            ),
+        }
+        self.ensure_cursor_visible(window);
+        window.request_redraw();
+    }
+
+    fn handle_ime(&mut self, window: &Window, event: Ime) {
+        let metrics = window_metrics(window);
+        match event {
+            Ime::Enabled => {}
+            Ime::Preedit(text, cursor) => {
+                match self.mode {
+                    DemoMode::RichDocument => {
+                        if text.is_empty() {
+                            self.rich.clear_preedit(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                            );
+                        } else {
+                            self.rich.set_preedit(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                                &text,
+                                cursor,
+                            );
+                        }
+                    }
+                    DemoMode::PlainEditor => {
+                        if text.is_empty() {
+                            self.plain.clear_preedit(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                            );
+                        } else {
+                            self.plain.set_preedit(
+                                metrics.content_width,
+                                metrics.scale,
+                                &text,
+                                cursor,
+                            );
+                        }
+                    }
+                }
+                self.ensure_cursor_visible(window);
+                window.request_redraw();
+            }
+            Ime::Commit(text) => {
+                match self.mode {
+                    DemoMode::RichDocument => {
+                        if self.rich.is_composing() {
+                            self.rich.commit_preedit(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                                &text,
+                            );
+                        } else {
+                            self.rich.apply_command(
+                                &mut self.engine,
+                                metrics.content_width,
+                                metrics.scale,
+                                RichEditorCommand::InsertText(text),
+                            );
+                        }
+                    }
+                    DemoMode::PlainEditor => {
+                        self.plain.commit_preedit(
+                            &mut self.engine,
+                            metrics.content_width,
+                            metrics.scale,
+                            &text,
+                        );
+                    }
+                }
+                self.ensure_cursor_visible(window);
+                window.request_redraw();
+            }
+            Ime::Disabled => {
+                match self.mode {
+                    DemoMode::RichDocument => self.rich.clear_preedit(
+                        &mut self.engine,
+                        metrics.content_width,
+                        metrics.scale,
+                    ),
+                    DemoMode::PlainEditor => self.plain.clear_preedit(
+                        &mut self.engine,
+                        metrics.content_width,
+                        metrics.scale,
+                    ),
+                }
+                window.request_redraw();
+            }
+        }
+    }
+
+    fn scroll_current(&mut self, window: &Window, delta: f32) {
+        let metrics = window_metrics(window);
+        match self.mode {
+            DemoMode::RichDocument => {
+                self.scroll_y = clamp_scroll(
+                    (self.scroll_y as f32 + delta).round() as i32,
+                    self.rich.page_height(),
+                    metrics.viewport_height,
+                );
+            }
+            DemoMode::PlainEditor => {
+                let view = self.plain.layout(
+                    &mut self.engine,
+                    metrics.content_width,
+                    metrics.scale,
+                );
+                self.plain_content_height = view.result().size.height;
+                drop(view);
+                self.plain_scroll_y = clamp_scroll(
+                    (self.plain_scroll_y as f32 + delta).round() as i32,
+                    self.plain_content_height,
+                    metrics.viewport_height,
+                );
+            }
+        }
+        window.request_redraw();
+    }
+
+    fn paint_document(
+        scene: &mut Scene,
+        layout: &LayoutResult,
+        replay_index: &LayoutResultReplayIndex,
+        x: i32,
+        y: i32,
+        renderer: &DemoRenderer<'_>,
+        selection_rects: &[Rect],
+    ) -> Result<(), String> {
+        let renderer = renderer.translated(x as f32, y as f32);
+        renderer.paint_rich_text_backgrounds(scene, layout, replay_index)?;
+        for rect in selection_rects {
+            paint_fill_rect(
+                scene,
+                *rect,
+                AlphaColor::<Srgb>::from_rgba8(59, 130, 246, 80),
+            );
+        }
+        renderer.paint_body(scene, layout, replay_index)?;
+        renderer.paint_rich_text_lines(scene, layout, replay_index)?;
+        renderer.paint_decorations(scene, layout, replay_index)?;
+        renderer.paint_annotations(scene, layout)?;
+        Ok(())
     }
 
     fn render(&mut self, physical_size: PhysicalSize<u32>) -> Result<(), String> {
@@ -347,82 +749,158 @@ impl DesktopParagraphDemo {
                 return Err("redraw requested before the demo window was created".to_owned());
             }
         };
-        let scale_factor = window.scale_factor() as f32;
-        self.update_layout(physical_size, window.scale_factor());
-        let page = self
-            .page
-            .as_ref()
-            .ok_or_else(|| "demo page layout was not produced".to_owned())?;
-        let padding = (LOGICAL_PADDING * scale_factor).round() as i32;
-        let renderer = DemoRenderer::new(&self.catalog, scale_factor);
-        let page_origin_x = padding - page.left_overhang.round() as i32;
-        let page_origin_y = padding - self.scroll_y - page.top_overhang.round() as i32;
-        let viewport_top = self.scroll_y as f32;
-        let viewport_bottom = viewport_top
-            + physical_size
-                .height
-                .saturating_sub((padding.max(0) as u32).saturating_mul(2)) as f32;
+        let metrics = window_metrics(&window);
+        let scale = metrics.scale;
+        let padding_i = metrics.padding as i32;
+        let renderer = DemoRenderer::new(&self.catalog, scale);
         self.scene.reset();
-        for block in &page.blocks {
-            let (paint_top, paint_bottom) = match block {
-                DemoPageBlock::Text {
-                    paint_top,
-                    paint_bottom,
-                    ..
+        let ime_area: Option<Rect>;
+        match self.mode {
+            DemoMode::RichDocument => {
+                self.rich.sync_layout(
+                    &mut self.engine,
+                    metrics.content_width,
+                    scale,
+                );
+                self.scroll_y = clamp_scroll(
+                    self.scroll_y,
+                    self.rich.page_height(),
+                    metrics.viewport_height,
+                );
+                let viewport_top = self.scroll_y as f32;
+                let viewport_bottom = viewport_top + metrics.viewport_height;
+                let active_index = self.rich.active_block();
+                let selection_rects: Vec<Rect> = self
+                    .rich
+                    .active_selection_geometry()
+                    .into_iter()
+                    .map(|rect| page_rect_to_window(rect, padding_i, self.scroll_y))
+                    .collect();
+                for (index, block) in self.rich.page_blocks().iter().enumerate() {
+                    if block.paint_bottom <= viewport_top || block.paint_top >= viewport_bottom {
+                        continue;
+                    }
+                    let block_y = padding_i - self.scroll_y + block.y.round() as i32;
+                    match &block.layout {
+                        RichBlockLayout::Paragraph { layout, replay }
+                        | RichBlockLayout::NarrowParagraph { layout, replay, .. } => {
+                            let selection = if active_index == Some(index) {
+                                selection_rects.as_slice()
+                            } else {
+                                &[]
+                            };
+                            Self::paint_document(
+                                &mut self.scene,
+                                layout,
+                                replay,
+                                padding_i,
+                                block_y,
+                                &renderer,
+                                selection,
+                            )?;
+                        }
+                        RichBlockLayout::ListItem {
+                            marker_layout,
+                            marker_replay,
+                            body_layout,
+                            body_replay,
+                            marker_y,
+                            gutter,
+                        } => {
+                            let marker_y =
+                                padding_i - self.scroll_y + (block.y + *marker_y).round() as i32;
+                            Self::paint_document(
+                                &mut self.scene,
+                                marker_layout,
+                                marker_replay,
+                                padding_i,
+                                marker_y,
+                                &renderer,
+                                &[],
+                            )?;
+                            let body_x = padding_i + gutter.round() as i32;
+                            let selection = if active_index == Some(index) {
+                                selection_rects.as_slice()
+                            } else {
+                                &[]
+                            };
+                            Self::paint_document(
+                                &mut self.scene,
+                                body_layout,
+                                body_replay,
+                                body_x,
+                                block_y,
+                                &renderer,
+                                selection,
+                            )?;
+                        }
+                        RichBlockLayout::Section => {}
+                    }
                 }
-                | DemoPageBlock::ListItem {
-                    paint_top,
-                    paint_bottom,
-                    ..
-                } => (*paint_top, *paint_bottom),
-            };
-            if paint_bottom <= viewport_top || paint_top >= viewport_bottom {
-                continue;
+                if let Some(cursor) = self.rich.active_cursor_geometry((1.5 * scale).max(1.0)) {
+                    paint_fill_rect(
+                        &mut self.scene,
+                        page_rect_to_window(cursor, padding_i, self.scroll_y),
+                        AlphaColor::<Srgb>::from_rgba8(17, 24, 39, 255),
+                    );
+                }
+                ime_area = self
+                    .rich
+                    .active_ime_cursor_area()
+                    .map(|rect| page_rect_to_window(rect, padding_i, self.scroll_y));
             }
-            match block {
-                DemoPageBlock::Text {
-                    layout,
-                    replay_index,
-                    y,
-                    ..
-                } => {
-                    Self::paint_document(
+            DemoMode::PlainEditor => {
+                let view = self.plain.layout(
+                    &mut self.engine,
+                    metrics.content_width,
+                    scale,
+                );
+                let result = view.result();
+                let replay = to_replay_index(result);
+                self.plain_content_height = result.size.height;
+                self.plain_scroll_y = clamp_scroll(
+                    self.plain_scroll_y,
+                    self.plain_content_height,
+                    metrics.viewport_height,
+                );
+                let origin_x = padding_i;
+                let origin_y = padding_i - self.plain_scroll_y;
+                let selection_rects: Vec<Rect> = view
+                    .selection_geometry()
+                    .into_iter()
+                    .map(|rect| page_rect_to_window(rect, padding_i, self.plain_scroll_y))
+                    .collect();
+                Self::paint_document(
+                    &mut self.scene,
+                    result,
+                    &replay,
+                    origin_x,
+                    origin_y,
+                    &renderer,
+                    &selection_rects,
+                )?;
+                if let Some(cursor) = view.cursor_geometry((1.5 * scale).max(1.0)) {
+                    paint_fill_rect(
                         &mut self.scene,
-                        layout,
-                        replay_index,
-                        page_origin_x + page.left_overhang.round() as i32,
-                        page_origin_y + (page.top_overhang + y).round() as i32,
-                        &renderer,
-                    )?;
+                        page_rect_to_window(cursor, padding_i, self.plain_scroll_y),
+                        AlphaColor::<Srgb>::from_rgba8(17, 24, 39, 255),
+                    );
                 }
-                DemoPageBlock::ListItem {
-                    marker_layout,
-                    marker_replay_index,
-                    marker_y,
-                    body_layout,
-                    body_replay_index,
-                    gutter,
-                    y,
-                    ..
-                } => {
-                    Self::paint_document(
-                        &mut self.scene,
-                        marker_layout,
-                        marker_replay_index,
-                        page_origin_x + page.left_overhang.round() as i32,
-                        page_origin_y + (page.top_overhang + y + marker_y).round() as i32,
-                        &renderer,
-                    )?;
-                    Self::paint_document(
-                        &mut self.scene,
-                        body_layout,
-                        body_replay_index,
-                        page_origin_x + (page.left_overhang + gutter).round() as i32,
-                        page_origin_y + (page.top_overhang + y).round() as i32,
-                        &renderer,
-                    )?;
-                }
+                ime_area = Some(page_rect_to_window(
+                    view.ime_cursor_area(),
+                    padding_i,
+                    self.plain_scroll_y,
+                ));
             }
+        }
+        if let Some(area) = ime_area {
+            window.set_ime_cursor_area(
+                PhysicalPosition::new(area.left.round() as i32, area.top.round() as i32),
+                PhysicalSize::new(
+                    (area.right - area.left).max(1.0).round() as u32,
+                    (area.bottom - area.top).max(1.0).round() as u32,
+                ),
+            );
         }
 
         window.pre_present_notify();
@@ -487,53 +965,11 @@ impl DesktopParagraphDemo {
         Ok(())
     }
 
-    fn paint_document(
-        scene: &mut Scene,
-        layout: &LayoutResult,
-        replay_index: &LayoutResultReplayIndex,
-        x: i32,
-        y: i32,
-        renderer: &DemoRenderer<'_>,
-    ) -> Result<(), String> {
-        let renderer = renderer.translated(x as f32, y as f32);
-        renderer.paint_rich_text_backgrounds(scene, layout, replay_index)?;
-        renderer.paint_body(scene, layout, replay_index)?;
-        renderer.paint_rich_text_lines(scene, layout, replay_index)?;
-        renderer.paint_decorations(scene, layout, replay_index)?;
-        renderer.paint_annotations(scene, layout)?;
-        Ok(())
-    }
-
-    fn request_layout_and_redraw(&mut self) {
+    fn request_layout_and_redraw(&self) {
         let RenderState::Active { window, .. } = &self.state else {
             return;
         };
-        let window = window.clone();
-        let size = window.inner_size();
-        let scale_factor = window.scale_factor();
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        self.update_layout(size, scale_factor);
-        let padding = (LOGICAL_PADDING * scale_factor as f32).round().max(0.0) as u32;
-        self.clamp_scroll(size.height, padding);
         window.request_redraw();
-    }
-
-    fn scroll_by(&mut self, delta: f32, physical_size: PhysicalSize<u32>, scale_factor: f64) {
-        let padding = (LOGICAL_PADDING * scale_factor as f32).round().max(0.0) as u32;
-        self.scroll_y = (self.scroll_y as f32 + delta).round() as i32;
-        self.clamp_scroll(physical_size.height, padding);
-    }
-
-    fn clamp_scroll(&mut self, physical_height: u32, padding: u32) {
-        let viewport_height = physical_height.saturating_sub(padding.saturating_mul(2)) as f32;
-        let maximum = self
-            .page
-            .as_ref()
-            .map(|page| (page.height - viewport_height).ceil().max(0.0) as i32)
-            .unwrap_or(0);
-        self.scroll_y = self.scroll_y.clamp(0, maximum);
     }
 }
 
@@ -547,7 +983,7 @@ impl ApplicationHandler for DesktopParagraphDemo {
                 event_loop
                     .create_window(
                         Window::default_attributes()
-                            .with_title(WINDOW_TITLE)
+                            .with_title("Tiqian paragraph demo")
                             .with_inner_size(LogicalSize::new(
                                 INITIAL_LOGICAL_WIDTH,
                                 INITIAL_LOGICAL_HEIGHT,
@@ -576,6 +1012,8 @@ impl ApplicationHandler for DesktopParagraphDemo {
             )
             .expect("paragraph-demo GPU renderer creation failed")
         });
+        window.set_ime_allowed(true);
+        self.set_window_title(&window);
         self.state = RenderState::Active {
             surface: Box::new(surface),
             valid_surface: size.width != 0 && size.height != 0,
@@ -596,20 +1034,21 @@ impl ApplicationHandler for DesktopParagraphDemo {
         window_id: WindowId,
         event: WindowEvent,
     ) {
-        let (window, surface, valid_surface) = match &mut self.state {
-            RenderState::Active {
-                surface,
-                valid_surface,
-                window,
-            } if window.id() == window_id => (window.clone(), surface, valid_surface),
+        let window = match &self.state {
+            RenderState::Active { window, .. } if window.id() == window_id => window.clone(),
             _ => return,
         };
-        if window.id() != window_id {
-            return;
-        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
+                let RenderState::Active {
+                    surface,
+                    valid_surface,
+                    ..
+                } = &mut self.state
+                else {
+                    return;
+                };
                 if size.width != 0 && size.height != 0 {
                     self.context
                         .resize_surface(surface, size.width, size.height);
@@ -622,17 +1061,43 @@ impl ApplicationHandler for DesktopParagraphDemo {
             WindowEvent::ScaleFactorChanged { .. } => {
                 self.request_layout_and_redraw();
             }
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.modifiers = modifiers.state();
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_position = position;
+                if self.dragging {
+                    self.handle_pointer_drag(&window, position);
+                }
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => match state {
+                ElementState::Pressed => {
+                    self.dragging = true;
+                    self.handle_pointer_down(&window, self.cursor_position);
+                }
+                ElementState::Released => {
+                    self.dragging = false;
+                }
+            },
+            WindowEvent::KeyboardInput { event, .. } => {
+                self.handle_keyboard(&window, event);
+            }
+            WindowEvent::Ime(event) => {
+                self.handle_ime(&window, event);
+            }
             WindowEvent::MouseWheel { delta, .. } => {
-                let size = window.inner_size();
-                let scale_factor = window.scale_factor();
+                let scale = window.scale_factor() as f32;
                 let delta = match delta {
                     MouseScrollDelta::LineDelta(_, y) => {
-                        -y * WHEEL_LINE_LOGICAL * scale_factor as f32
+                        -y * WHEEL_LINE_LOGICAL * scale
                     }
                     MouseScrollDelta::PixelDelta(position) => -position.y as f32,
                 };
-                self.scroll_by(delta, size, scale_factor);
-                window.request_redraw();
+                self.scroll_current(&window, delta);
             }
             WindowEvent::RedrawRequested => {
                 let size = window.inner_size();
@@ -649,7 +1114,8 @@ impl ApplicationHandler for DesktopParagraphDemo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sample::build_document;
+    use crate::sample::{DemoDocumentDemoBlock, build_document, build_document_demo};
+    use tiqian::core::geometry::LayoutConstraints;
     use tiqian::core::geometry::ScalarOffset;
 
     fn layout_signature(result: &LayoutResult) -> Vec<(ScalarOffset, ScalarOffset, String)> {

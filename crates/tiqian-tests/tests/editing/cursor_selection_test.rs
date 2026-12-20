@@ -533,3 +533,34 @@ fn explicit_newline_at_document_end_round_trips_visual_movement() {
     assert_eq!(scalar_offset(1), back.offset());
     assert_eq!(result.lines[0].top, back.geometry(&result, &index, 1.0).top);
 }
+
+#[test]
+fn selection_refresh_clamps_offsets_boundaries_granularity_and_h_pos() {
+    let result = layout_with_width("e\u{0301}😀abcd", 500.0);
+    let index = LayoutInteractionIndex::new(&result);
+    let selection = Selection::new(
+        Cursor::from_offset(&result, &index, scalar_offset(0), Affinity::Downstream),
+        Cursor::from_offset(&result, &index, scalar_offset(6), Affinity::Upstream),
+    );
+    let refreshed = selection.refresh(&result, &index);
+    assert_eq!(selection.anchor(), refreshed.anchor());
+    assert_eq!(selection.focus(), refreshed.focus());
+
+    let inside_grapheme = Cursor::from_offset(
+        &result,
+        &index,
+        scalar_offset(1),
+        Affinity::Downstream,
+    );
+    assert_eq!(scalar_offset(2), inside_grapheme.offset());
+
+    let word = Selection::word_from_point(&result, &index, 5.0, 10.0);
+    let refreshed_word = word.refresh(&result, &index);
+    assert_eq!(SelectionGranularity::Word, refreshed_word.granularity());
+    assert_eq!(word.text_range(), refreshed_word.text_range());
+
+    let moved = word.next_line(&result, &index, false);
+    let refreshed_moved = moved.refresh(&result, &index);
+    assert_eq!(moved.focus(), refreshed_moved.focus());
+    assert_eq!(SelectionGranularity::Cluster, refreshed_moved.granularity());
+}

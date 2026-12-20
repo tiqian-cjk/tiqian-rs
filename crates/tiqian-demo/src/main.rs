@@ -6,6 +6,12 @@ static GLOBAL: MiMalloc = MiMalloc;
 mod app;
 mod font_backend;
 mod renderer;
+mod rich_document;
+#[cfg(feature = "editing")]
+mod plain_editor_demo;
+#[cfg(feature = "editing")]
+mod rich_editor;
+#[cfg(test)]
 mod sample;
 
 fn main() -> Result<(), String> {

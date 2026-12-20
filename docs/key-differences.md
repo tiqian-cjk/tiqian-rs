@@ -237,7 +237,8 @@ Rust 在 [R0013](adr/R0013-cursor-selection-model.md) 中于 `editing` feature �
 - 使用 `TextInteractionIndex::unit_boundaries` 的移动与行内对象原子单元，包含视觉移动、按词跳过空白、
   物理/硬换行、文档边界与保持 `h_pos` 的上下移动；
 - `Selection` 的锚点/焦点、`Cluster` / `Word` / `Line` 粒度、双击/三击/Shift 点击/拖拽扩展，
-  以及复用底层 `selection_boxes` 的选区几何。
+  以及复用底层 `selection_boxes` 的选区几何；`Selection::refresh(result, index)` 在布局或文本变化后
+  统一约束选区端点并保留方向、粒度与 `h_pos`。
 
 这是 Rust 先行提供的核心纯文本编辑状态层；布局输出与既有查询不变。后续同步时保留该层，不将其与
 平台选择控制器合并。实施与验证见

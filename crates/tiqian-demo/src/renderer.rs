@@ -785,8 +785,15 @@ fn text_style_at(spans: &[TextSpan], base: &TextStyle, offset: ScalarOffset) -> 
         .unwrap_or_else(|| base.clone())
 }
 
+fn default_text_color() -> AlphaColor<Srgb> {
+    match RichTextPaint::default() {
+        RichTextPaint::Fill { argb } => color_from_argb(argb),
+        _ => color_from_argb(0xFF1E1E23_u32 as i32),
+    }
+}
+
 fn text_fill_colors(result: &LayoutResult, range: TextRange) -> Vec<AlphaColor<Srgb>> {
-    result
+    let colors: Vec<_> = result
         .input
         .rich_text
         .iter()
@@ -794,7 +801,12 @@ fn text_fill_colors(result: &LayoutResult, range: TextRange) -> Vec<AlphaColor<S
         .flat_map(|span| span.layers.iter())
         .filter(|layer| matches!(layer.kind, RichTextLayerKind::Text))
         .flat_map(layer_fill_colors)
-        .collect()
+        .collect();
+    if colors.is_empty() {
+        vec![default_text_color()]
+    } else {
+        colors
+    }
 }
 
 /// 查询 decoration layer 的填充色；范围匹配由 layout query 统一处理。
@@ -901,6 +913,33 @@ mod tests {
             )])
             .build(),
         );
+        let mut scene = Scene::new();
+        let replay_index = tiqian::core::layout_result_replay_index::to_replay_index(&result);
+        DemoRenderer::new(&catalog, 1.0)
+            .paint_body(&mut scene, &result, &replay_index)
+            .unwrap();
+        assert_eq!(
+            scene.encoding().resources.glyphs.len(),
+            result
+                .glyph_runs
+                .iter()
+                .map(|run| run.glyphs.len())
+                .sum::<usize>(),
+        );
+    }
+
+    #[test]
+    fn body_replay_falls_back_to_default_fill_without_text_layers() {
+        let catalog = DemoFontCatalog::load().unwrap();
+        let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(catalog.clone())).build();
+        let result = engine.layout(
+            LayoutInput::builder(
+                TiqianTextContent::new(Text::from("PlainEditor 中文")),
+                LayoutConstraints::with_defaults(160.0),
+            )
+            .build(),
+        );
+        assert!(result.input.rich_text.is_empty());
         let mut scene = Scene::new();
         let replay_index = tiqian::core::layout_result_replay_index::to_replay_index(&result);
         DemoRenderer::new(&catalog, 1.0)
