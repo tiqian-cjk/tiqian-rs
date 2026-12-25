@@ -949,8 +949,37 @@ impl Default for TabSize {
     }
 }
 
+/// 行尾省略标记。空文本仍表示截断；关闭省略请将对应方向设为 `None`。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ellipsis {
+    pub text: Text,
+    /// 仅在已触发省略时从行宽扣除的布局像素。负值允许越过行尾。
+    pub offset: f32,
+}
+
+impl Ellipsis {
+    pub fn new(text: impl Into<Text>) -> Self {
+        Self { text: text.into(), offset: 0.0 }
+    }
+
+    pub fn offset(mut self, offset: f32) -> Self {
+        self.offset = offset;
+        self
+    }
+}
+
+impl<T: Into<Text>> From<T> for Ellipsis {
+    fn from(text: T) -> Self {
+        Self::new(text)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParagraphStyle {
+    /// 每个正文超宽的可见行独立使用的标记。
+    pub inline_ellipsis: Option<Ellipsis>,
+    /// 高度或行数限制隐藏后续行时，最后可见行使用的标记。
+    pub block_ellipsis: Option<Ellipsis>,
     pub white_space: WhiteSpaceMode,
     pub text_wrap: TextWrapMode,
     /// 间距要求非负；零间距使保留的 Tab 为零宽。
@@ -1006,6 +1035,8 @@ pub struct ParagraphStyle {
 impl Default for ParagraphStyle {
     fn default() -> Self {
         Self {
+            inline_ellipsis: None,
+            block_ellipsis: None,
             white_space: WhiteSpaceMode::PreserveBreaks,
             text_wrap: TextWrapMode::Wrap,
             tab_size: TabSize::default(),
@@ -1036,12 +1067,35 @@ pub struct ParagraphStyleBuilder {
 }
 
 impl ParagraphStyleBuilder {
+    /// 同时设置两个方向，后续可单独覆盖其中一个方向。
+    pub fn ellipsis(mut self, value: impl Into<Ellipsis>) -> Self {
+        let marker = value.into();
+        self.style.inline_ellipsis = Some(marker.clone());
+        self.style.block_ellipsis = Some(marker);
+        self
+    }
+    pub fn inline_ellipsis(mut self, value: impl Into<Ellipsis>) -> Self {
+        self.style.inline_ellipsis = Some(value.into());
+        self
+    }
+    pub fn block_ellipsis(mut self, value: impl Into<Ellipsis>) -> Self {
+        self.style.block_ellipsis = Some(value.into());
+        self
+    }
     pub fn white_space(mut self, value: WhiteSpaceMode) -> Self {
         self.style.white_space = value;
         self
     }
     pub fn text_wrap(mut self, value: TextWrapMode) -> Self {
         self.style.text_wrap = value;
+        self
+    }
+    pub fn clear_inline_ellipsis(mut self) -> Self {
+        self.style.inline_ellipsis = None;
+        self
+    }
+    pub fn clear_block_ellipsis(mut self) -> Self {
+        self.style.block_ellipsis = None;
         self
     }
     pub fn tab_size(mut self, value: TabSize) -> Self {

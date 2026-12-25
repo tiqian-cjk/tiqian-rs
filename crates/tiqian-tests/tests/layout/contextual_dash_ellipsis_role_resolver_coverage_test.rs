@@ -14,6 +14,7 @@ fn resolve(
     ContextualDashEllipsisRoleResolver.resolve(
         &Text::from(text),
         &FontRoleContext::with_locale(locale.to_owned()),
+        None,
     )
 }
 

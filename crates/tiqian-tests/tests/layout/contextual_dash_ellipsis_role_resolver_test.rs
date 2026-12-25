@@ -61,7 +61,7 @@ fn resolves_by_surrounding_script_rather_than_mark_count() {
         ("中文——下句", FontRole::CjkPunctuation),
         ("中文……", FontRole::CjkPunctuation),
     ] {
-        let decisions = resolver.resolve(&Text::from(text), &FontRoleContext::default());
+        let decisions = resolver.resolve(&Text::from(text), &FontRoleContext::default(), None);
         assert_eq!(1, decisions.len(), "{text}");
         assert_eq!(role, decisions[0].role, "{text}");
         assert_eq!(
@@ -82,6 +82,7 @@ fn conflicting_or_absent_script_falls_back_to_paragraph_language() {
             let decisions = resolver.resolve(
                 &Text::from(text),
                 &FontRoleContext::with_locale(locale.to_owned()),
+                None,
             );
             assert_eq!(role, decisions[0].role, "{locale}: {text}");
             assert_eq!(
@@ -98,6 +99,7 @@ fn mandatory_break_stops_context_search_and_preserves_supplementary_evidence() {
     let break_decision = resolver.resolve(
         &Text::from("—\nEnglish"),
         &FontRoleContext::with_locale("zh-Hans".to_owned()),
+        None,
     );
     assert_eq!(FontRole::CjkPunctuation, break_decision[0].role);
     assert_eq!(
@@ -113,11 +115,11 @@ fn mandatory_break_stops_context_search_and_preserves_supplementary_evidence() {
 
     assert_eq!(
         FontRole::CjkPunctuation,
-        resolver.resolve(&Text::from("𠀀—123"), &FontRoleContext::default())[0].role,
+        resolver.resolve(&Text::from("𠀀—123"), &FontRoleContext::default(), None)[0].role,
     );
     assert_eq!(
         FontRole::WesternText,
-        resolver.resolve(&Text::from("123—𐐀"), &FontRoleContext::default())[0].role,
+        resolver.resolve(&Text::from("123—𐐀"), &FontRoleContext::default(), None)[0].role,
     );
 }
 
@@ -127,6 +129,7 @@ fn parenthetical_dash_pairs_resolve_from_outer_script_only() {
     let cjk = resolver.resolve(
         &Text::from("他彻夜想Jessica——Jessica是他的前女友——睡不着觉"),
         &FontRoleContext::default(),
+        None,
     );
     assert_eq!(2, cjk.len());
     assert!(cjk.iter().all(|decision| {
@@ -141,6 +144,7 @@ fn parenthetical_dash_pairs_resolve_from_outer_script_only() {
     let latin = resolver.resolve(
         &Text::from("word——and stuff——word"),
         &FontRoleContext::default(),
+        None,
     );
     assert!(latin.iter().all(|decision| {
         decision.role == FontRole::WesternText
@@ -151,6 +155,7 @@ fn parenthetical_dash_pairs_resolve_from_outer_script_only() {
     let independent = resolver.resolve(
         &Text::from("地点——北京，时间——明天"),
         &FontRoleContext::default(),
+        None,
     );
     assert!(
         independent
@@ -164,6 +169,7 @@ fn parenthetical_pair_with_only_left_outer_script_takes_the_left_role() {
     let decisions = ContextualDashEllipsisRoleResolver.resolve(
         &Text::from("中文——word——"),
         &FontRoleContext::with_locale("zh-Hans".to_owned()),
+        None,
     );
     assert_eq!(2, decisions.len());
     assert!(decisions.iter().all(|decision| {
@@ -178,6 +184,7 @@ fn parenthetical_pair_with_only_right_outer_script_takes_the_right_role() {
     let decisions = ContextualDashEllipsisRoleResolver.resolve(
         &Text::from("——word——中文"),
         &FontRoleContext::with_locale("zh-Hans".to_owned()),
+        None,
     );
     assert_eq!(2, decisions.len());
     assert!(decisions.iter().all(|decision| {
@@ -192,6 +199,7 @@ fn parenthetical_pair_without_outer_script_falls_back_to_paragraph_language() {
     let decisions = ContextualDashEllipsisRoleResolver.resolve(
         &Text::from("——word——"),
         &FontRoleContext::with_locale("zh-Hans".to_owned()),
+        None,
     );
     assert_eq!(2, decisions.len());
     assert!(decisions.iter().all(|decision| {

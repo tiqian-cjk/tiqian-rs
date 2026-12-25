@@ -13,6 +13,7 @@ mod contextual_quote_role_resolver_nested_coverage_test;
 mod decide_hyphen_break_test;
 mod display_glyph_substitution_engine_coverage_test;
 mod display_glyph_substitution_engine_test;
+mod ellipsis_test;
 mod emergency_grapheme_tracking_test;
 mod explainable_stub_paragraph_layout_engine_test;
 mod font_backend_test_support;

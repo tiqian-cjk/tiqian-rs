@@ -43,14 +43,19 @@ pub struct DashEllipsisRoleDecision {
 pub struct ContextualDashEllipsisRoleResolver;
 
 impl ContextualDashEllipsisRoleResolver {
-    pub fn resolve(&self, text: &Text, context: &FontRoleContext) -> Vec<DashEllipsisRoleDecision> {
+    pub fn resolve(
+        &self,
+        text: &Text,
+        context: &FontRoleContext,
+        left_role: Option<FontRole>,
+    ) -> Vec<DashEllipsisRoleDecision> {
         if !text
             .chars()
             .any(|character| matches!(character, '\u{2014}' | '\u{2026}'))
         {
             return Vec::new();
         }
-        let strong_script_context = StrongScriptContextIndex::new(text);
+        let strong_script_context = StrongScriptContextIndex::new(text, left_role);
         let runs = collect_runs(text);
         let pair_resolutions =
             resolve_parenthetical_pairs(text, &runs, &strong_script_context, context);
@@ -137,7 +142,7 @@ pub fn with_contextual_dash_ellipsis_roles<'a>(
     text: &Text,
     context: &FontRoleContext,
 ) -> ContextualDashEllipsisFontRoleClassifier<'a> {
-    let decisions = ContextualDashEllipsisRoleResolver.resolve(text, context);
+    let decisions = ContextualDashEllipsisRoleResolver.resolve(text, context, None);
     if decisions.is_empty() {
         ContextualDashEllipsisFontRoleClassifier::Passthrough(delegate)
     } else {
@@ -315,10 +320,11 @@ struct StrongScriptContextIndex {
 }
 
 impl StrongScriptContextIndex {
-    fn new(text: &Text) -> Self {
+    fn new(text: &Text, left_role: Option<FontRole>) -> Self {
         let text_length = text.scalar_len();
         let mut left_role_before_boundary = vec![None; text_length.value() as usize + 1];
-        let mut current_role = None;
+        left_role_before_boundary[0] = left_role;
+        let mut current_role = left_role;
         for (offset, character) in text.scalar_indices() {
             let scalar_end = offset + 1;
             current_role = next_strong_script_role(character, current_role);
@@ -352,7 +358,7 @@ impl StrongScriptContextIndex {
     }
 }
 
-fn next_strong_script_role(character: char, current_role: Option<FontRole>) -> Option<FontRole> {
+pub(crate) fn next_strong_script_role(character: char, current_role: Option<FontRole>) -> Option<FontRole> {
     if is_mandatory_break_code_point(character as i32) {
         return None;
     }

@@ -2,7 +2,7 @@
 
 > 关联设计基线：[2026-12-26-ellipsis.md](2026-12-26-ellipsis.md)
 >
-> 状态：P1 已完成，待实施 P2（配置、测量和候选边界）
+> 状态：P1、P2 已完成，待实施 P3（触发、截断与行尾调整）
 >
 > 使用方式：按阶段推进，每完成一项更新状态与验证记录；范围或设计变化先改设计基线，再改本清单。
 
@@ -29,12 +29,16 @@ cargo test --offline -p tiqian-tests --test tiqian --test phase_four_white_space
 
 验证记录（2026-12-26）：`cargo test -p tiqian-tests --test tiqian max_height_test` 的 3 项新增用例修复前均失败、修复后通过。V1、V2、V3 和 no-std 主库检查通过。原 V3 命令筛选出 0 项，改为独立测试目标后 57 份 golden 全部一致。性能与分配对照见[迭代记录](../iteration/2026-12-26-feat-ellipsis.md)。
 
-## 阶段 P2：配置、测量和候选边界
+## 阶段 P2：配置、测量和候选边界（已完成）
 
-- [ ] 在 `core/text_model.rs` 接入两份 `Option<Ellipsis>` 和便捷 Builder，核对公开导出与高层 `ParagraphBuilder` 透传。测试统一设置后单方向覆盖、不同 offset、独立关闭和显式空串。
-- [ ] 复用正文角色解析与 `FontBackend`，验证 `...`、`…`、`……`、混合文字、fallback、多 cluster 定位、空格和 CRLF 转单个空格。用实测 advance 和可重放字形核对结果。
-- [ ] 按保留的最后可见字符获取样式；覆盖跨字号、字重、基线、无可继承字符及标记自身过宽。验证相同上下文复用、跨上下文重测。
-- [ ] 对照 `source_interaction_boundaries`、`line_measurement` 与断行机会，验证 inline 字素和 block 正常断点优先策略。覆盖超长西文单 cluster、连字、组合字符、Emoji ZWJ、禁则与不可拆分对象。
+- [x] 在 `core/text_model.rs` 接入两份 `Option<Ellipsis>` 和便捷 Builder，核对公开导出与高层 `ParagraphBuilder` 透传。测试统一设置后单方向覆盖、不同 offset、独立关闭和显式空串。
+- [x] 复用正文角色解析与 `FontBackend`，验证 `...`、`…`、`……`、混合文字、fallback、多 cluster 定位、空格和 CRLF 转单个空格。用实测 advance 和可重放字形核对结果。
+- [x] 按保留的最后可见字符获取样式，覆盖跨字号、字重、基线、无可继承字符及标记自身过宽。相同上下文复用测量结果，脚本上下文变化重新测量。
+- [x] 对照 `source_interaction_boundaries`、`line_measurement` 与断行机会，验证 inline 字素和 block 正常断点优先策略。覆盖超长西文单 cluster、组合字符、Emoji ZWJ、禁则与不可拆分对象。
+
+验证记录（2026-12-26）：7 项 `ellipsis_test` 通过，包含 Builder 覆盖顺序、宽度无关缓存、marker newline 归一化、字体回退与 advance、样式继承、超宽西文 cluster、ruby、行内对象、正常断点和紧急断点优先级。`cargo check -p tiqian --features debug-info`、主库 36 项、集成 1433 项、no-std 主库与集成测试、40 项空白测试和 57 份 golden 均通过。关闭省略时分配基线仍为 2292 次分配、364 次重分配和 1,022,359 字节。
+
+P3 尚未实施。当前模块只提供候选和 marker 测量基础，尚未接入触发、offset 预算、最终行调整、绘制、查询或交互结果。
 
 ## 阶段 P3：触发、截断与行尾调整
 
@@ -103,4 +107,4 @@ cargo run -p tiqian-bench --release --bin paragraph-layout-bench -- --count-allo
 | 日期 | 变更 | 说明 |
 | --- | --- | --- |
 | 2026-12-26 | 完成 P0，建立设计基线与任务清单 | 两方向独立配置，统一便捷入口；先按原约束触发，再应用 offset。10 项既有用例通过，尚未开始编码。 |
-| 2026-12-26 | 完成 P1 | 实际行盒底边参与可见行限制，诊断区分两个限制，运行时过滤不可见对象。新增 3 项回归通过。 |
+| 2026-12-26 | 完成 P2 | 接入两方向配置、marker shaping、样式继承和安全候选边界，专项与回归验证通过，关联当前 `feat` 迭代记录。 |

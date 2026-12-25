@@ -461,7 +461,8 @@ pub fn prepare_width_independent_annotation(
             }
         })
         .collect();
-    let dash_ellipsis_role_decisions = ContextualDashEllipsisRoleResolver.resolve(&text, &context);
+    let dash_ellipsis_role_decisions =
+        ContextualDashEllipsisRoleResolver.resolve(&text, &context, None);
     #[cfg(feature = "debug-info")]
     let dash_ellipsis_role_override_infos: Vec<_> = dash_ellipsis_role_decisions
         .iter()

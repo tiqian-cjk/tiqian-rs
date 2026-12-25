@@ -167,6 +167,8 @@ pub struct ShapedPrep {
 }
 
 pub(crate) struct BaseBoundaryPlan {
+    /// 原文规则禁止、仅因超长片段紧急拆分而开放的边界，按右侧簇序号递增。
+    pub(crate) emergency_only: Vec<i32>,
     groups: Arc<super::progressive_break_decisions::BaseGroups>,
     punctuation: UnicodePunctuationBoundaries,
     #[cfg(feature = "debug-info")]
@@ -189,6 +191,7 @@ pub(crate) fn project_source_breaks(
     use crate::core::text_model::WhiteSpaceMode;
     use crate::linebreak::line_break::{BreakConstraint::*, BreakKind};
     let mut groups = super::progressive_break_decisions::BaseGroups::default();
+    let mut emergency_only = Vec::new();
     #[cfg(feature = "debug-info")]
     let mut decisions = shaping.break_opportunity_decisions.clone();
     for (left, pair) in shaped.natural_clusters.windows(2).enumerate() {
@@ -198,7 +201,8 @@ pub(crate) fn project_source_breaks(
         };
         let authored =
             is_mandatory_break_cluster(&pair[0]) || is_zero_width_soft_break_cluster(&pair[0]);
-        let explicit = shaping.segment_breaks.contains(&offset)
+        let segment = shaping.segment_breaks.get(&offset);
+        let explicit = segment.is_some()
             || shaping.hyphen_offsets.contains(&offset)
             || shaping.progressive_break_offsets.contains_key(&offset);
         let punctuation = |i| shaped.cluster_roles.get(i) == Some(&FontRole::CjkPunctuation);
@@ -211,8 +215,11 @@ pub(crate) fn project_source_breaks(
         // 保留逐空格换行，并让折叠后的换行符与制表符遵循有效空格的行为。
         let space = spaces.contains_key(&pair[0].range)
             && (mode == WhiteSpaceMode::BreakSpaces || point.constraint == BeforeSpace);
-        let blocked =
-            point.kind == BreakKind::Forbidden && !authored && !explicit && !tailored && !space;
+        let restricted = point.kind == BreakKind::Forbidden && !authored && !tailored && !space;
+        if restricted && segment == Some(&super::paragraph_shaping_stage::SegmentBreak::Emergency) {
+            emergency_only.push(left as i32 + 1);
+        }
+        let blocked = restricted && !explicit;
         #[cfg(feature = "debug-info")]
         {
             let source = if authored {
@@ -262,6 +269,7 @@ pub(crate) fn project_source_breaks(
         }
     }
     Arc::new(BaseBoundaryPlan {
+        emergency_only,
         groups: Arc::new(groups),
         punctuation: resolve_with_source_breaks(
             text,

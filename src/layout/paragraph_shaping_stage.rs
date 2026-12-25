@@ -17,7 +17,9 @@ use super::super::core::text::Text;
 use super::super::core::text_model::{InlineObjectSpan, LayoutInput, LineBreakPolicy, TextStyle};
 use super::super::font::font_policy::FontRole;
 use super::super::linebreak::hyphenation::Hyphenator;
-use super::super::shaping::font_backend::{FontBackend, FontBackendRequest, FontResolution};
+use super::super::shaping::font_backend::{
+    FontBackend, FontBackendRequest, FontBackendShapingResult, FontResolution,
+};
 use super::super::shaping::text_shaper::{
     ShapingResult, UNVERIFIED_DISPLAY_SUBSTITUTION_COVERAGE_ISSUE,
 };
@@ -34,11 +36,18 @@ use icu_properties::{
     props::{GeneralCategory, LineBreak, Script},
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SegmentBreak {
+    Normal,
+    Emergency,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParagraphShapingStageResult {
     pub shaping_results: Vec<Arc<ShapingResult>>,
     pub hyphen_offsets: HashSet<ScalarOffset>,
-    pub(crate) segment_breaks: HashSet<ScalarOffset>,
+    /// 记录正文额外开放的断点，区分正常断词和超长片段的紧急拆分。
+    pub(crate) segment_breaks: HashMap<ScalarOffset, SegmentBreak>,
     pub(crate) mixed_word_width: f32,
     pub hyphen_advance: f32,
     pub hyphen_glyphs: Vec<Glyph>,
@@ -171,59 +180,19 @@ pub fn shape_paragraph(
                 return shape;
             }
         }
-        let source = text.slice_text(range);
-        // shaping 只消费显示文本；替换原因由 debug 汇编按需生成，见
-        // `ClreqPunctuationGlyphSubstitutor::substitute_for_role`。
-        let substituted = punctuation_glyph_substitutor.display_text_for_role(&source, role);
-        let substituted_changed = substituted != source;
         let mut style = style_at(range.start());
         if role == FontRole::WesternText && emphasis_italic_at(range.start()) {
             style.italic = true;
         }
-        // 仅在发生显示替换时才可能触发回退重塑，常规字符直接移交 `style` 避免额外深拷贝。
-        let rollback_style = substituted_changed.then(|| style.clone());
-        let features = cjk_punctuation_full_width_features(role, &substituted);
-        let shaped = font_backend.shape(
-            &FontBackendRequest::builder(text.clone(), range, style, role)
-                .display_text(substituted.clone())
-                .open_type_features(features)
-                .build(),
+        let (result, _display, _rollback) = shape_text_segment(
+            font_backend, text, range, style, role, punctuation_glyph_substitutor,
         );
-        let rollback = if !substituted_changed {
-            None
-        } else if shaped.shaping.decisions.iter().any(|it| {
-            it.capability_issue.as_deref() == Some(UNVERIFIED_DISPLAY_SUBSTITUTION_COVERAGE_ISSUE)
-        }) {
-            Some("SubstitutionRollbackOnUnverifiedGlyphCoverage")
-        } else if shaped
-            .shaping
-            .decisions
-            .iter()
-            .any(|it| it.missing_glyphs > 0)
-        {
-            Some("SubstitutionRollbackOnMissingGlyph")
-        } else if dash_ink_coverage_deficient(
-            &shaped.shaping,
-            &substituted,
-            rollback_style.as_ref().map_or(font_size, |s| s.font_size),
-        ) {
-            Some("DashSubstitutionInkCoverageRollback")
+        #[cfg(feature = "debug-info")]
+        if let Some(cause) = _rollback {
+            rollbacks.insert(range, cause.to_owned());
         } else {
-            None
-        };
-        let result = if let Some(_cause) = rollback {
-            #[cfg(feature = "debug-info")]
-            rollbacks.insert(range, _cause.to_owned());
-            let style = rollback_style.expect("发生显示替换时必然保留回退样式");
-            font_backend.shape(
-                &FontBackendRequest::builder(text.clone(), range, style, role)
-                    .display_text(source.clone())
-                    .open_type_features(cjk_punctuation_full_width_features(role, &source))
-                    .build(),
-            )
-        } else {
-            // 记录实际采用的替换，供 debug 汇编直接复用。
-            #[cfg(feature = "debug-info")]
+            let source = text.slice_text(range);
+            let substituted = _display;
             substitutions.insert(
                 range,
                 CjkPunctuationGlyphSubstitution {
@@ -236,8 +205,7 @@ pub fn shape_paragraph(
                     ),
                 },
             );
-            shaped
-        };
+        }
         let resolution = result.resolution(range, role);
         segment_font_resolutions.insert(range, resolution);
         let shape = Arc::new(result.shaping);
@@ -253,7 +221,7 @@ pub fn shape_paragraph(
     let mut recorded_technical_spans = HashSet::new();
     let mut progressive: HashMap<ScalarOffset, ProgressiveBreakOpportunity> = HashMap::new();
     let mut progressive_span_advance_cache: HashMap<TextRange, f32> = HashMap::new();
-    let mut segment_breaks = HashSet::new();
+    let mut segment_breaks = HashMap::new();
     let mut mixed_word_width = 0.0_f32;
     let mut cuts_by_segment: HashMap<TextRange, Vec<ScalarOffset>> = HashMap::new();
     let in_progressive_span = |range: TextRange| -> bool {
@@ -665,8 +633,9 @@ pub fn shape_paragraph(
                 let mut all_cuts = Vec::with_capacity(clean.len() + hyphen.len() + opaque.len());
                 all_cuts.extend_from_slice(&clean);
                 all_cuts.extend_from_slice(&hyphen);
+                segment_breaks.extend(all_cuts.iter().map(|&at| (at, SegmentBreak::Normal)));
+                segment_breaks.extend(opaque.iter().map(|&at| (at, SegmentBreak::Emergency)));
                 all_cuts.extend_from_slice(&opaque);
-                segment_breaks.extend(all_cuts.iter().copied());
                 all_cuts.extend(script_cuts);
                 all_cuts.sort();
                 all_cuts.dedup();
@@ -885,6 +854,49 @@ pub fn shape_paragraph(
         sorted_font_resolutions: Arc::new(sorted_font_resolutions),
     }
 }
+
+/// 正文与行尾合成文本共用字体替换、特性选择和缺字回退；调用方负责文字分段。
+pub(crate) fn shape_text_segment(
+    backend: &dyn FontBackend,
+    text: &Text,
+    range: TextRange,
+    style: TextStyle,
+    role: FontRole,
+    substitutor: &ClreqPunctuationGlyphSubstitutor,
+) -> (FontBackendShapingResult, Text, Option<&'static str>) {
+    let source = text.slice_text(range);
+    let display = substitutor.display_text_for_role(&source, role);
+    let changed = display != source;
+    let request = FontBackendRequest::builder(text.clone(), range, style, role)
+        .open_type_features(cjk_punctuation_full_width_features(role, &display))
+        .display_text(display)
+        .build();
+    let shaped = backend.shape(&request);
+    let rollback = if !changed {
+        None
+    } else if shaped.shaping.decisions.iter().any(|it| {
+        it.capability_issue.as_deref() == Some(UNVERIFIED_DISPLAY_SUBSTITUTION_COVERAGE_ISSUE)
+    }) {
+        Some("SubstitutionRollbackOnUnverifiedGlyphCoverage")
+    } else if shaped.shaping.decisions.iter().any(|it| it.missing_glyphs > 0) {
+        Some("SubstitutionRollbackOnMissingGlyph")
+    } else if dash_ink_coverage_deficient(
+        &shaped.shaping, &request.display_text, request.style.font_size,
+    ) {
+        Some("DashSubstitutionInkCoverageRollback")
+    } else {
+        None
+    };
+    if rollback.is_none() {
+        return (shaped, request.display_text, None);
+    }
+    let original = FontBackendRequest::builder(request.text, range, request.style, role)
+        .open_type_features(cjk_punctuation_full_width_features(role, &source))
+        .display_text(source)
+        .build();
+    (backend.shape(&original), original.display_text, rollback)
+}
+
 fn cjk_punctuation_full_width_features(role: FontRole, text: &Text) -> Vec<String> {
     if role == FontRole::CjkPunctuation
         && text
@@ -914,7 +926,7 @@ fn dash_ink_coverage_deficient(result: &ShapingResult, display: &Text, size: f32
     };
     ink.right - ink.left < DASH_SUBSTITUTION_TARGET_EM * size * DASH_SUBSTITUTION_MIN_INK_COVERAGE
 }
-fn shaping_segments(
+pub(crate) fn shaping_segments(
     role: FontRole,
     range: TextRange,
     text: &Text,

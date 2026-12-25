@@ -90,6 +90,7 @@ pub mod layout {
     pub mod contextual_dash_ellipsis_role_resolver;
     pub mod contextual_quote_role_resolver;
     pub mod default_hyphenator;
+    pub mod ellipsis;
     pub mod justifier;
     pub mod kinsoku_rule;
     pub mod layout_assembly_stage;
