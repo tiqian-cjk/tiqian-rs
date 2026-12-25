@@ -4,23 +4,32 @@ use crate::common::{HashMap, HashSet};
 use alloc::{boxed::Box, vec, vec::Vec};
 
 use super::super::clreq::clreq_profile::LineEndPunctuationStyle;
-use super::super::core::geometry::TextRange;
+use super::super::core::geometry::{ScalarOffset, TextRange};
+use super::super::core::layout_model::{
+    Cluster, Glyph, LayoutResult, LineEdgeTrimDecisionInfo, LineEdgeTrimReason, LineEdgeTrimSide,
+    LineEndReason,
+};
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::{ContextualKinsokuDecisionInfo, ImpossibleMeasureFallback};
-use super::super::core::layout_model::{
-    LayoutResult, LineEdgeTrimDecisionInfo, LineEdgeTrimReason, LineEdgeTrimSide, LineEndReason,
-};
 use super::super::core::text_model::LayoutInput;
 use super::super::font::font_metrics::BaselineClass;
+use super::super::font::font_policy::FontRole;
 use super::super::shaping::font_backend::FontBackend;
+use super::ellipsis::{
+    EllipsisDirection, EllipsisMeasurement, LineEllipsisGeometry, position_ellipsis_segment,
+    select_ellipsis_prefix,
+};
 use super::justifier::{JustificationPlan, JustificationRequest, Justifier};
 use super::layout_assembly_stage::{
     LayoutAssemblyInput, LayoutAssemblyRequest, LayoutReuse, assemble_paragraph_parts,
 };
 #[cfg(feature = "debug-info")]
 use super::layout_debug_assembly::LayoutDebugStageInput;
-use super::line_break_planning_stage::{LineBreakPlanningStageResult, ParagraphLayoutPrep};
-use super::line_optimization::RepairOption;
+use super::line_break_planning_stage::{LineBreakPlanningStageResult, LinePlanningScratch, ParagraphLayoutPrep};
+use super::line_breaker::LineBreakerConfig;
+use super::line_geometry_stage::resolve_line_vertical_geometry;
+use super::line_optimization::{LineCandidate, RepairOption};
+use super::paragraph_shaping_stage::shape_text_segment;
 use super::progressive_break_decisions::{ProgressiveBreakTier, ShrinkChannel};
 use super::white_space::LineWhiteSpaceAction;
 
@@ -44,7 +53,7 @@ pub(crate) struct LayoutRetry {
 
 pub struct LineAdjustmentRequest<'a> {
     pub prep: ParagraphLayoutPrep,
-    pub plan: &'a LineBreakPlanningStageResult,
+    pub plan: LineBreakPlanningStageResult,
     pub justifier: &'a Justifier,
     pub line_breaker_strategy_name: &'static str,
     pub font_backend: &'a dyn FontBackend,
@@ -52,6 +61,7 @@ pub struct LineAdjustmentRequest<'a> {
 
 #[derive(Default)]
 pub(crate) struct LayoutScratch {
+    pub(crate) planning: LinePlanningScratch,
     pub(crate) trimmed_advances: Vec<f32>,
     pub(crate) justify_delta_by_cluster: HashMap<i32, f32>,
     pub(crate) justification_plans: Vec<Option<JustificationPlan>>,
@@ -76,7 +86,32 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
     scratch: &mut LayoutScratch,
     reuse: &mut LayoutReuse,
 ) -> Result<LayoutResult, Box<LayoutRetry>> {
-    let plan = request.plan;
+    let plan = &mut request.plan;
+    let mut precomputed_vertical_geometry = None;
+    let mut ellipsis_adjustment = EllipsisAdjustment::default();
+    if let Some(config) = plan.ellipsis_config.take() {
+        let vertical_geometry = resolve_line_vertical_geometry(
+            &request.prep.input,
+            request.prep.font_size,
+            &request.prep.pinyin_spans,
+            &request.prep.shaped_prep.natural_clusters,
+            &plan.line_solution,
+            &request.prep.ruby_font_geometry_by_span,
+            plan.existing_interline_space,
+            plan.base_line_metrics,
+            plan.base_face_height,
+            plan.ruby_extent,
+            &request.prep.inline_object_by_cluster_index,
+            plan.base_ascent,
+            plan.base_descent,
+        );
+        let visible_count = vertical_geometry.height_limit.min(request.prep.input.constraints.max_lines() as usize);
+        ellipsis_adjustment = plan_ellipsis_adjustment(
+            &request.prep, request.font_backend, plan, &config, visible_count,
+        );
+        scratch.planning.recycle(config);
+        precomputed_vertical_geometry = Some(vertical_geometry);
+    }
     let line_solution = &plan.line_solution;
     #[cfg(feature = "debug-info")]
     let applied_hanging_clusters: HashSet<_> = line_solution
@@ -181,7 +216,7 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
     let hyphen_offsets = &request.prep.hyphen_offsets;
     let hyphen_natural_clusters = &request.prep.shaped_prep.natural_clusters;
     let hyphen_advance = request.prep.hyphen_advance;
-    let line_hyphen_advance_at = |line_index: usize| -> f32 {
+    let original_hyphen_advance_at = |line_index: usize| -> f32 {
         if hyphen_offsets.is_empty() || line_index >= line_solution.lines.len().saturating_sub(1) {
             return 0.0;
         }
@@ -197,6 +232,13 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
             hyphen_advance
         } else {
             0.0
+        }
+    };
+    let line_hyphen_advance_at = |index: usize| {
+        if ellipsis_adjustment.lines.get(index).is_some_and(Option::is_some) {
+            0.0
+        } else {
+            original_hyphen_advance_at(index)
         }
     };
     let prep = &request.prep;
@@ -289,8 +331,12 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
         prep.adjustment_style.line_end_punctuation == LineEndPunctuationStyle::ForceHalfWidth;
     let mut raw_trims = core::mem::take(&mut scratch.auto_space_raw_trims);
     raw_trims.clear();
-    let auto_space_edge_decisions =
-        resolve_auto_space_edge_trims(prep, plan, &push_in_raw_trims, &mut raw_trims);
+    let auto_space_edge_decisions = resolve_auto_space_edge_trims(
+        prep,
+        &line_solution.lines,
+        &push_in_raw_trims,
+        &mut raw_trims,
+    );
     for (index, amount) in push_in_raw_trims {
         add_amount(&mut raw_trims, index, amount);
     }
@@ -314,6 +360,9 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
         };
     #[cfg(feature = "debug-info")]
     let mut trimmed_clusters = geometry.resolve_clusters();
+    for (index, cluster) in ellipsis_adjustment.partial_overrides {
+        trimmed_clusters[index as usize] = cluster;
+    }
     let prep = &request.prep;
     for line in &line_solution.lines {
         for adjustment in &line.white_space_adjustments {
@@ -369,12 +418,15 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                             })
                             .collect()
                     });
-                let range = line
-                    .measurement
-                    .as_ref()
-                    .map_or(line.in_measure_cluster_range(), |measurement| {
-                        measurement.alignment_range(line.in_measure_cluster_range())
-                    });
+                let ellipsis = ellipsis_adjustment.lines.get(line_index).and_then(Option::as_ref);
+                let mut range = line.in_measure_cluster_range();
+                if let Some(measurement) = &line.measurement {
+                    range = if ellipsis.is_some() {
+                        measurement.ellipsis_body_range(range)
+                    } else {
+                        measurement.alignment_range(range)
+                    };
+                }
                 let justification = JustificationRequest {
                     adjusted_clusters: &trimmed_clusters,
                     cluster_roles: &prep.cluster_roles,
@@ -384,7 +436,8 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                         prep.measure - plan.first_line_indent
                     } else {
                         prep.measure - plan.block_indent
-                    }) - line_hyphen_advance_at(line_index),
+                    }) - line_hyphen_advance_at(line_index)
+                        - ellipsis.map_or(0.0, |value| value.offset + value.leading_gap + value.marker.advance),
                     font_size: prep.font_size,
                     skip: false,
                     #[cfg(feature = "debug-info")]
@@ -482,6 +535,13 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
     let mut newly_rejected_technical_tiers: HashMap<TextRange, HashSet<ProgressiveBreakTier>> =
         HashMap::new();
     for (line_index, line) in line_solution.lines.iter().enumerate() {
+        if ellipsis_adjustment
+            .lines
+            .get(line_index)
+            .is_some_and(|value| value.is_some())
+        {
+            continue;
+        }
         if line.end_reason != LineEndReason::AutoWrap || line.cluster_range.is_empty() {
             continue;
         }
@@ -603,21 +663,47 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
     let has_decisions = !geometry_decisions.is_empty();
     let has_resolved = !resolved_clusters.is_empty();
     if has_decisions || has_resolved {
-        for cluster in &final_clusters {
+        // 账本仍按原簇索引排列；截断后不能用缩短的范围查找，否则会卡住后续记录。
+        for (index, cluster) in final_clusters.iter().enumerate() {
+            let original_range = prep.natural_clusters[index].range;
             let matched = if has_resolved {
                 resolved_clusters
                     .get(geometry_cursor)
-                    .is_some_and(|resolved| resolved.range == cluster.range)
+                    .is_some_and(|resolved| resolved.range == original_range)
             } else {
                 geometry_decisions
                     .get(geometry_cursor)
-                    .is_some_and(|decision| decision.range == cluster.range)
+                    .is_some_and(|decision| decision.range == original_range)
             };
             if matched {
                 if let Some(decision) = geometry_decisions.get_mut(geometry_cursor) {
+                    if cluster.range != original_range {
+                        decision.range = cluster.range;
+                        decision.base_advance = trimmed_advances[index];
+                        decision.body_width = trimmed_advances[index];
+                        decision.leading_glue_natural = 0.0;
+                        decision.leading_glue_consumed = 0.0;
+                        decision.trailing_glue_natural = 0.0;
+                        decision.trailing_glue_consumed = 0.0;
+                        decision.glyph_inline_shift = cluster.glyph_inline_shift;
+                        #[cfg(feature = "debug-info")]
+                        {
+                            decision.debug.source_text = cluster.text.clone();
+                            decision.debug.display_text = cluster.display_text.clone();
+                            decision.debug.glyph_placement_reason = None;
+                        }
+                    }
                     decision.resolved_advance = cluster.advance;
                 }
                 if let Some(resolved) = resolved_clusters.get_mut(geometry_cursor) {
+                    if cluster.range != original_range {
+                        resolved.range = cluster.range;
+                        resolved.base_advance = trimmed_advances[index];
+                        resolved.body_width = trimmed_advances[index];
+                        resolved.leading_glue = Default::default();
+                        resolved.trailing_glue = Default::default();
+                        resolved.glyph_inline_shift = cluster.glyph_inline_shift;
+                    }
                     resolved.resolved_advance = cluster.advance;
                 }
                 geometry_cursor += 1;
@@ -637,7 +723,8 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                 .filter(|index| !line.hanging_cluster_indices.contains(index))
                 .map(|index| final_clusters[index as usize].advance)
                 .sum();
-            let hanging = line.measurement.as_ref().map_or(0.0, |measurement| {
+            let ellipsis = ellipsis_adjustment.lines.get(index).and_then(Option::as_ref);
+            let hanging = line.measurement.as_ref().filter(|_| ellipsis.is_none()).map_or(0.0, |measurement| {
                 measurement.final_hanging_advance(
                     line.cluster_range,
                     line.end_reason,
@@ -651,7 +738,8 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                 } else {
                     plan.block_indent
                 }
-                - line_hyphen_advance_at(index);
+                - line_hyphen_advance_at(index)
+                - ellipsis.map_or(0.0, |value| value.offset + value.leading_gap + value.marker.advance);
             justification.unfilled_deficit = (target - (occupied - hanging)).max(0.0);
         }
     }
@@ -666,10 +754,12 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
     let assembly = LayoutAssemblyRequest {
         prep,
         plan,
-        line_solution,
         input: assembly_input,
-        line_hyphen_advance_at: &line_hyphen_advance_at,
+        line_hyphen_advance_at: &original_hyphen_advance_at,
         font_backend: request.font_backend,
+        vertical_geometry: precomputed_vertical_geometry,
+        ellipsis_lines: ellipsis_adjustment.lines,
+        partial_glyphs: &ellipsis_adjustment.partial_glyphs,
         #[cfg(feature = "debug-info")]
         debug_stage: LayoutDebugStageInput {
             text: &prep.text,
@@ -723,15 +813,153 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
     Ok(parts.into_result(request.prep.input))
 }
 
+#[derive(Default)]
+struct EllipsisAdjustment {
+    lines: Vec<Option<Box<LineEllipsisGeometry>>>,
+    partial_overrides: Vec<(i32, Cluster)>,
+    partial_glyphs: HashMap<TextRange, Vec<Glyph>>,
+}
+
+struct ShapedPartial {
+    cluster: Cluster,
+    glyphs: Vec<Glyph>,
+}
+
+fn shape_partial_cluster(
+    prep: &ParagraphLayoutPrep,
+    backend: &dyn FontBackend,
+    cluster_index: i32,
+    end: ScalarOffset,
+) -> ShapedPartial {
+    let original = &prep.natural_clusters[cluster_index as usize];
+    let range = TextRange::new(original.range.start(), end);
+    let role = prep
+        .cluster_roles
+        .get(cluster_index as usize)
+        .copied()
+        .unwrap_or(FontRole::Unknown);
+    let style = (prep.style_at)(range.start());
+    let (mut shaped, display, _) = shape_text_segment(
+        backend,
+        &prep.text,
+        range,
+        style,
+        role,
+        &prep.punctuation_glyph_substitutor,
+    );
+    let advance = position_ellipsis_segment(&mut shaped.shaping, 0.0);
+    let mut cluster = original.clone();
+    cluster.range = range;
+    cluster.text = prep.text.slice_text(range);
+    cluster.display_text = display;
+    cluster.font_face = Some(shaped.face);
+    cluster.advance = advance;
+    let glyphs = shaped
+        .shaping
+        .glyph_runs
+        .into_iter()
+        .flat_map(|run| run.glyphs)
+        .collect::<Vec<_>>();
+    ShapedPartial { cluster, glyphs }
+}
+
+/// 按原始可见行确定触发条件，选中候选后就地替换该行的范围与宽度。
+fn plan_ellipsis_adjustment(
+    prep: &ParagraphLayoutPrep,
+    backend: &dyn FontBackend,
+    plan: &mut LineBreakPlanningStageResult,
+    config: &LineBreakerConfig,
+    visible_count: usize,
+) -> EllipsisAdjustment {
+    let style = &prep.input.paragraph_style;
+    let mut adjustment = EllipsisAdjustment::default();
+    let Some(measurement) = &config.measurement else {
+        return adjustment;
+    };
+    let lines = &mut plan.line_solution.lines;
+    let has_hidden_lines = visible_count < lines.len();
+    let mut inline = None;
+    let mut block = None;
+    for (index, line) in lines.iter_mut().take(visible_count).enumerate() {
+        let (direction, marker, cache) = if index + 1 == visible_count
+            && has_hidden_lines
+            && let Some(marker) = &style.block_ellipsis
+        {
+            (EllipsisDirection::Block, marker, &mut block)
+        } else if !line.cluster_range.is_empty()
+            && line.adjusted_width > line.measurement_limit
+            && let Some(marker) = &style.inline_ellipsis
+        {
+            (EllipsisDirection::Inline, marker, &mut inline)
+        } else {
+            continue;
+        };
+        let budget = line.measurement_limit - marker.offset;
+        if budget < 0.0 {
+            continue;
+        }
+        let markers = cache.get_or_insert_with(|| EllipsisMeasurement::new(prep, backend, marker));
+        let candidates = markers.candidates(line, config, direction);
+        let selected = select_ellipsis_prefix(&candidates, |candidate| {
+            let range = candidate.cluster_range;
+            let mut partial = candidate.partial_cluster.map(|i| {
+                shape_partial_cluster(prep, backend, i, candidate.end)
+            });
+            let body = measurement.measure_ellipsis_prefix(
+                range,
+                partial.as_mut().map(|p| &mut p.cluster),
+            );
+            let retained = measurement.ellipsis_body_range(range);
+            let gap = if retained.is_empty() {
+                0.0
+            } else {
+                markers.leading_gap(candidate, retained.last())
+            };
+            let measured = markers.measure_if_fits(candidate, budget - body.adjusted - gap)?;
+            Some((*candidate, partial, body, gap, measured.clone()))
+        });
+        if let Some((candidate, partial, body, gap, measured)) = selected {
+            let range = candidate.cluster_range;
+            line.source_range = TextRange::new(line.source_range.start(), candidate.end);
+            line.cluster_range = range;
+            line.natural_width = body.natural + gap + measured.advance;
+            line.adjusted_width = body.adjusted + gap + measured.advance;
+            line.hanging_cluster_indices.clear();
+            line.repair = None;
+            line.white_space_adjustments = if range.is_empty() {
+                Vec::new()
+            } else {
+                measurement.adjustments(range, LineEndReason::ParagraphEnd, f32::INFINITY, &[])
+            };
+            adjustment.lines.resize(index + 1, None);
+            adjustment.lines[index] = Some(Box::new(LineEllipsisGeometry {
+                direction,
+                end: candidate.end,
+                style_source: candidate.style_source,
+                partial_cluster: candidate.partial_cluster,
+                marker: measured,
+                leading_gap: gap,
+                offset: marker.offset,
+                base_indent: if index == 0 { plan.first_line_indent } else { plan.block_indent },
+            }));
+            if let Some(partial) = partial {
+                adjustment.partial_glyphs.insert(partial.cluster.range, partial.glyphs);
+                adjustment.partial_overrides.push((range.last(), partial.cluster));
+            }
+        }
+    }
+    adjustment
+}
+
 fn resolve_auto_space_edge_trims(
     prep: &ParagraphLayoutPrep,
-    plan: &LineBreakPlanningStageResult,
+    lines: &[LineCandidate],
     push_in_raw_trims: &HashMap<i32, f32>,
     trims: &mut HashMap<i32, f32>,
 ) -> Vec<LineEdgeTrimDecisionInfo> {
     let auto_space_gap = prep.clreq_profile.auto_space.gap_em * prep.font_size;
     let mut decisions = Vec::new();
-    for line in &plan.line_solution.lines {
+    for line in lines {
         if line.cluster_range.is_empty() {
             continue;
         }

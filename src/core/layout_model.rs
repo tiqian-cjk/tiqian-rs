@@ -302,6 +302,8 @@ pub struct LineBox {
     pub hyphen_advance: f32,
     /// 在 `indent + visual_width` 重放的 synthetic line-end hyphen shape-once glyph。
     pub hyphen_glyphs: Vec<Glyph>,
+    /// P3 内部保留的行尾省略几何；公开结果与查询消费留待 P4。
+    pub(crate) ellipsis: Option<alloc::boxed::Box<crate::layout::ellipsis::LineEllipsisGeometry>>,
 }
 impl LineBox {
     #[allow(clippy::too_many_arguments)]
@@ -331,6 +333,7 @@ impl LineBox {
                 end_reason: LineEndReason::ParagraphEnd,
                 hyphen_advance: 0.0,
                 hyphen_glyphs: Vec::new(),
+                ellipsis: None,
             },
         }
     }
@@ -361,6 +364,13 @@ impl LineBoxBuilder {
     }
     pub fn hyphen_glyphs(mut self, value: Vec<Glyph>) -> Self {
         self.line.hyphen_glyphs = value;
+        self
+    }
+    pub(crate) fn ellipsis(
+        mut self,
+        value: Option<alloc::boxed::Box<crate::layout::ellipsis::LineEllipsisGeometry>>,
+    ) -> Self {
+        self.line.ellipsis = value;
         self
     }
     pub fn build(self) -> LineBox {

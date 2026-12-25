@@ -9,8 +9,11 @@ use super::line_break_planning_stage::ParagraphLayoutPrep;
 use super::line_breaker::{LineBreakerConfig, LineCandidate};
 use super::paragraph_shaping_stage::{shape_text_segment, shaping_segments};
 use super::progressive_break_decisions::ProgressiveBreakTier;
+use super::punctuation_geometry_stage::mode_for_narrow;
 use super::quote_pair_analyzer::with_contextual_quote_roles;
-use crate::common::HashMap;
+use crate::clreq::clreq_profile::AutoSpaceMode;
+use crate::common::{Arc, HashMap};
+use crate::core::east_asian_spacing::{EastAsianSpacingValue, unicode_east_asian_spacing};
 use crate::core::geometry::{ScalarOffset, TextRange};
 use crate::core::int_range::IntRange;
 use crate::core::layout_model::{GlyphRun, SyntheticClusterKind};
@@ -20,7 +23,7 @@ use crate::core::text_model::{Ellipsis, TextSpan, TextStyle};
 use crate::font::font_policy::{CjkFontRoleClassifier, FontRole, FontRoleContext};
 use crate::linebreak::line_break::is_mandatory_break_code_point;
 use crate::shaping::font_backend::FontBackend;
-use crate::shaping::text_shaper::specific_script;
+use crate::shaping::text_shaper::{ShapingResult, specific_script};
 use alloc::{collections::BTreeSet, format, string::String, vec::Vec};
 
 /// 行内超宽与块方向截断使用不同的候选顺序。
@@ -30,6 +33,20 @@ pub enum EllipsisDirection {
     Block,
 }
 
+/// P3 内部暂存的合成省略几何，随目标行保存；公开结果与查询消费留待 P4。
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct LineEllipsisGeometry {
+    pub direction: EllipsisDirection,
+    pub end: ScalarOffset,
+    pub style_source: Option<ScalarOffset>,
+    pub partial_cluster: Option<i32>,
+    pub marker: MeasuredEllipsis,
+    /// 正文与标记之间的自动间距，不属于标记字形或预留区。
+    pub leading_gap: f32,
+    pub offset: f32,
+    pub base_indent: f32,
+}
+
 /// `end` 是保留前缀的排他末端。落在排版簇内部时，行调整阶段须重新塑造保留部分。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EllipsisCandidate {
@@ -37,6 +54,7 @@ pub struct EllipsisCandidate {
     pub style_source: Option<ScalarOffset>,
     pub partial_cluster: Option<i32>,
     pub normal_break: bool,
+    pub(crate) cluster_range: IntRange,
     left_role: Option<FontRole>,
 }
 
@@ -130,6 +148,7 @@ fn ellipsis_candidates(
             style_source,
             partial_cluster: inside.then_some(cluster_index),
             normal_break,
+            cluster_range: IntRange::new(line.cluster_range.first(), cluster_index),
             left_role,
         };
         if normal_break {
@@ -151,16 +170,60 @@ fn ellipsis_candidates(
         style_source: None,
         partial_cluster: None,
         normal_break: false,
+        cluster_range: IntRange::EMPTY,
         left_role: None,
     });
     result
+}
+
+/// 按候选优先级搜索。正文簇已按样式切分，簇内只在左侧脚本一致时二分。
+pub(crate) fn select_ellipsis_prefix<T>(
+    candidates: &[EllipsisCandidate],
+    mut probe: impl FnMut(&EllipsisCandidate) -> Option<T>,
+) -> Option<T> {
+    const EXACT_LIMIT: usize = 32;
+    const RECHECK: usize = 4;
+    for group in candidates.chunk_by(|a, b| {
+        a.partial_cluster == b.partial_cluster && a.left_role == b.left_role
+    }) {
+        if group[0].partial_cluster.is_none() || group.len() <= EXACT_LIMIT {
+            if let Some(found) = group.iter().find_map(&mut probe) {
+                return Some(found);
+            }
+            continue;
+        }
+        if let Some(found) = probe(&group[0]) {
+            return Some(found);
+        }
+        // 候选由长到短排列。保留已实测的可用结果，避免对入选前缀再次塑形。
+        let (mut lo, mut hi) = (1, group.len());
+        let mut best = None;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if let Some(found) = probe(&group[mid]) {
+                hi = mid;
+                best = Some(found);
+            } else {
+                lo = mid + 1;
+            }
+        }
+        // 分界前一项已测过且放不下，复核更长的相邻前缀以处理局部非单调宽度。
+        let start = hi.saturating_sub(RECHECK).max(1);
+        if start < hi - 1 && let Some(found) = group[start..hi - 1].iter().find_map(&mut probe) {
+            return Some(found);
+        }
+        if best.is_some() {
+            return best;
+        }
+    }
+    None
 }
 
 /// 字形的 x 相对标记起点，y 相对继承样式的基线；字形范围只索引标记文本。
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasuredEllipsis {
     pub advance: f32,
-    pub glyph_runs: Vec<GlyphRun>,
+    pub glyph_runs: Arc<[GlyphRun]>,
 }
 
 /// 同一段落、同一标记的候选共享测量。样式和左侧强脚本共同决定字形。
@@ -168,6 +231,7 @@ pub struct EllipsisMeasurement<'a> {
     prep: &'a ParagraphLayoutPrep,
     backend: &'a dyn FontBackend,
     text: Text,
+    leading_edge: EastAsianSpacingValue,
     bases: Vec<(ScalarOffset, ScalarOffset)>,
     styles: Vec<(ScalarOffset, Option<usize>)>,
     cache: HashMap<ShapeKey<'a>, MeasuredEllipsis>,
@@ -225,6 +289,7 @@ impl<'a> EllipsisMeasurement<'a> {
         Self {
             prep,
             backend,
+            leading_edge: unicode_east_asian_spacing::resolved_edges(&text, &prep.input.text_style.locale).leading,
             text,
             bases,
             styles: style_boundaries(&prep.input.content.spans),
@@ -255,6 +320,22 @@ impl<'a> EllipsisMeasurement<'a> {
         index.map_or(&self.prep.input.text_style, |i| {
             &self.prep.input.content.spans[i].style
         })
+    }
+
+    /// 标记与正文使用同一套宽窄字符间距策略。已裁掉的尾空白不作为相邻字符。
+    pub(crate) fn leading_gap(&self, candidate: &EllipsisCandidate, last: i32) -> f32 {
+        use EastAsianSpacingValue::{Narrow, Wide};
+        let policy = self.prep.clreq_profile.auto_space;
+        let narrow = match (self.prep.east_asian_spacing_edges[last as usize].trailing, self.leading_edge) {
+            (Wide, Narrow) => self.text.chars().next(),
+            (Narrow, Wide) => candidate.style_source.and_then(|i| self.prep.text.char_at_or_none(i)),
+            _ => return 0.0,
+        };
+        if mode_for_narrow(narrow, policy).is_some_and(|mode| mode != AutoSpaceMode::Disabled) {
+            policy.gap_em * self.prep.font_size
+        } else {
+            0.0
+        }
     }
 
     /// 只接受完整标记。调用方传入扣除正文、边界间距与预留量后的空间。
@@ -316,6 +397,26 @@ fn style_boundaries(spans: &[TextSpan]) -> Vec<(ScalarOffset, Option<usize>)> {
     boundaries
 }
 
+/// 将各簇局部的字形位置换算到同一起点，返回这一段末端的笔位置。
+pub(crate) fn position_ellipsis_segment(shaping: &mut ShapingResult, start: f32) -> f32 {
+    let mut pen = start;
+    let mut origins = HashMap::new();
+    for cluster in &shaping.clusters {
+        if shaping.clusters.len() > 1 {
+            origins.insert(cluster.range, pen);
+        }
+        pen += cluster.advance;
+    }
+    if start != 0.0 || !origins.is_empty() {
+        for run in &mut shaping.glyph_runs {
+            for glyph in &mut run.glyphs {
+                glyph.x += origins.get(&glyph.cluster_range).copied().unwrap_or(start);
+            }
+        }
+    }
+    pen
+}
+
 fn shape_marker(
     prep: &ParagraphLayoutPrep,
     backend: &dyn FontBackend,
@@ -323,13 +424,11 @@ fn shape_marker(
     style: &TextStyle,
     left_role: Option<FontRole>,
 ) -> MeasuredEllipsis {
-    let mut result = MeasuredEllipsis {
-        advance: 0.0,
-        glyph_runs: Vec::new(),
-    };
     if text.is_empty() {
-        return result;
+        return MeasuredEllipsis { advance: 0.0, glyph_runs: Arc::default() };
     }
+    let mut advance = 0.0;
+    let mut glyph_runs = Vec::new();
     let context = FontRoleContext::new(
         style.locale.clone(),
         Some(format!("{:?}", prep.clreq_profile.region)),
@@ -343,7 +442,7 @@ fn shape_marker(
         }
         for range in shaping_segments(resolved.role, resolved.range, text) {
             let mut append = |range| {
-                let (shaped, _, _) = shape_text_segment(
+                let (mut shaped, _, _) = shape_text_segment(
                     backend,
                     text,
                     range,
@@ -351,19 +450,11 @@ fn shape_marker(
                     resolved.role,
                     &prep.punctuation_glyph_substitutor,
                 );
-                let mut origins = HashMap::new();
-                let start = result.advance;
-                for cluster in &shaped.shaping.clusters {
-                    if shaped.shaping.clusters.len() > 1 {
-                        origins.insert(cluster.range, result.advance);
-                    }
-                    result.advance += cluster.advance;
-                }
-                for mut run in shaped.shaping.glyph_runs {
-                    for glyph in &mut run.glyphs {
-                        glyph.x += origins.get(&glyph.cluster_range).copied().unwrap_or(start);
-                    }
-                    result.glyph_runs.push(run);
+                advance = position_ellipsis_segment(&mut shaped.shaping, advance);
+                if glyph_runs.is_empty() {
+                    glyph_runs = shaped.shaping.glyph_runs;
+                } else {
+                    glyph_runs.extend(shaped.shaping.glyph_runs);
                 }
             };
             if resolved.role != FontRole::WesternText || text.slice(range).is_ascii() {
@@ -389,5 +480,5 @@ fn shape_marker(
             append(TextRange::new(start, range.end()));
         }
     }
-    result
+    MeasuredEllipsis { advance, glyph_runs: glyph_runs.into() }
 }

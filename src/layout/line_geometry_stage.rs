@@ -1,7 +1,7 @@
 // 对应 Kotlin 源文件：engine/src/commonMain/kotlin/org/tiqian/layout/LineGeometryStage.kt
 
 use crate::common::HashMap;
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{boxed::Box, string::String, vec, vec::Vec};
 
 use super::super::clreq::clreq_profile::PunctuationClass;
 use super::super::core::geometry::TextRange;
@@ -20,6 +20,7 @@ use super::super::font::font_metrics::{FontMetricsRequest, MetricBox};
 use super::super::font::font_policy::{LayoutFontMetrics, RawFontMetrics};
 use super::super::shaping::font_backend::FontResolution;
 use super::annotation_geometry_stage::RubyFontGeometry;
+use super::ellipsis::LineEllipsisGeometry;
 use super::line_optimization::LineSolution;
 use super::paragraph_shaping_stage::{append_glyphs_with_cluster_range, is_inline_object_cluster};
 use super::punctuation_geometry_ledger::cluster_index_range_for;
@@ -40,6 +41,7 @@ pub struct LineVerticalGeometryStageResult {
     pub line_baseline: Vec<f32>,
     pub line_top: Vec<f32>,
     pub line_bottom: Vec<f32>,
+    pub(crate) height_limit: usize,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClusterMetricDecision {
@@ -55,6 +57,17 @@ pub struct ResolvedLineMetrics {
     pub baseline: f32,
     pub height: f32,
     pub extra_leading: f32,
+}
+
+/// 行盒底边按排版顺序递增。只需查到行数上限后的第一行，便能区分两个限制同时生效的情况。
+fn resolve_height_line_limit(input: &LayoutInput, line_bottom: &[f32]) -> usize {
+    let max_height = input.constraints.max_height();
+    if max_height.is_finite() {
+        let end = line_bottom.len().min(input.constraints.max_lines() as usize + 1);
+        line_bottom[..end].partition_point(|&bottom| bottom <= max_height)
+    } else {
+        line_bottom.len()
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -77,7 +90,8 @@ pub fn build_line_boxes(
         .iter()
         .map(|cluster| cluster.advance)
         .collect();
-    build_line_boxes_with_trimmed_advances(
+    let mut laid_out_lines = Vec::new();
+    build_line_boxes_with_trimmed_advances_into(
         input,
         line_solution,
         &trimmed_advances,
@@ -89,43 +103,10 @@ pub fn build_line_boxes(
         line_baseline,
         line_top,
         line_bottom,
+        resolve_height_line_limit(input, &line_bottom[..line_solution.lines.len()]),
         line_hyphen_advance_at,
         hyphen_glyphs,
-    )
-}
-
-/// 使用裁边后的 cluster advance 切片装配行框，避免同时持有两份完整 `Vec<Cluster>`。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn build_line_boxes_with_trimmed_advances(
-    input: &LayoutInput,
-    line_solution: &LineSolution,
-    trimmed_advances: &[f32],
-    final_clusters: &[Cluster],
-    first_line_indent: f32,
-    block_indent: f32,
-    measure: f32,
-    grid_body_offset: f32,
-    line_baseline: &[f32],
-    line_top: &[f32],
-    line_bottom: &[f32],
-    line_hyphen_advance_at: &dyn Fn(i32) -> f32,
-    hyphen_glyphs: &[Glyph],
-) -> LineBoxStageResult {
-    let mut laid_out_lines = Vec::new();
-    build_line_boxes_with_trimmed_advances_into(
-        input,
-        line_solution,
-        trimmed_advances,
-        final_clusters,
-        first_line_indent,
-        block_indent,
-        measure,
-        grid_body_offset,
-        line_baseline,
-        line_top,
-        line_bottom,
-        line_hyphen_advance_at,
-        hyphen_glyphs,
+        &mut [],
         &mut laid_out_lines,
         false,
     )
@@ -144,21 +125,15 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
     line_baseline: &[f32],
     line_top: &[f32],
     line_bottom: &[f32],
+    height_limit: usize,
     line_hyphen_advance_at: &dyn Fn(i32) -> f32,
     hyphen_glyphs: &[Glyph],
+    ellipsis_lines: &mut [Option<Box<LineEllipsisGeometry>>],
     laid_out_lines: &mut Vec<LineBox>,
     move_visible: bool,
 ) -> LineBoxStageResult {
     let total_lines = line_solution.lines.len();
     let line_limit = input.constraints.max_lines() as usize;
-    let max_height = input.constraints.max_height();
-    // 行盒底边按排版顺序递增。只需查到行数上限后的第一行，便能区分两个限制同时生效的情况。
-    let height_limit = if max_height.is_finite() {
-        let end = total_lines.min(line_limit + 1);
-        line_bottom[..end].partition_point(|&bottom| bottom <= max_height)
-    } else {
-        total_lines
-    };
     let visible_count = line_limit.min(height_limit);
     // 诊断和公开阶段需要全部行；普通装配只保留可见行。
     let count = if move_visible {
@@ -169,31 +144,38 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
     laid_out_lines.clear();
     laid_out_lines.reserve_exact(count);
     for (line_index, candidate) in line_solution.lines.iter().take(count).enumerate() {
-        // 空行归一为正零；悬挂仅从测量扣除，最终 advance 保留。
-        let white_space_hang: f32 = candidate.measurement.as_ref().map_or_else(
-            || {
-                candidate
-                    .white_space_adjustments
-                    .iter()
-                    .map(|record| record.hanging_advance)
-                    .sum()
-            },
-            |measurement| {
-                measurement.final_hanging_advance_from_advances(
-                    candidate.cluster_range,
-                    candidate.end_reason,
-                    candidate.measurement_limit,
-                    trimmed_advances,
-                )
-            },
-        );
+        let marker = ellipsis_lines.get_mut(line_index).and_then(Option::take);
+        let ellipsis = marker.as_deref();
+        let marker_advance = ellipsis.map_or(0.0, |value| value.leading_gap + value.marker.advance);
+        // 空行归一为正零；悬挂仅从测量扣除，最终 advance 保留。标记之后不再沿用原行尾悬挂。
+        let white_space_hang: f32 = if ellipsis.is_some() {
+            0.0
+        } else {
+            candidate.measurement.as_ref().map_or_else(
+                || {
+                    candidate
+                        .white_space_adjustments
+                        .iter()
+                        .map(|record| record.hanging_advance)
+                        .sum()
+                },
+                |measurement| {
+                    measurement.final_hanging_advance_from_advances(
+                        candidate.cluster_range,
+                        candidate.end_reason,
+                        candidate.measurement_limit,
+                        trimmed_advances,
+                    )
+                },
+            )
+        };
         let adjusted_width: f32 = (candidate
             .cluster_range
             .into_iter()
             .filter(|index| !candidate.hanging_cluster_indices.contains(index))
             .map(|index| trimmed_advances[index as usize])
             .sum::<f32>()
-            + 0.0
+            + marker_advance
             - white_space_hang)
             .max(0.0);
         let visual_width: f32 = candidate
@@ -201,14 +183,19 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
             .into_iter()
             .map(|index| final_clusters[index as usize].advance)
             .sum::<f32>()
-            + 0.0;
-        let hanging_punctuation_advance: f32 = candidate
-            .hanging_cluster_indices
-            .iter()
-            .map(|index| final_clusters[*index as usize].advance)
-            .sum::<f32>()
-            + 0.0;
-        let final_white_space_hang =
+            + marker_advance;
+        let hanging_punctuation_advance: f32 = if ellipsis.is_some() {
+            0.0
+        } else {
+            candidate
+                .hanging_cluster_indices
+                .iter()
+                .map(|index| final_clusters[*index as usize].advance)
+                .sum::<f32>()
+        };
+        let final_white_space_hang = if ellipsis.is_some() {
+            0.0
+        } else {
             candidate
                 .measurement
                 .as_ref()
@@ -219,30 +206,39 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
                         candidate.measurement_limit,
                         final_clusters,
                     )
-                });
+                })
+        };
         let alignment_width =
             (visual_width - hanging_punctuation_advance - final_white_space_hang).max(0.0);
-        let drawable = !candidate.cluster_range.is_empty()
-            && candidate
-                .cluster_range
-                .into_iter()
-                .any(|index| !final_clusters[index as usize].display_text.is_empty());
-        let base_indent = if !drawable {
+        let drawable = ellipsis.is_some()
+            || (!candidate.cluster_range.is_empty()
+                && candidate
+                    .cluster_range
+                    .into_iter()
+                    .any(|index| !final_clusters[index as usize].display_text.is_empty()));
+        let base_indent = if let Some(ellipsis) = ellipsis {
+            ellipsis.base_indent
+        } else if !drawable {
             0.0
         } else if candidate.cluster_range.first() == 0 {
             first_line_indent
         } else {
             block_indent
         };
-        let hyphen_advance = line_hyphen_advance_at(line_index as i32);
+        let hyphen_advance = if ellipsis.is_some() {
+            0.0
+        } else {
+            line_hyphen_advance_at(line_index as i32)
+        };
         let limit = measure - base_indent;
+        let alignment_limit = ellipsis.map_or(limit, |value| limit - value.offset);
         let alignment_inset = if candidate.end_reason == LineEndReason::AutoWrap {
             0.0
         } else {
             match input.paragraph_style.last_line_alignment {
                 LastLineAlignment::Start => 0.0,
-                LastLineAlignment::Center => ((limit - alignment_width) / 2.0).max(0.0),
-                LastLineAlignment::End => (limit - alignment_width).max(0.0),
+                LastLineAlignment::Center => ((alignment_limit - alignment_width) / 2.0).max(0.0),
+                LastLineAlignment::End => (alignment_limit - alignment_width).max(0.0),
             }
         };
         laid_out_lines.push(
@@ -266,6 +262,7 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
             } else {
                 Vec::new()
             })
+            .ellipsis(marker)
             .build(),
         );
     }
@@ -353,6 +350,7 @@ pub fn resolve_line_vertical_geometry(
             inline_object_line_height_decision: None,
             line_baseline,
             line_top,
+            height_limit: resolve_height_line_limit(input, &line_bottom),
             line_bottom,
         };
     }
@@ -550,6 +548,7 @@ pub fn resolve_line_vertical_geometry(
         inline_object_line_height_decision,
         line_baseline,
         line_top,
+        height_limit: resolve_height_line_limit(input, &line_bottom),
         line_bottom,
     }
 }
@@ -663,6 +662,7 @@ pub fn build_glyph_runs(
         final_clusters,
         open_type_features_by_cluster_range,
         shaped_glyphs_by_cluster_range,
+        &HashMap::new(),
         atom_class_by_range,
         font_resolutions,
         &mut runs,
@@ -675,6 +675,7 @@ pub(crate) fn build_glyph_runs_into(
     final_clusters: &[Cluster],
     open_type_features_by_cluster_range: &HashMap<TextRange, Vec<String>>,
     shaped_glyphs_by_cluster_range: &HashMap<TextRange, Vec<Glyph>>,
+    partial_glyphs: &HashMap<TextRange, Vec<Glyph>>,
     atom_class_by_range: &HashMap<TextRange, PunctuationClass>,
     font_resolutions: &HashMap<TextRange, FontResolution>,
     runs: &mut Vec<GlyphRun>,
@@ -719,7 +720,10 @@ pub(crate) fn build_glyph_runs_into(
         let mut advance = 0.0;
         for (fallback_id, cluster) in clusters.iter().enumerate() {
             advance += cluster.advance;
-            if let Some(shaped) = shaped_glyphs_by_cluster_range.get(&cluster.range) {
+            if let Some(shaped) = shaped_glyphs_by_cluster_range
+                .get(&cluster.range)
+                .or_else(|| partial_glyphs.get(&cluster.range))
+            {
                 let start = glyphs.len();
                 append_glyphs_with_cluster_range(&mut glyphs, shaped, cluster);
                 if has_atoms

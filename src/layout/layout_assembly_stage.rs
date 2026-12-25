@@ -5,14 +5,14 @@
 // （诊断记录，由 `debug-info` feature 控制是否编译）。
 
 use crate::common::HashMap;
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 
 use super::super::core::geometry::{ScalarOffset, Size, TextRange};
 use super::super::core::int_range::IntRange;
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::LayoutDebugInfo;
 use super::super::core::layout_model::{
-    Cluster, ClusterGeometryDecisionInfo, EmphasisDotGeometry, GlyphRun, InlineObjectGeometry,
+    Cluster, ClusterGeometryDecisionInfo, EmphasisDotGeometry, Glyph, GlyphRun, InlineObjectGeometry,
     LayoutOutput, LayoutResult, LineBox, LineEdgeTrimDecisionInfo, LineEndReason,
     LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry, ResolvedFontMetrics, ResolvedFontRole,
 };
@@ -22,14 +22,14 @@ use super::annotation_geometry_stage::{
     AnnotationGeometryRequest, AnnotationGeometryStageResult,
     resolve_annotation_geometry_with_bopomofo_cache,
 };
+use super::ellipsis::LineEllipsisGeometry;
 #[cfg(feature = "debug-info")]
 use super::layout_debug_assembly::{LayoutDebugStageInput, build_layout_debug_info};
 use super::line_break_planning_stage::{LineBreakPlanningStageResult, ParagraphLayoutPrep};
 use super::line_geometry_stage::{
-    build_glyph_runs_into, build_line_boxes_with_trimmed_advances_into,
-    resolve_line_vertical_geometry,
+    LineVerticalGeometryStageResult, build_glyph_runs_into,
+    build_line_boxes_with_trimmed_advances_into, resolve_line_vertical_geometry,
 };
-use super::line_optimization::LineSolution;
 use super::white_space::LineWhiteSpaceAction;
 
 /// 跨 `layout_into` 调用复用的结果容器。
@@ -72,11 +72,16 @@ pub struct LayoutAssemblyInput {
 pub struct LayoutAssemblyRequest<'a> {
     pub prep: &'a ParagraphLayoutPrep,
     pub plan: &'a LineBreakPlanningStageResult,
-    pub line_solution: &'a LineSolution,
     pub input: LayoutAssemblyInput,
     /// 行高计算所需的亚像素行位置，按行索引取值。
     pub line_hyphen_advance_at: &'a dyn Fn(usize) -> f32,
     pub font_backend: &'a dyn FontBackend,
+    /// P3 在调整前已按原始行解算出的行高几何，避免截断改变行高或重复整段测量。
+    pub(crate) vertical_geometry: Option<LineVerticalGeometryStageResult>,
+    /// 与行索引对齐的内部省略几何；公开消费留待 P4。
+    pub(crate) ellipsis_lines: Vec<Option<Box<LineEllipsisGeometry>>>,
+    /// 只覆盖本次截断重塑的簇，段落共享的字形索引保持不变。
+    pub(crate) partial_glyphs: &'a HashMap<TextRange, Vec<Glyph>>,
     /// 诊断装配中与行调整内部状态无关的输入。
     #[cfg(feature = "debug-info")]
     pub debug_stage: LayoutDebugStageInput<'a>,
@@ -125,14 +130,17 @@ pub(crate) fn assemble_paragraph_parts(
     let LayoutAssemblyRequest {
         prep,
         plan,
-        line_solution,
         input,
         line_hyphen_advance_at,
         font_backend,
+        vertical_geometry,
+        mut ellipsis_lines,
+        partial_glyphs,
         #[cfg(feature = "debug-info")]
         debug_stage,
     } = request;
     let input_ref = &prep.input;
+    let line_solution = &plan.line_solution;
     let LayoutAssemblyInput {
         trimmed_advances,
         final_clusters,
@@ -146,25 +154,28 @@ pub(crate) fn assemble_paragraph_parts(
         &final_clusters,
         &prep.open_type_features_by_cluster_range,
         &prep.shaped_glyphs_by_cluster_range,
+        partial_glyphs,
         &prep.atom_class_by_range,
         &prep.font_resolutions,
         &mut glyph_runs,
     );
-    let vertical_geometry = resolve_line_vertical_geometry(
-        input_ref,
-        prep.font_size,
-        &prep.pinyin_spans,
-        &prep.natural_clusters,
-        line_solution,
-        &prep.ruby_font_geometry_by_span,
-        plan.existing_interline_space,
-        plan.base_line_metrics,
-        plan.base_face_height,
-        plan.ruby_extent,
-        &prep.inline_object_by_cluster_index,
-        plan.base_ascent,
-        plan.base_descent,
-    );
+    let vertical_geometry = vertical_geometry.unwrap_or_else(|| {
+        resolve_line_vertical_geometry(
+            input_ref,
+            prep.font_size,
+            &prep.pinyin_spans,
+            &prep.natural_clusters,
+            line_solution,
+            &prep.ruby_font_geometry_by_span,
+            plan.existing_interline_space,
+            plan.base_line_metrics,
+            plan.base_face_height,
+            plan.ruby_extent,
+            &prep.inline_object_by_cluster_index,
+            plan.base_ascent,
+            plan.base_descent,
+        )
+    });
     let line_boxes = build_line_boxes_with_trimmed_advances_into(
         input_ref,
         line_solution,
@@ -177,8 +188,10 @@ pub(crate) fn assemble_paragraph_parts(
         &vertical_geometry.line_baseline,
         &vertical_geometry.line_top,
         &vertical_geometry.line_bottom,
+        vertical_geometry.height_limit,
         &|index| line_hyphen_advance_at(index as usize),
         &prep.hyphen_glyphs,
+        &mut ellipsis_lines,
         &mut reuse.lines,
         !cfg!(feature = "debug-info"),
     );
@@ -240,7 +253,6 @@ pub(crate) fn assemble_paragraph_parts(
     let mut layout = build_layout_output(
         prep,
         plan,
-        line_solution,
         &final_clusters,
         edge_trim_decisions,
         resolved_clusters,
@@ -255,13 +267,12 @@ pub(crate) fn assemble_paragraph_parts(
     let debug = build_paragraph_debug(
         debug_stage,
         prep,
-        line_solution,
-        &final_clusters,
         &annotation,
         &line_boxes,
         &vertical_geometry,
         geometry_decisions,
         &layout.line_edge_trims,
+        &layout.white_space.line_adjustments,
     );
     let lines = line_boxes.visible_lines;
     AssembledParagraph {
@@ -315,7 +326,6 @@ fn build_empty_paragraph_line(
 fn build_layout_output(
     prep: &ParagraphLayoutPrep,
     plan: &LineBreakPlanningStageResult,
-    line_solution: &LineSolution,
     final_clusters: &[Cluster],
     edge_trim_decisions: Vec<LineEdgeTrimDecisionInfo>,
     resolved_clusters: Vec<ResolvedClusterGeometry>,
@@ -401,20 +411,25 @@ fn build_layout_output(
         .extend(annotation.decoration_segments.iter().cloned());
     inline_objects.clear();
     // 诊断保留整段的对象决策，运行时几何只引用可见行内的对象。
-    inline_objects.extend(annotation.inline_object_decisions.iter().filter_map(|decision| {
-        let line = visible_lines.get(decision.line_index as usize)?;
-        if !line.cluster_range.contains(decision.cluster_index) {
-            return None;
-        }
-        Some(InlineObjectGeometry {
-            range: decision.range,
-            cluster_index: decision.cluster_index,
-            line_index: decision.line_index,
-            advance: decision.advance,
-            ascent: decision.ascent,
-            descent: decision.descent,
-        })
-    }));
+    inline_objects.extend(
+        annotation
+            .inline_object_decisions
+            .iter()
+            .filter_map(|decision| {
+                let line = visible_lines.get(decision.line_index as usize)?;
+                if !line.cluster_range.contains(decision.cluster_index) {
+                    return None;
+                }
+                Some(InlineObjectGeometry {
+                    range: decision.range,
+                    cluster_index: decision.cluster_index,
+                    line_index: decision.line_index,
+                    advance: decision.advance,
+                    ascent: decision.ascent,
+                    descent: decision.descent,
+                })
+            }),
+    );
     white_space.units.clear();
     white_space.units.extend(
         prep.natural_clusters
@@ -423,8 +438,9 @@ fn build_layout_output(
     );
     white_space.line_adjustments.clear();
     resolve_line_white_space_into(
-        &line_solution.lines,
+        &plan.line_solution.lines,
         final_clusters,
+        visible_lines,
         &mut white_space.line_adjustments,
     );
     white_space.auto_space.clear();
@@ -452,13 +468,14 @@ pub fn resolve_line_white_space(
     final_clusters: &[Cluster],
 ) -> Vec<LineWhiteSpaceDecisionInfo> {
     let mut out = Vec::new();
-    resolve_line_white_space_into(lines, final_clusters, &mut out);
+    resolve_line_white_space_into(lines, final_clusters, &[], &mut out);
     out
 }
 
 fn resolve_line_white_space_into(
     lines: &[super::line_optimization::LineCandidate],
     final_clusters: &[Cluster],
+    visible_lines: &[LineBox],
     out: &mut Vec<LineWhiteSpaceDecisionInfo>,
 ) {
     out.clear();
@@ -480,6 +497,9 @@ fn resolve_line_white_space_into(
                 line_range: line.source_range,
                 adjustment,
             });
+        }
+        if visible_lines.get(index).is_some_and(|line| line.ellipsis.is_some()) {
+            continue;
         }
         if let Some(measurement) = &line.measurement {
             for adjustment in measurement.final_hanging_adjustments(
@@ -506,13 +526,12 @@ fn resolve_line_white_space_into(
 fn build_paragraph_debug<'a>(
     mut stage: LayoutDebugStageInput<'a>,
     prep: &'a ParagraphLayoutPrep,
-    line_solution: &'a LineSolution,
-    final_clusters: &[Cluster],
     annotation: &'a AnnotationGeometryStageResult,
     line_boxes: &'a super::line_geometry_stage::LineBoxStageResult,
     vertical_geometry: &super::line_geometry_stage::LineVerticalGeometryStageResult,
     geometry_decisions: Vec<ClusterGeometryDecisionInfo>,
     edge_trim_decisions: &[LineEdgeTrimDecisionInfo],
+    white_space_adjustments: &[LineWhiteSpaceDecisionInfo],
 ) -> LayoutDebugInfo {
     stage.geometry_decisions = geometry_decisions;
     stage.edge_trim_decisions = edge_trim_decisions.to_vec();
@@ -532,8 +551,7 @@ fn build_paragraph_debug<'a>(
         .iter()
         .filter_map(|cluster| prep.white_space_units.get(&cluster.range).copied())
         .collect();
-    debug.line_white_space_adjustments =
-        resolve_line_white_space(&line_solution.lines, final_clusters);
+    debug.line_white_space_adjustments = white_space_adjustments.to_vec();
     debug
 }
 

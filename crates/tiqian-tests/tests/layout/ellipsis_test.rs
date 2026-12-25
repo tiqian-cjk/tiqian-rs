@@ -5,17 +5,21 @@ use std::sync::{
 
 use super::font_backend_test_support::stub_backend_with_transform;
 use crate::support::DeterministicStubFontBackend;
-use tiqian::api::ParagraphBuilder;
+use tiqian::api::{ParagraphBuilder, ParagraphLayoutEngineBuilder};
 use tiqian::clreq::clreq_profile::BuiltInClreqProfileResolver;
 use tiqian::common::HashMap;
 use tiqian::core::font_face::FontFaceId;
 use tiqian::core::geometry::{LayoutConstraints, scalar_offset, text_range};
-use tiqian::core::layout_model::{Cluster, Glyph};
+use tiqian::core::int_range::IntRange;
+use tiqian::core::layout_model::{Cluster, Glyph, LayoutResult, LineEndReason};
+use tiqian::core::layout_queries::{occupied_bounds, positioned_clusters};
 use tiqian::core::text::Text;
 use tiqian::core::text_model::{
-    Ellipsis, InlineObjectSpan, LayoutInput, ParagraphStyle, RubySpan, TextSpan, TextStyle,
-    TextWrapMode, TiqianTextContent,
+    Ellipsis, InlineObjectSpan, LastLineAlignment, LayoutInput, LineLengthGrid, ParagraphStyle,
+    ParagraphStyleBuilder, RubySpan, TabSize, TextSpan, TextStyle, TextWrapMode, TiqianTextContent,
+    WhiteSpaceMode,
 };
+use tiqian::core::units::Ic;
 use tiqian::font::font_metrics::ScriptAwareFontMetricsNormalizer;
 use tiqian::font::font_policy::{CjkFontRoleClassifier, FontRole};
 use tiqian::layout::ellipsis::{
@@ -36,6 +40,7 @@ use tiqian::layout::width_independent_annotation_cache::{
     build_paragraph_layout_prep, prepare_width_independent_annotation,
     to_width_independent_annotation_key,
 };
+use tiqian::linebreak::english_hyphenation::english_hyphenation;
 use tiqian::linebreak::hyphenation::NoHyphenator;
 use tiqian::shaping::font_backend::{FontBackendRequest, FontBackendShapingResult};
 
@@ -346,5 +351,712 @@ fn block_prefers_normal_opportunities_then_falls_back_to_graphemes() {
         block
             .iter()
             .all(|c| !matches!(c.end.value(), 2 | 3) || !c.normal_break)
+    );
+}
+
+static NO_P3_HYPHENATOR: NoHyphenator = NoHyphenator;
+
+fn p3_style() -> ParagraphStyleBuilder {
+    ParagraphStyle::builder()
+        .white_space(WhiteSpaceMode::PreserveBreaks)
+        .first_line_indent(Some(Ic::ZERO))
+        .line_length_grid(LineLengthGrid::with_enabled(false))
+        .line_height(Some(24.0))
+}
+
+fn p3_layout(
+    text: &str,
+    width: f32,
+    height: f32,
+    max_lines: i32,
+    font_size: f32,
+    style: ParagraphStyle,
+) -> LayoutResult {
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
+    let mut style = style;
+    style.first_line_indent = Some(Ic::ZERO);
+    style.line_length_grid = LineLengthGrid::with_enabled(false);
+    style.line_height = Some(24.0);
+    engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from(text)),
+            LayoutConstraints::new(width, height, max_lines),
+        )
+        .text_style(TextStyle::builder().font_size(font_size).build())
+        .paragraph_style(style)
+        .build(),
+    )
+}
+
+fn body_advance(result: &LayoutResult, line_index: usize) -> f32 {
+    result.lines[line_index]
+        .cluster_range
+        .into_iter()
+        .map(|index| result.clusters[index as usize].advance)
+        .sum()
+}
+
+#[test]
+fn p3_wrap_overflow_truncates_visible_line() {
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
+    let result = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("\u{fffc}")),
+            LayoutConstraints::with_defaults(24.0),
+        )
+        .paragraph_style(p3_style().inline_ellipsis("…").build())
+        .inline_objects(vec![InlineObjectSpan::with_fixed_boundaries(
+            text_range(0, 1),
+            32.0,
+            10.0,
+            3.0,
+        )])
+        .build(),
+    );
+    assert_eq!(1, result.lines.len());
+    let line = &result.lines[0];
+    assert_eq!(LineEndReason::ParagraphEnd, line.end_reason);
+    assert_eq!(IntRange::EMPTY, line.cluster_range);
+    assert_eq!(0.0, body_advance(&result, 0));
+    assert_eq!(16.0, line.visual_width);
+    assert_eq!(16.0, line.adjusted_width);
+}
+
+#[test]
+fn p3_nowrap_truncates_only_overflowing_hard_break_lines() {
+    let style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .inline_ellipsis("…")
+        .build();
+    let baseline = p3_layout(
+        "office\nabc",
+        48.0,
+        f32::INFINITY,
+        i32::MAX,
+        16.0,
+        p3_style().text_wrap(TextWrapMode::NoWrap).build(),
+    );
+    let result = p3_layout("office\nabc", 48.0, f32::INFINITY, i32::MAX, 16.0, style);
+    assert_eq!(2, result.lines.len());
+    assert_eq!("of", result.clusters[0].text.as_str());
+    assert_eq!(48.0, result.lines[0].visual_width);
+    assert_eq!(LineEndReason::MandatoryBreak, result.lines[0].end_reason);
+    assert_eq!(baseline.lines[1], result.lines[1]);
+    assert_eq!(48.0, result.lines[1].visual_width);
+}
+
+#[test]
+fn p3_block_targets_last_visible_line_even_when_short_with_hidden_continuation() {
+    let style = p3_style().block_ellipsis("…").build();
+    let by_lines = p3_layout("甲\n乙\n丙", 200.0, f32::INFINITY, 2, 16.0, style.clone());
+    assert_eq!(2, by_lines.lines.len());
+    assert_eq!(16.0, by_lines.lines[0].visual_width);
+    assert_eq!(32.0, by_lines.lines[1].visual_width);
+    assert_eq!(16.0, body_advance(&by_lines, 1));
+    let by_height = p3_layout("甲\n乙", 200.0, 30.0, i32::MAX, 16.0, style);
+    assert_eq!(1, by_height.lines.len());
+    assert_eq!(LineEndReason::MandatoryBreak, by_height.lines[0].end_reason);
+    assert_eq!(32.0, by_height.lines[0].visual_width);
+}
+
+#[test]
+fn p3_inline_block_priority_and_independent_configurations() {
+    let make = |style: ParagraphStyle| {
+        p3_layout("office\ncontinuation", 48.0, f32::INFINITY, 1, 16.0, style)
+    };
+    let inline_only = make(
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("…")
+            .build(),
+    );
+    let block_only = make(
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .block_ellipsis("……")
+            .build(),
+    );
+    let both = make(
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("…")
+            .block_ellipsis("……")
+            .build(),
+    );
+    let disabled = make(
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .clear_inline_ellipsis()
+            .clear_block_ellipsis()
+            .build(),
+    );
+    assert_eq!("of", inline_only.clusters[0].text.as_str());
+    assert_eq!(2, text_range(0, 2).length());
+    assert_eq!(text_range(0, 1), block_only.clusters[0].range);
+    assert_eq!("o", block_only.clusters[0].text.as_str());
+    assert_eq!(block_only.clusters[0].range, both.clusters[0].range);
+    assert_eq!(48.0, both.lines[0].visual_width);
+    assert_eq!("of", disabled.clusters[0].text.as_str());
+    assert_eq!(96.0, disabled.lines[0].visual_width);
+}
+
+#[test]
+fn p3_offset_examples_from_d3_reserve_overflow_and_require_source_omission() {
+    // D3：宽 300、正文 280、offset +50，未触发时保留全部正文。
+    let fit = p3_layout(
+        &"甲".repeat(28),
+        300.0,
+        f32::INFINITY,
+        i32::MAX,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(Ellipsis::new("……").offset(50.0))
+            .build(),
+    );
+    assert_eq!(1, fit.lines.len());
+    assert_eq!(280.0, fit.lines[0].visual_width);
+    assert_eq!(280.0, body_advance(&fit, 0));
+    // D3：正文 320、offset +50、标记宽 20，正文含边界间距最多 230。
+    let reserved = p3_layout(
+        &"甲".repeat(32),
+        300.0,
+        f32::INFINITY,
+        i32::MAX,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(Ellipsis::new("……").offset(50.0))
+            .build(),
+    );
+    assert_eq!(230.0, body_advance(&reserved, 0));
+    assert_eq!(250.0, reserved.lines[0].visual_width);
+    assert!(occupied_bounds(&reserved).unwrap().right <= 250.0);
+    // D3：offset −50，预算 350，仍须确有原文被省略。
+    let negative = p3_layout(
+        &"甲".repeat(32),
+        300.0,
+        f32::INFINITY,
+        i32::MAX,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(Ellipsis::new("……").offset(-50.0))
+            .build(),
+    );
+    assert_eq!(310.0, body_advance(&negative, 0));
+    assert_eq!(330.0, negative.lines[0].visual_width);
+    assert!(negative.lines[0].visual_width > 300.0);
+    assert!(occupied_bounds(&negative).unwrap().right > 300.0);
+    assert_eq!(300.0, negative.size.width);
+    assert_eq!(text_range(0, 31), negative.lines[0].range);
+}
+
+#[test]
+fn p3_marker_too_wide_is_rejected_without_truncation() {
+    let marker = "…".repeat(20);
+    let result = p3_layout(
+        "office",
+        48.0,
+        f32::INFINITY,
+        i32::MAX,
+        16.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(marker)
+            .build(),
+    );
+    assert_eq!("of", result.clusters[0].text.as_str());
+    assert_eq!(text_range(0, 2), result.clusters[0].range);
+    assert_eq!(96.0, result.lines[0].visual_width);
+    assert_eq!(IntRange::new(0, 2), result.lines[0].cluster_range);
+}
+
+#[test]
+fn p3_no_trigger_does_not_shape_marker_even_with_positive_offset() {
+    let calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let calls_for_backend = calls.clone();
+    let backend = stub_backend_with_transform(
+        move |request: &FontBackendRequest, result: FontBackendShapingResult| {
+            if request.display_text.as_str().contains('…') {
+                calls_for_backend.fetch_add(1, Ordering::Relaxed);
+            }
+            result
+        },
+    );
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend)).build();
+    let result = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("甲")),
+            LayoutConstraints::with_defaults(300.0),
+        )
+        .paragraph_style(
+            ParagraphStyle::builder()
+                .white_space(WhiteSpaceMode::PreserveBreaks)
+                .text_wrap(TextWrapMode::NoWrap)
+                .first_line_indent(Some(Ic::ZERO))
+                .line_length_grid(LineLengthGrid::with_enabled(false))
+                .inline_ellipsis(Ellipsis::new("……").offset(50.0))
+                .block_ellipsis(Ellipsis::new("……").offset(50.0))
+                .build(),
+        )
+        .build(),
+    );
+    assert_eq!(16.0, result.lines[0].visual_width);
+    assert_eq!(0, calls.load(Ordering::Relaxed));
+}
+
+#[test]
+fn p3_block_d3_summary_reservation_keeps_other_lines_unchanged() {
+    let result = p3_layout(
+        "甲\n乙\n丙\n丁",
+        300.0,
+        f32::INFINITY,
+        3,
+        10.0,
+        p3_style()
+            .block_ellipsis(Ellipsis::new("……").offset(60.0))
+            .build(),
+    );
+    assert_eq!(3, result.lines.len());
+    assert_eq!(10.0, result.lines[0].visual_width);
+    assert_eq!(10.0, result.lines[1].visual_width);
+    assert_eq!(30.0, result.lines[2].visual_width);
+    assert_eq!(10.0, body_advance(&result, 2));
+    assert!(result.lines[2].visual_width <= 240.0);
+}
+
+#[test]
+fn p3_truncation_removes_synthetic_hyphen() {
+    let mut baseline_engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(english_hyphenation::en_us())
+            .build();
+    let baseline = baseline_engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("中文aa internationalization")),
+            LayoutConstraints::with_max_lines(118.0, 2),
+        )
+        .paragraph_style(p3_style().build())
+        .build(),
+    );
+    assert!(baseline.lines[0].hyphen_advance > 0.0);
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(english_hyphenation::en_us())
+            .build();
+    let result = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("中文aa internationalization")),
+            LayoutConstraints::with_max_lines(118.0, 1),
+        )
+        .paragraph_style(p3_style().block_ellipsis("……").build())
+        .build(),
+    );
+    assert_eq!(1, result.lines.len());
+    let line = &result.lines[0];
+    assert_eq!(0.0, line.hyphen_advance);
+    assert!(line.hyphen_glyphs.is_empty());
+    assert!(line.visual_width > body_advance(&result, 0));
+}
+
+#[test]
+fn p3_legal_hanging_does_not_trigger_inline_ellipsis() {
+    let mut hung_punctuation = false;
+    for (text, width) in [("a   b", 24.0), ("中文，中文。", 32.0), ("中文，中文。", 40.0)] {
+        let style = p3_style().white_space(WhiteSpaceMode::Preserve);
+        let baseline = p3_layout(text, width, f32::INFINITY, i32::MAX, 16.0, style.build());
+        let marked = p3_layout(
+            text, width, f32::INFINITY, i32::MAX, 16.0,
+            p3_style().white_space(WhiteSpaceMode::Preserve).inline_ellipsis("…").build(),
+        );
+        hung_punctuation |= baseline.lines.iter().any(|line| line.hanging_punctuation_advance > 0.0);
+        assert_eq!(marked.lines, baseline.lines, "{text} @ {width}");
+        assert_eq!(marked.layout.white_space, baseline.layout.white_space);
+    }
+    assert!(hung_punctuation);
+}
+
+#[test]
+fn p3_block_budget_counts_preserved_spaces_and_tab_stops_before_marker() {
+    for (text, width, end, body) in [("a   b", 44.0, 2, 24.0), ("a\tbc", 52.0, 2, 32.0)] {
+        let result = p3_layout(
+            text, width, f32::INFINITY, 1, 16.0,
+            p3_style()
+                .white_space(WhiteSpaceMode::Preserve)
+                .tab_size(TabSize::LayoutUnits(32.0))
+                .block_ellipsis(Ellipsis::new("…").offset(4.0))
+                .build(),
+        );
+        let line = &result.lines[0];
+        assert_eq!(line.range, text_range(0, end), "{text}");
+        assert_eq!(body_advance(&result, 0), body);
+        assert_eq!(line.visual_width, width - 4.0);
+        assert_eq!(line.alignment_width, line.visual_width);
+        assert_eq!(result.layout.white_space.line_adjustments, result.debug.line_white_space_adjustments);
+        assert!(result.layout.white_space.line_adjustments.iter().all(|d| d.adjustment.hanging_advance == 0.0));
+    }
+}
+
+#[test]
+fn p3_partial_punctuation_geometry_matches_final_clusters() {
+    let result = p3_layout(
+        "甲……乙丙\n丁。", 48.0, f32::INFINITY, i32::MAX, 16.0,
+        p3_style().text_wrap(TextWrapMode::NoWrap).inline_ellipsis("…").build(),
+    );
+    assert_eq!(result.lines[0].range, text_range(0, 2));
+    assert_eq!(result.clusters[1].range, text_range(1, 2));
+    let first = &result.layout.clusters[0];
+    assert_eq!(first.range, text_range(1, 2));
+    assert_eq!(first.base_advance, 16.0);
+    assert_eq!(result.debug.geometry_decisions[0].debug.source_text, "…");
+    for record in &result.layout.clusters {
+        let cluster = result.clusters.iter().find(|c| c.range == record.range);
+        assert_eq!(cluster.map(|c| c.advance), Some(record.resolved_advance), "{record:?}");
+    }
+    for record in &result.debug.geometry_decisions {
+        let cluster = result.clusters.iter().find(|c| c.range == record.range);
+        assert_eq!(cluster.map(|c| c.advance), Some(record.resolved_advance), "{record:?}");
+    }
+}
+
+#[test]
+fn p3_autowrap_target_line_justifies_body_but_not_marker() {
+    let result = p3_layout(
+        "中文中文中文中文中文",
+        100.0,
+        f32::INFINITY,
+        1,
+        16.0,
+        p3_style().block_ellipsis("…").build(),
+    );
+    assert_eq!(1, result.lines.len());
+    let line = &result.lines[0];
+    assert_eq!(LineEndReason::AutoWrap, line.end_reason);
+    let body = body_advance(&result, 0);
+    assert_eq!(16.0, line.visual_width - body);
+    assert!((line.visual_width - 100.0).abs() < 0.01, "{line:?}");
+    assert!((body - 84.0).abs() < 0.01, "{body}");
+    assert!(
+        result
+            .debug
+            .justification_decisions
+            .iter()
+            .flat_map(|decision| &decision.allocations)
+            .all(|allocation| allocation.cluster_range.end() <= line.range.end())
+    );
+}
+
+#[test]
+fn p3_justification_and_diagnostics_exclude_reserved_space_and_marker_gap() {
+    let result = p3_layout(
+        "中文中文中文中文中文",
+        112.0,
+        f32::INFINITY,
+        1,
+        16.0,
+        p3_style().block_ellipsis(Ellipsis::new("A").offset(12.0)).build(),
+    );
+    let line = &result.lines[0];
+    assert_eq!(line.end_reason, LineEndReason::AutoWrap);
+    assert_eq!(line.range, text_range(0, 5));
+    assert!((body_advance(&result, 0) - 82.0).abs() < 0.01);
+    assert!((line.visual_width - 100.0).abs() < 0.01);
+    let decision = &result.debug.justification_decisions[0];
+    assert_eq!(decision.line_range, line.range);
+    assert_eq!(decision.deficit_before, 2.0);
+    assert!(decision.deficit_after.abs() < 0.01);
+}
+
+#[test]
+fn p3_marker_boundary_spacing_counts_toward_offset_and_alignment() {
+    for (text, marker) in [("甲\n乙", "A"), ("A\n乙", "甲")] {
+        for (budget, expected_end, width) in [(34.0, 1, 34.0), (33.0, 0, 16.0)] {
+            let result = p3_layout(
+                text, 64.0, f32::INFINITY, 1, 16.0,
+                p3_style()
+                    .last_line_alignment(LastLineAlignment::End)
+                    .block_ellipsis(Ellipsis::new(marker).offset(64.0 - budget))
+                    .build(),
+            );
+            let line = &result.lines[0];
+            assert_eq!(line.range, text_range(0, expected_end));
+            assert_eq!(line.visual_width, width, "{text} + {marker}");
+            assert_eq!(line.indent + line.alignment_width, budget);
+        }
+    }
+}
+
+#[test]
+fn p3_partial_western_cluster_keeps_leading_auto_space() {
+    let mut request = input("甲office");
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .first_line_indent(Some(Ic { count: 71.0 }))
+        .inline_ellipsis("…")
+        .build();
+    let result = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+        .hyphenator(&NO_P3_HYPHENATOR)
+        .build()
+        .layout(request);
+    assert_eq!(result.lines[0].range, text_range(0, 2));
+    assert_eq!(result.clusters[1].advance, 18.0);
+    let positioned = positioned_clusters(&result);
+    assert_eq!(positioned[1].draw_x - positioned[1].left, 2.0);
+    assert_eq!(result.lines[0].visual_width, 50.0);
+}
+
+#[test]
+fn p3_mandatory_break_alignment_uses_offset_adjusted_budget() {
+    for (alignment, expected_indent) in [
+        (LastLineAlignment::Start, 0.0),
+        (LastLineAlignment::Center, 125.0),
+        (LastLineAlignment::End, 250.0),
+    ] {
+        let result = p3_layout(
+            "甲\n乙",
+            300.0,
+            f32::INFINITY,
+            1,
+            10.0,
+            p3_style()
+                .last_line_alignment(alignment)
+                .block_ellipsis(Ellipsis::new("……").offset(20.0))
+                .build(),
+        );
+        assert_eq!(1, result.lines.len());
+        let line = &result.lines[0];
+        assert_eq!(LineEndReason::MandatoryBreak, line.end_reason);
+        assert_eq!(30.0, line.visual_width);
+        assert_eq!(expected_indent, line.indent);
+        assert_eq!(
+            expected_indent + 30.0,
+            occupied_bounds(&result).unwrap().right
+        );
+    }
+}
+
+#[test]
+fn p3_boundaries_offset_wider_than_line_marker_equal_budget_and_marker_only() {
+    // offset 超过行宽时预算为负，整枚标记都放不下，不截断。
+    let impossible = p3_layout(
+        &"甲".repeat(12),
+        100.0,
+        f32::INFINITY,
+        i32::MAX,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(Ellipsis::new("……").offset(150.0))
+            .build(),
+    );
+    assert_eq!(120.0, body_advance(&impossible, 0));
+    assert_eq!(120.0, impossible.lines[0].visual_width);
+    // 标记宽度等于预算且仅剩标记：对象宽 30、行宽 20、标记宽 20。
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
+    let marker_only = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("\u{fffc}")),
+            LayoutConstraints::with_defaults(20.0),
+        )
+        .text_style(TextStyle::builder().font_size(10.0).build())
+        .paragraph_style(p3_style().inline_ellipsis("……").build())
+        .inline_objects(vec![InlineObjectSpan::with_fixed_boundaries(
+            text_range(0, 1),
+            30.0,
+            10.0,
+            3.0,
+        )])
+        .build(),
+    );
+    assert_eq!(IntRange::EMPTY, marker_only.lines[0].cluster_range);
+    assert_eq!(20.0, marker_only.lines[0].visual_width);
+}
+
+#[test]
+fn p3_two_directions_use_independent_offsets_and_markers() {
+    let result = p3_layout(
+        "甲甲甲\n乙\n丙",
+        20.0,
+        f32::INFINITY,
+        2,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(Ellipsis::new("…").offset(10.0))
+            .block_ellipsis("……")
+            .build(),
+    );
+    assert_eq!(2, result.lines.len());
+    assert_eq!(10.0, result.lines[0].visual_width);
+    assert_eq!(IntRange::EMPTY, result.lines[0].cluster_range);
+    assert_eq!(20.0, result.lines[1].visual_width);
+    assert_eq!(IntRange::EMPTY, result.lines[1].cluster_range);
+}
+
+#[test]
+fn p3_partial_cluster_preserves_fallback_face_and_subcluster_origins() {
+    let backend = stub_backend_with_transform(
+        |req: &FontBackendRequest, mut result: FontBackendShapingResult| {
+            if req.display_text == "of" {
+                let face = FontFaceId::with_resource_id("prefix-fallback");
+                result.face = face.clone();
+                result.shaping.clusters = vec![
+                    Cluster::new(text_range(0, 1), Text::from("o"), face.clone(), 13.0),
+                    Cluster::new(text_range(1, 2), Text::from("f"), face.clone(), 19.0),
+                ];
+                let run = &mut result.shaping.glyph_runs[0];
+                run.font_face = face;
+                run.glyphs = vec![
+                    Glyph::builder(41, text_range(0, 1), 13.0).x(0.25).build(),
+                    Glyph::builder(42, text_range(1, 2), 19.0).x(-0.5).y(1.0).build(),
+                ];
+            }
+            result
+        },
+    );
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend))
+        .hyphenator(&NO_P3_HYPHENATOR)
+        .build();
+    let mut request = input("office");
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .first_line_indent(Some(Ic { count: 72.0 }))
+        .inline_ellipsis("…")
+        .build();
+    let result = engine.layout(request);
+    let run = &result.glyph_runs[0];
+    assert_eq!(run.range, text_range(0, 2));
+    assert_eq!(run.font_face, FontFaceId::with_resource_id("prefix-fallback"));
+    assert_eq!(run.glyphs.len(), 2);
+    assert!(run.glyphs.iter().all(|glyph| glyph.cluster_range == run.range));
+    assert_eq!((41, 0.25), (run.glyphs[0].id, run.glyphs[0].x));
+    assert_eq!((42, 12.5, 1.0), (run.glyphs[1].id, run.glyphs[1].x, run.glyphs[1].y));
+}
+
+#[test]
+fn p3_long_cluster_limits_reshaping_work_and_keeps_the_fitting_prefix() {
+    for n in [64usize, 128, 256] {
+        let work = std::sync::Arc::new(AtomicUsize::new(0));
+        let counter = work.clone();
+        let backend = stub_backend_with_transform(
+            move |req: &FontBackendRequest, result: FontBackendShapingResult| {
+                if req.display_text != "…" {
+                    counter.fetch_add(req.display_text.scalar_len().value() as usize, Ordering::Relaxed);
+                }
+                result
+            },
+        );
+        let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
+        let mut request = input(&"α".repeat(n));
+        request.constraints = LayoutConstraints::with_defaults((n + 4) as f32 * 16.0);
+        request.paragraph_style = p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .first_line_indent(Some(Ic { count: (n + 1) as f32 }))
+            .build();
+        assert_eq!(1, engine.layout(request.clone()).clusters.len());
+        work.store(0, Ordering::Relaxed);
+        request.paragraph_style.inline_ellipsis = Some(Ellipsis::new("…"));
+        let result = engine.layout(request);
+        assert_eq!(text_range(0, 2), result.lines[0].range);
+        assert_eq!(48.0, result.lines[0].visual_width);
+        let total = work.load(Ordering::Relaxed);
+        assert!(total <= n * (n.ilog2() as usize + 6), "n={n}, shaped={total}");
+    }
+}
+
+#[test]
+fn p3_long_cluster_checks_nearby_non_monotone_prefixes() {
+    let backend = stub_backend_with_transform(
+        |req: &FontBackendRequest, mut result: FontBackendShapingResult| {
+            if req.display_text == "αααα" {
+                result.shaping.clusters[0].advance = 30.0;
+            }
+            result
+        },
+    );
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend)).build();
+    let mut request = input(&"α".repeat(64));
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .first_line_indent(Some(Ic { count: 72.0 }))
+        .inline_ellipsis("…")
+        .build();
+    let result = engine.layout(request);
+    assert_eq!(text_range(0, 4), result.lines[0].range);
+    assert_eq!(46.0, result.lines[0].visual_width);
+}
+
+#[test]
+fn p3_layout_into_clears_ellipsis_and_restores_original_clusters() {
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+        .hyphenator(&NO_P3_HYPHENATOR)
+        .build();
+    let mut request = input("office\noffice\noffice");
+    request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap).build();
+    let mut result = engine.layout(request.clone());
+    let full = result.clone();
+    request.paragraph_style.inline_ellipsis = Some(Ellipsis::new("…"));
+    request.constraints = LayoutConstraints::with_defaults(48.0);
+    engine.layout_into(request.clone(), &mut result);
+    assert_eq!(3, result.lines.len());
+    assert!(result.lines.iter().all(|line| line.range.length() == 2));
+    request.constraints = LayoutConstraints::with_max_lines(1200.0, 1);
+    request.paragraph_style.block_ellipsis = Some(Ellipsis::new("..."));
+    engine.layout_into(request.clone(), &mut result);
+    assert_eq!(1, result.lines.len());
+    assert!(result.lines[0].visual_width > full.lines[0].visual_width);
+    engine.layout_into(input(""), &mut result);
+    engine.layout_into(full.input.clone(), &mut result);
+    assert_eq!(full, result);
+}
+
+#[test]
+fn p3_partial_cluster_truncation_reshapes_retained_prefix() {
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
+    let result = engine.layout(
+        LayoutInput::builder(
+            TiqianTextContent::new(Text::from("office")),
+            LayoutConstraints::with_defaults(1200.0),
+        )
+        .paragraph_style(
+            ParagraphStyle::builder()
+                .white_space(WhiteSpaceMode::PreserveBreaks)
+                .text_wrap(TextWrapMode::NoWrap)
+                .first_line_indent(Some(Ic { count: 72.0 }))
+                .line_length_grid(LineLengthGrid::with_enabled(false))
+                .line_height(Some(24.0))
+                .inline_ellipsis("…")
+                .build(),
+        )
+        .build(),
+    );
+    assert_eq!(1, result.lines.len());
+    assert_eq!(IntRange::new(0, 0), result.lines[0].cluster_range);
+    assert_eq!("of", result.clusters[0].text.as_str());
+    assert_eq!(text_range(0, 2), result.clusters[0].range);
+    assert_eq!(32.0, result.clusters[0].advance);
+    assert_eq!(48.0, result.lines[0].visual_width);
+    assert_eq!(1152.0, result.lines[0].indent);
+    assert_eq!(1200.0, occupied_bounds(&result).unwrap().right);
+    assert!(
+        result
+            .glyph_runs
+            .iter()
+            .any(|run| run.range == text_range(0, 2) && run.advance == 32.0)
     );
 }

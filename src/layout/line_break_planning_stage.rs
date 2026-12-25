@@ -530,6 +530,8 @@ pub struct LineBreakPlanningStageResult {
     pub emergency_tracking_boundary_after_clusters: HashMap<i32, EmergencyTrackingReason>,
     pub progressive_break_opportunities: HashMap<i32, ProgressiveBreakOpportunity>,
     pub line_solution: super::line_optimization::LineSolution,
+    /// 仅启用省略时保留候选边界判定所需的原始配置，供 P3 行调整复用。
+    pub(crate) ellipsis_config: Option<LineBreakerConfig>,
 }
 
 pub struct LineBreakPlanningRequest<'a> {
@@ -568,6 +570,19 @@ pub(crate) struct LinePlanningScratch {
     cjk_inter_char_boundaries: HashSet<i32>,
     sino_western_boundaries: HashSet<i32>,
     shrink_opportunities: Vec<ShrinkOpportunity>,
+}
+
+impl LinePlanningScratch {
+    pub(crate) fn recycle(&mut self, config: LineBreakerConfig) {
+        self.shrink_opportunities = config.shrink_opportunities;
+        self.hangable_clusters = config.hangable_clusters;
+        self.extendable_hang_ranges = config.extendable_hang_ranges;
+        self.forbidden_line_start_clusters = config.forbidden_line_start_clusters.unwrap_or_default();
+        self.forbidden_line_end_clusters = config.forbidden_line_end_clusters;
+        self.hyphen_break_clusters = config.hyphen_break_clusters;
+        self.cjk_inter_char_boundaries = config.cjk_inter_char_boundaries;
+        self.sino_western_boundaries = config.sino_western_boundaries;
+    }
 }
 
 pub fn plan_paragraph_lines(request: LineBreakPlanningRequest<'_>) -> LineBreakPlanningStageResult {
@@ -1049,6 +1064,7 @@ pub(crate) fn plan_paragraph_lines_with_scratch(
             .iter()
             .copied(),
     );
+    let mut ellipsis_config = None;
     let line_solution = if prep.text.is_empty() {
         super::line_optimization::LineSolution::new(Vec::new())
     } else {
@@ -1159,18 +1175,13 @@ pub(crate) fn plan_paragraph_lines_with_scratch(
             prep.measure - block_indent,
             &config,
         );
-        scratch.shrink_opportunities = core::mem::take(&mut config.shrink_opportunities);
-        scratch.hangable_clusters = core::mem::take(&mut config.hangable_clusters);
-        scratch.extendable_hang_ranges = core::mem::take(&mut config.extendable_hang_ranges);
-        scratch.forbidden_line_start_clusters = config
-            .forbidden_line_start_clusters
-            .take()
-            .unwrap_or_default();
-        scratch.forbidden_line_end_clusters =
-            core::mem::take(&mut config.forbidden_line_end_clusters);
-        scratch.hyphen_break_clusters = core::mem::take(&mut config.hyphen_break_clusters);
-        scratch.cjk_inter_char_boundaries = core::mem::take(&mut config.cjk_inter_char_boundaries);
-        scratch.sino_western_boundaries = core::mem::take(&mut config.sino_western_boundaries);
+        if prep.input.paragraph_style.inline_ellipsis.is_some()
+            || prep.input.paragraph_style.block_ellipsis.is_some()
+        {
+            ellipsis_config = Some(config);
+        } else {
+            scratch.recycle(config);
+        }
         solution
     };
     LineBreakPlanningStageResult {
@@ -1209,6 +1220,7 @@ pub(crate) fn plan_paragraph_lines_with_scratch(
         emergency_tracking_boundary_after_clusters,
         progressive_break_opportunities,
         line_solution,
+        ellipsis_config,
     }
 }
 

@@ -18,7 +18,7 @@ use super::line_adjustment_stage::{
     LayoutScratch, LineAdjustmentRequest, finish_paragraph_layout_with_scratch,
 };
 use super::line_break_planning_stage::{
-    LineBreakPlanningRequest, LinePlanningScratch, plan_paragraph_lines_with_scratch,
+    LineBreakPlanningRequest, plan_paragraph_lines_with_scratch,
 };
 use super::line_breaker::{GreedyLineBreaker, LineBreaker};
 use super::progressive_break_decisions::ProgressiveBreakTier;
@@ -41,7 +41,6 @@ pub struct ParagraphLayoutEngine {
     justifier: Justifier,
     hyphenator: &'static dyn Hyphenator,
     annotation_cache: Box<dyn WidthIndependentAnnotationCache>,
-    planning_scratch: LinePlanningScratch,
     layout_scratch: LayoutScratch,
 }
 
@@ -103,7 +102,6 @@ impl ParagraphLayoutEngineBuilder {
             justifier: Justifier::default(),
             hyphenator: self.hyphenator,
             annotation_cache: self.annotation_cache,
-            planning_scratch: LinePlanningScratch::default(),
             layout_scratch: LayoutScratch::default(),
         }
     }
@@ -163,12 +161,12 @@ impl ParagraphLayoutEngine {
                 &self.justifier,
                 self.line_breaker.as_ref(),
             ),
-            &mut self.planning_scratch,
+            &mut self.layout_scratch.planning,
         );
         match finish_paragraph_layout_with_scratch(
             LineAdjustmentRequest {
                 prep,
-                plan: &plan,
+                plan,
                 justifier: &self.justifier,
                 line_breaker_strategy_name: self.line_breaker.strategy_name(),
                 font_backend: self.font_backend.as_ref(),

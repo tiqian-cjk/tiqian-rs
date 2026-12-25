@@ -91,10 +91,17 @@ fn ruby_and_inline_objects_use_actual_bottom_and_only_visible_geometry() {
     let mut engine = engine();
     let mut request = input("甲\n乙\n\u{fffc}", f32::INFINITY);
     request.paragraph_style.line_height = Some(18.0);
-    request.ruby_spans.push(RubySpan::new(text_range(2, 3), Text::from("yǐ")));
-    request.inline_objects.push(InlineObjectSpan::with_fixed_boundaries(
-        text_range(4, 5), 16.0, 32.0, 12.0,
-    ));
+    request
+        .ruby_spans
+        .push(RubySpan::new(text_range(2, 3), Text::from("yǐ")));
+    request
+        .inline_objects
+        .push(InlineObjectSpan::with_fixed_boundaries(
+            text_range(4, 5),
+            16.0,
+            32.0,
+            12.0,
+        ));
     let full = engine.layout(request.clone());
     assert_eq!(3, full.lines.len());
     assert!(full.lines[1].bottom > 36.0);
@@ -109,7 +116,10 @@ fn ruby_and_inline_objects_use_actual_bottom_and_only_visible_geometry() {
         request.constraints = LayoutConstraints::with_max_height(240.0, height);
         engine.layout_into(request.clone(), &mut result);
         assert_eq!(full.lines[..count], result.lines);
-        assert_eq!(usize::from(count >= 2), result.layout.annotations.ruby.len());
+        assert_eq!(
+            usize::from(count >= 2),
+            result.layout.annotations.ruby.len()
+        );
         assert_eq!(usize::from(count == 3), result.layout.inline_objects.len());
         assert_eq!(1, result.debug.inline_object_decisions.len());
         assert_eq!(full.lines[count - 1].bottom, result.size.height);

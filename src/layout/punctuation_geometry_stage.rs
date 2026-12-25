@@ -688,7 +688,7 @@ fn display_char_source_range(c: &Cluster, i: usize) -> TextRange {
         c.range
     }
 }
-fn mode_for_narrow(c: Option<char>, p: AutoSpacePolicy) -> Option<AutoSpaceMode> {
+pub(crate) fn mode_for_narrow(c: Option<char>, p: AutoSpacePolicy) -> Option<AutoSpaceMode> {
     c.map(|x| {
         if x.is_ascii_digit() {
             p.cjk_digit
