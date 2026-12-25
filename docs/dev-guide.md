@@ -83,13 +83,13 @@ portable Arc 不支持标准 Arc 的自动 unsizing；构造 trait object 时先
 运行 fixture golden 测试：
 
 ```shell
-cargo test -p tiqian-tests --test tiqian layout_fixture_golden_test
+cargo test -p tiqian-tests --test layout_fixture_golden_test
 ```
 
 需要确认布局预期发生变化时，显式更新 golden：
 
 ```shell
-TIQIAN_UPDATE_LAYOUT_GOLDENS=1 cargo test -p tiqian-tests --test tiqian layout_fixture_golden_test
+TIQIAN_UPDATE_LAYOUT_GOLDENS=1 cargo test -p tiqian-tests --test layout_fixture_golden_test
 ```
 
 更新后逐项检查文本 diff。更新模式会重新生成现有 fixture 的 golden，不会替代缺失的 fixture 或删除未知文件。

@@ -1,0 +1,106 @@
+# 文字溢出省略与高度限制任务清单
+
+> 关联设计基线：[2026-12-26-ellipsis.md](2026-12-26-ellipsis.md)
+>
+> 状态：P1 已完成，待实施 P2（配置、测量和候选边界）
+>
+> 使用方式：按阶段推进，每完成一项更新状态与验证记录；范围或设计变化先改设计基线，再改本清单。
+
+## 阶段 P0：调研与决策（已完成）
+
+- [x] 核对 `LayoutConstraints`、断行、行内调整、行盒、结果装配与查询，确认 `max_height` 尚未参与可见行计算。
+- [x] 核对 CSS Overflow 3/4、CSS Text 3 与 WPT 对齐用例，记录规范与本地差异。
+- [x] 确认方案 C、offset 方案 B、边界方案 A、同一行优先级及极窄行规则，登记路线。
+- [x] 复跑已有溢出相关测试，记录修改前基线。
+
+验证记录（2026-12-26，HEAD `167b9e2`）：以下命令通过 10 项（1 + 1 + 8）。覆盖 `NoWrap`、隐藏行、悬挂、超宽 cluster、行数诊断与容器复用。既有零约束用例同时将三项限制设为零，无法单独证明高度限制生效。未运行新功能测试。
+
+```shell
+cargo test --offline -p tiqian-tests --test tiqian --test phase_four_white_space --test phase_three_white_space -- max_lines nowrap occupied_bounds_excludes_hidden_lines zero_layout_constraints_truncate layout_into_truncation overwide_single_cluster hanging_punctuation_fills_line cluster_wider_than_max_width
+```
+
+## 阶段 P1：修复 `max_height`（已完成）
+
+- [x] 编码前在 `docs/iteration/` 新建本次 `feat` 迭代记录，包含目标、范围、兼容性、验证、回滚；记录下方基准的修改前数据。
+- [x] 先写独立回归：宽度足够、行数不限，硬换行产生多行，`max_height` 分别为零、不足一行、等于首行底边、介于两行底边之间及无限。确认现状在有限高度下失败。
+- [x] 在 `line_geometry_stage` 根据实际 `line_bottom` 选完整前缀；与 `max_lines` 取早，覆盖高度先到、行数先到、同时命中、刚好全部容纳。
+- [x] 在 `layout_assembly_stage` 核对零可见行的高度、空输入编辑行盒、隐藏行注释与占用范围。诊断区分高度与行数，保留原行数诊断语义。
+- [x] 增加 ruby、行内对象造成的变行高、末尾硬换行空行与 `layout_into` 高度变化用例；无限高度旧行为和 golden 不变。
+
+验证记录（2026-12-26）：`cargo test -p tiqian-tests --test tiqian max_height_test` 的 3 项新增用例修复前均失败、修复后通过。V1、V2、V3 和 no-std 主库检查通过。原 V3 命令筛选出 0 项，改为独立测试目标后 57 份 golden 全部一致。性能与分配对照见[迭代记录](../iteration/2026-12-26-feat-ellipsis.md)。
+
+## 阶段 P2：配置、测量和候选边界
+
+- [ ] 在 `core/text_model.rs` 接入两份 `Option<Ellipsis>` 和便捷 Builder，核对公开导出与高层 `ParagraphBuilder` 透传。测试统一设置后单方向覆盖、不同 offset、独立关闭和显式空串。
+- [ ] 复用正文角色解析与 `FontBackend`，验证 `...`、`…`、`……`、混合文字、fallback、多 cluster 定位、空格和 CRLF 转单个空格。用实测 advance 和可重放字形核对结果。
+- [ ] 按保留的最后可见字符获取样式；覆盖跨字号、字重、基线、无可继承字符及标记自身过宽。验证相同上下文复用、跨上下文重测。
+- [ ] 对照 `source_interaction_boundaries`、`line_measurement` 与断行机会，验证 inline 字素和 block 正常断点优先策略。覆盖超长西文单 cluster、连字、组合字符、Emoji ZWJ、禁则与不可拆分对象。
+
+## 阶段 P3：触发、截断与行尾调整
+
+- [ ] 在最终行内调整前取得 P1 的可见前缀和原始行宽证据。未开启或未触发时跳过标记 shaping，宽度相关决策留在本次布局内。
+- [ ] 覆盖 `Wrap` 超宽、`NoWrap` 多个硬换行、短行后有隐藏行、仅 inline、仅 block、双开冲突与双关。排除仅悬挂或墨迹越界的情况。
+- [ ] 逐项验证设计 D3 的数值例；补充正 offset 超过行宽、标记宽度等于预算、仅剩标记、负 offset 越界、两方向不同预留量。普通行断点保持不变。
+- [ ] 按最终截断点重算尾空白、Tab、间距、标点、连字符和必要的局部 shaping；保留原行尾原因，截断后不重新挑选可见行。
+- [ ] 验证 block 的 `AutoWrap` 仍两端调整，硬换行和段末遵循末行对齐；居中、右对齐包含标记，不拉伸标记内部，不占用按钮预留区。
+
+## 阶段 P4：结果消费与实际绘制
+
+- [ ] 输出可见正文及合成行尾内容，记录标记方向、截断位置、隐藏范围、样式来源和字形几何；原文与 scalar 坐标不变。检查有无 `debug-info` 时的运行时输出。
+- [ ] 在 `layout_queries`、`layout_interaction_index` 与 `layout_result_replay_index` 验证命中、光标、选区、链接、占用及墨迹。标记命中截断边界，隐藏内容无可见几何，允许多段隐藏。
+- [ ] 核对 ruby、注音、着重号、行内对象和富文本绘制层；标记继承视觉样式，不继承链接或注音。覆盖保留正文为空时的绘制。
+- [ ] 更新 `crates/tiqian-demo/src/renderer.rs`，用仓库字体验证多 run、不同字号、负 offset 和「展开」预留空间；保证渲染端无需再次 shaping。
+- [ ] 交替执行 `layout` / `layout_into`，切换宽高、开关、两方向样式和空文本；验证缓存命中、重试与复用后没有旧数据。
+
+## 阶段 P5：回归、性能与归档
+
+- [ ] 执行完整验证矩阵，记录实际结果。核对既有 fixture 与 golden，逐项解释预期差异，不批量接受未知变化。
+- [ ] 比较关闭、开启未触发、实际触发三种路径；覆盖长西文、多样式、长标记和连续改宽，记录耗时、分配、shaping 次数与普通行内存变化。
+- [ ] 更新公开用法及 `max_height` 行为说明；将稳定决策同步至本次迭代、相关 ADR 和 `docs/key-differences.md`，保留历史迭代原状。
+- [ ] 复核 D1–D6，更新设计基线、任务清单和路线索引状态。
+
+## 每阶段验证矩阵
+
+| 阶段 | 最低验证 | 独立验收与回退边界 |
+| --- | --- | --- |
+| P0 | 上述 10 项基线 | 仅文档 |
+| P1 | V1、V2、V3 | 高度修复可独立保留 |
+| P2 | V1、V2、V4 | 配置与测量独立测试，尚不改变默认排版 |
+| P3 | V1、V2、V3、V4 | 核对行范围与数值几何，可撤回省略接入 |
+| P4 | V1–V5，另手工验证 demo | 查询、重放和布局同源；与 P3 逆序回退 |
+| P5 | 全矩阵与性能对照 | 验收记录关联迭代文档 |
+
+以下为实施时的验证计划，执行后按阶段回填结果。新增布局用例注册进 `tiqian` 集成测试目标。
+
+```shell
+# V1：核心单测和集成测试（含新用例）
+cargo test -p tiqian --lib
+cargo test -p tiqian-tests --test tiqian
+# V2：空白、悬挂与硬换行
+cargo test -p tiqian-tests --test phase_three_white_space --test phase_four_white_space --test phase_five_white_space
+# V3：单独复核 golden
+cargo test -p tiqian-tests --test layout_fixture_golden_test
+# V4：no-std、关闭 editing 和普通生产路径
+cargo test -p tiqian --lib --no-default-features --features no-std
+cargo test -p tiqian-tests --no-default-features --features no-std
+cargo check -p tiqian --no-default-features --features std
+cargo build -p tiqian --release
+# V5：工作区及示例
+cargo check --workspace --all-targets
+cargo test --workspace --all-targets
+cargo run -p tiqian-demo --release
+```
+
+性能对照沿用[开发指南](../dev-guide.md)的同机交替测量方法。下列命令用于既有段落基准；新增省略场景须单独准备输入，在迭代记录注明参数。计时与分配分开，比较 `layout` 最小值及分配次数。关闭时不新增标记相关堆分配，未触发时无标记 shaping；若常规路径出现稳定回退，先定位再验收。
+
+```shell
+cargo run -p tiqian-bench --release --bin paragraph-layout-bench -- --iterations 1000 --warmup 50 --widths 672,360,960 --scale 1
+cargo run -p tiqian-bench --release --bin paragraph-layout-bench -- --count-allocations --widths 672 --warmup 10 --iterations 30
+```
+
+## 决策/变更日志
+
+| 日期 | 变更 | 说明 |
+| --- | --- | --- |
+| 2026-12-26 | 完成 P0，建立设计基线与任务清单 | 两方向独立配置，统一便捷入口；先按原约束触发，再应用 offset。10 项既有用例通过，尚未开始编码。 |
+| 2026-12-26 | 完成 P1 | 实际行盒底边参与可见行限制，诊断区分两个限制，运行时过滤不可见对象。新增 3 项回归通过。 |

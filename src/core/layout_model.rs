@@ -397,7 +397,7 @@ pub struct LayoutOutput {
     pub annotations: AnnotationGeometry,
     /// 装饰几何。
     pub decorations: DecorationGeometry,
-    /// 行内对象几何。
+    /// 可见行内的对象几何。
     pub inline_objects: Vec<InlineObjectGeometry>,
     /// 空白几何。
     pub white_space: WhiteSpaceGeometry,
@@ -1163,8 +1163,8 @@ pub struct MandatoryBreakDecisionInfo {
     pub reason: &'static str,
 }
 
-/// `MaxLinesLineTruncation`：layout 在完整文本上运行（`laid_out_lines` 个 committed line，仍可见于
-/// `line_decisions`），但结果按 `LayoutConstraints.maxLines` 仅输出前 `visible_lines` 个 line box。
+/// 行数或高度截断：`line_decisions` 记录全部 `laid_out_lines` 行，结果只输出前 `visible_lines` 行。
+/// `reason` 区分 `MaxLinesLineTruncation`、`MaxHeightLineTruncation` 和 `MaxLinesAndHeightLineTruncation`。
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaxLinesDecisionInfo {
     pub laid_out_lines: i32,

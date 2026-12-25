@@ -40,6 +40,7 @@ mod line_candidate_validation_test;
 mod line_optimization_coverage_test;
 mod line_repair_coverage_test;
 mod lookahead_line_breaker_test;
+mod max_height_test;
 mod opening_bracket_line_start_test;
 mod paragraph_dp_line_breaker_coverage2_test;
 mod paragraph_dp_line_breaker_coverage_test;

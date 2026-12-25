@@ -222,7 +222,12 @@ pub(crate) fn assemble_paragraph_parts(
         .last()
         .map(|line| line.bottom)
         .unwrap_or_else(|| {
-            if prep.text.is_empty() {
+            // 保留只设零行上限时的基础行高；高度本身不足首行时没有可见高度。
+            let first_exceeds_height = vertical_geometry
+                .line_bottom
+                .first()
+                .is_some_and(|&bottom| bottom > input_ref.constraints.max_height());
+            if prep.text.is_empty() || first_exceeds_height {
                 0.0
             } else {
                 plan.base_line_metrics.height
@@ -240,6 +245,7 @@ pub(crate) fn assemble_paragraph_parts(
         edge_trim_decisions,
         resolved_clusters,
         &annotation,
+        &line_boxes.visible_lines,
         core::mem::take(&mut reuse.layout),
     );
     if prep.text.is_empty() {
@@ -314,6 +320,7 @@ fn build_layout_output(
     edge_trim_decisions: Vec<LineEdgeTrimDecisionInfo>,
     resolved_clusters: Vec<ResolvedClusterGeometry>,
     annotation: &AnnotationGeometryStageResult,
+    visible_lines: &[LineBox],
     output: LayoutOutput,
 ) -> LayoutOutput {
     let LayoutOutput {
@@ -393,15 +400,20 @@ fn build_layout_output(
         .segments
         .extend(annotation.decoration_segments.iter().cloned());
     inline_objects.clear();
-    inline_objects.extend(annotation.inline_object_decisions.iter().map(|decision| {
-        InlineObjectGeometry {
+    // 诊断保留整段的对象决策，运行时几何只引用可见行内的对象。
+    inline_objects.extend(annotation.inline_object_decisions.iter().filter_map(|decision| {
+        let line = visible_lines.get(decision.line_index as usize)?;
+        if !line.cluster_range.contains(decision.cluster_index) {
+            return None;
+        }
+        Some(InlineObjectGeometry {
             range: decision.range,
             cluster_index: decision.cluster_index,
             line_index: decision.line_index,
             advance: decision.advance,
             ascent: decision.ascent,
             descent: decision.descent,
-        }
+        })
     }));
     white_space.units.clear();
     white_space.units.extend(

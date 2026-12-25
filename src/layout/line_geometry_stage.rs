@@ -150,7 +150,16 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
     move_visible: bool,
 ) -> LineBoxStageResult {
     let total_lines = line_solution.lines.len();
-    let visible_count = (input.constraints.max_lines() as usize).min(total_lines);
+    let line_limit = input.constraints.max_lines() as usize;
+    let max_height = input.constraints.max_height();
+    // 行盒底边按排版顺序递增。只需查到行数上限后的第一行，便能区分两个限制同时生效的情况。
+    let height_limit = if max_height.is_finite() {
+        let end = total_lines.min(line_limit + 1);
+        line_bottom[..end].partition_point(|&bottom| bottom <= max_height)
+    } else {
+        total_lines
+    };
+    let visible_count = line_limit.min(height_limit);
     // 诊断和公开阶段需要全部行；普通装配只保留可见行。
     let count = if move_visible {
         visible_count
@@ -265,8 +274,15 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
     } else {
         laid_out_lines[..visible_count].to_vec()
     };
-    let max_lines_decision = (visible_lines.len() < total_lines)
-        .then(|| MaxLinesDecisionInfo::new(total_lines as i32, visible_lines.len() as i32));
+    let max_lines_decision = (visible_count < total_lines).then(|| {
+        let mut info = MaxLinesDecisionInfo::new(total_lines as i32, visible_count as i32);
+        if height_limit < line_limit {
+            info.reason = "MaxHeightLineTruncation";
+        } else if height_limit == line_limit {
+            info.reason = "MaxLinesAndHeightLineTruncation";
+        }
+        info
+    });
     let visible_line_ranges = line_solution
         .lines
         .iter()

@@ -151,6 +151,8 @@ impl Rect {
     }
 }
 
+/// 段落宽度与可见行限制。按完整文本断行和对齐，保留行数不超过 `max_lines`、
+/// 行盒底边不超过 `max_height` 的最长前缀。截断原因记录在 `LayoutDebugInfo.max_lines_decision`。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LayoutConstraints {
     max_width: f32,
@@ -159,13 +161,7 @@ pub struct LayoutConstraints {
 }
 
 impl LayoutConstraints {
-    /// 最大行盒数（`MaxLinesLineTruncation`）。
-    ///
-    /// 布局在完整文本上运行（断行/两端对齐不受影响——被截断的中间行保持两端对齐）；
-    /// 仅限制输出行数，并将截断记录在 `LayoutDebugInfo.maxLinesDecision` 中。
-    ///
-    /// Kotlin 默认参数的 Rust 映射：`maxHeight = Float.POSITIVE_INFINITY`、
-    /// `maxLines = Int.MAX_VALUE`。
+    /// 只限制宽度，高度与行数均不限。
     pub fn with_defaults(max_width: f32) -> Self {
         Self::new(max_width, f32::INFINITY, i32::MAX)
     }
