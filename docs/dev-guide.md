@@ -188,8 +188,6 @@ HTML 报告位于 `target/llvm-cov/html/index.html`。
 	段落 shaping 的每个 backend request 都是独立的字体选择原子范围；同一个旧 range 被内部切分后，不应在调用方
 	重新合并 `FontResolution`。桌面示例中的字体 backend 提供了参考实现。
 - `LayoutResult` 同时包含行、cluster、glyph replay 数据和结构化 debug 信息。renderer 应重放布局结果，不应自行重新计算断行或标点几何。
-- 获取实际占位范围时使用 `core::layout_queries` 中的 `line_occupied_bounds` 或 `occupied_bounds`；`LayoutResult.size` 的宽度可能受 `max-width` 限制，小于实际占位宽度。
-- 自动间距和空白规则见 [R0007](adr/R0007-css-autospace-and-explicit-spaces.md) 与 [R0008](adr/R0008-white-space-policy-and-wrapping.md)。
 
 ## 文档与同步
 
