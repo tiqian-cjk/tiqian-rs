@@ -216,11 +216,14 @@ pub(crate) fn build_line_boxes_with_trimmed_advances_into(
                     .cluster_range
                     .into_iter()
                     .any(|index| !final_clusters[index as usize].display_text.is_empty()));
-        let base_indent = if let Some(ellipsis) = ellipsis {
-            ellipsis.base_indent
-        } else if !drawable {
+        let first_line = if candidate.cluster_range.is_empty() {
+            line_index == 0
+        } else {
+            candidate.cluster_range.first() == 0
+        };
+        let base_indent = if !drawable {
             0.0
-        } else if candidate.cluster_range.first() == 0 {
+        } else if first_line {
             first_line_indent
         } else {
             block_indent

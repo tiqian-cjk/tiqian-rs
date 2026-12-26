@@ -374,6 +374,9 @@ fn scaled_paragraph_style(style: &ParagraphStyle, physical_scale: f32) -> Paragr
     if let Some(line_height) = scaled.line_height {
         scaled.line_height = Some(line_height * physical_scale);
     }
+    for ellipsis in [&mut scaled.inline_ellipsis, &mut scaled.block_ellipsis].into_iter().flatten() {
+        ellipsis.offset *= physical_scale;
+    }
     scaled
 }
 
@@ -1145,6 +1148,19 @@ mod tests {
         );
         paragraph.push("中文");
         paragraph
+    }
+
+    #[test]
+    fn projection_scales_reserved_and_overflow_space_with_text() {
+        use tiqian::core::text_model::Ellipsis;
+        let mut paragraph = sample_paragraph();
+        paragraph.paragraph_style = ParagraphStyle::builder()
+            .inline_ellipsis(Ellipsis::new("…").offset(-4.0))
+            .block_ellipsis(Ellipsis::new("……").offset(60.0))
+            .build();
+        let style = project_paragraph_input(&paragraph, 360.0, 1.5).paragraph_style;
+        assert_eq!(-6.0, style.inline_ellipsis.unwrap().offset);
+        assert_eq!(90.0, style.block_ellipsis.unwrap().offset);
     }
 
     #[test]

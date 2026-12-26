@@ -105,7 +105,9 @@ impl LayoutInteractionIndex {
             return None;
         }
         let line_index = nearest_line_for_position(result, y);
-        word_range_for_position_in_line(self.clusters_for_line(line_index), &self.text, x)
+        word_range_for_position_in_line(
+            &result.lines[line_index], self.clusters_for_line(line_index), &self.text, x,
+        )
     }
 
     pub fn selection_boxes(&self, result: &LayoutResult, range: TextRange) -> Vec<Rect> {

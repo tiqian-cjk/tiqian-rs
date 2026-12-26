@@ -1,8 +1,9 @@
 use crate::common::HashMap;
 use alloc::vec::Vec;
 
+use super::geometry::Rect;
 use super::layout_model::{LayoutResult, LineBox};
-use super::layout_queries::{PositionedCluster, positioned_clusters};
+use super::layout_queries::{PositionedCluster, for_each_glyph_ink, positioned_clusters};
 
 /// Paint overhang belonging to already-visible occupied text geometry.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -43,11 +44,7 @@ pub fn visible_paint_overhang(
         .collect();
     let mut overhang = LayoutPaintOverhang::default();
 
-    let mut include_paint = |cluster: &PositionedCluster,
-                             paint_left: f32,
-                             paint_top: f32,
-                             paint_right: f32,
-                             paint_bottom: f32| {
+    let mut include_paint = |cluster: Rect, ink: Rect| {
         if cluster.right <= 0.0
             || cluster.left >= viewport_width
             || cluster.bottom <= 0.0
@@ -55,27 +52,13 @@ pub fn visible_paint_overhang(
         {
             return;
         }
-        overhang.left = overhang.left.max(cluster.left - paint_left);
-        overhang.top = overhang.top.max(cluster.top - paint_top);
-        overhang.right = overhang.right.max(paint_right - cluster.right);
-        overhang.bottom = overhang.bottom.max(paint_bottom - cluster.bottom);
+        overhang.left = overhang.left.max(cluster.left - ink.left);
+        overhang.top = overhang.top.max(cluster.top - ink.top);
+        overhang.right = overhang.right.max(ink.right - cluster.right);
+        overhang.bottom = overhang.bottom.max(ink.bottom - cluster.bottom);
     };
 
-    for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
-        let Some(bounds) = glyph.bounds else {
-            continue;
-        };
-        let Some(cluster) = positions_by_range.get(&glyph.cluster_range) else {
-            continue;
-        };
-        include_paint(
-            cluster,
-            cluster.draw_x + glyph.x + bounds.left,
-            cluster.baseline + glyph.y + bounds.top,
-            cluster.draw_x + glyph.x + bounds.right,
-            cluster.baseline + glyph.y + bounds.bottom,
-        );
-    }
+    for_each_glyph_ink(result, &positions_by_range, &mut include_paint);
     for dot in result
         .layout
         .decorations
@@ -88,11 +71,13 @@ pub fn visible_paint_overhang(
         };
         let radius = dot.dot_diameter / 2.0;
         include_paint(
-            cluster,
-            dot.anchor_x - radius,
-            dot.anchor_y - radius,
-            dot.anchor_x + radius,
-            dot.anchor_y + radius,
+            cluster.rect(),
+            Rect {
+                left: dot.anchor_x - radius,
+                top: dot.anchor_y - radius,
+                right: dot.anchor_x + radius,
+                bottom: dot.anchor_y + radius,
+            },
         );
     }
     for ruby in &result.layout.annotations.ruby {

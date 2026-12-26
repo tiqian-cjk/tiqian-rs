@@ -40,18 +40,11 @@ pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
         result.rich_text_layer_cluster_segments_from_clusters(positioned_clusters);
     let decoration_cluster_segments =
         result.decoration_cluster_segments_from_clusters(positioned_clusters);
-    let mut glyphs_by_cluster_range: HashMap<TextRange, Vec<Glyph>> = HashMap::new();
-    for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
-        glyphs_by_cluster_range
-            .entry(glyph.cluster_range)
-            .or_insert_with(|| Vec::with_capacity(1))
-            .push(glyph.clone());
-    }
     let mut open_type_features_by_cluster_range: HashMap<TextRange, Arc<[String]>> = HashMap::new();
     // 每个 glyph run 的 feature 只共享一份；同一 run 内的 cluster 共用该句柄。
     let mut shared_features: HashMap<usize, Arc<[String]>> = HashMap::new();
     let mut run_index = 0;
-    for cluster in &result.clusters {
+    for cluster in positioned_clusters {
         while result
             .glyph_runs
             .get(run_index)
@@ -73,6 +66,16 @@ pub fn to_replay_index(result: &LayoutResult) -> LayoutResultReplayIndex {
             })
             .unwrap_or_default();
         open_type_features_by_cluster_range.insert(cluster.range, features);
+    }
+    let mut glyphs_by_cluster_range: HashMap<TextRange, Vec<Glyph>> = HashMap::new();
+    let all_visible = positioned_clusters.len() == result.clusters.len();
+    for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
+        if all_visible || open_type_features_by_cluster_range.contains_key(&glyph.cluster_range) {
+            glyphs_by_cluster_range
+                .entry(glyph.cluster_range)
+                .or_insert_with(|| Vec::with_capacity(1))
+                .push(glyph.clone());
+        }
     }
     let mut font_role_by_cluster_range = HashMap::new();
     let mut decision_index = 0;

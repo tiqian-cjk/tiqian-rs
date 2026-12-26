@@ -435,23 +435,13 @@ pub fn glyph_ink_bounds(result: &LayoutResult) -> Option<Rect> {
     let mut top = f32::INFINITY;
     let mut right = f32::NEG_INFINITY;
     let mut bottom = f32::NEG_INFINITY;
-    for run in &result.glyph_runs {
-        for glyph in &run.glyphs {
-            let Some(bounds) = glyph.bounds else {
-                continue;
-            };
-            let Some(cluster) = positions
-                .iter()
-                .find(|positioned| positioned.range == glyph.cluster_range)
-            else {
-                continue;
-            };
-            left = left.min(cluster.draw_x + glyph.x + bounds.left);
-            top = top.min(cluster.baseline + glyph.y + bounds.top);
-            right = right.max(cluster.draw_x + glyph.x + bounds.right);
-            bottom = bottom.max(cluster.baseline + glyph.y + bounds.bottom);
-        }
-    }
+    let by_range = positions.iter().map(|p| (p.range, p)).collect();
+    for_each_glyph_ink(result, &by_range, |_, ink| {
+        left = left.min(ink.left);
+        top = top.min(ink.top);
+        right = right.max(ink.right);
+        bottom = bottom.max(ink.bottom);
+    });
     if !left.is_finite() || !top.is_finite() || !right.is_finite() || !bottom.is_finite() {
         return None;
     }
@@ -461,6 +451,36 @@ pub fn glyph_ink_bounds(result: &LayoutResult) -> Option<Rect> {
         right,
         bottom,
     })
+}
+
+/// 正文字形按原文簇定位；合成字形的局部范围不能查正文索引。
+pub(crate) fn for_each_glyph_ink(
+    result: &LayoutResult,
+    positions: &HashMap<TextRange, &PositionedCluster>,
+    mut visit: impl FnMut(Rect, Rect),
+) {
+    let mut include = |occupied: Rect, x: f32, y: f32, glyph: &Glyph| {
+        if let Some(bounds) = glyph.bounds {
+            visit(occupied, Rect {
+                left: x + bounds.left,
+                top: y + bounds.top,
+                right: x + bounds.right,
+                bottom: y + bounds.bottom,
+            });
+        }
+    };
+    for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
+        if let Some(cluster) = positions.get(&glyph.cluster_range) {
+            include(cluster.rect(), cluster.draw_x + glyph.x, cluster.baseline + glyph.y, glyph);
+        }
+    }
+    for line in &result.lines {
+        if let Some(rect) = line.ellipsis_bounds() {
+            for (glyph, x, y) in line.ellipsis_glyphs() {
+                include(rect, x, y, glyph);
+            }
+        }
+    }
 }
 
 /// Compose-like line lookup backed by Tiqian line boxes. End offsets attach to the previous line so
@@ -498,6 +518,11 @@ pub(crate) fn line_index_for_clamped_offset(result: &LayoutResult, clamped: Scal
         && clamped >= line.range.start()
     {
         return index as i32;
+    }
+    if index > 0 && result.lines[index - 1].ellipsis.as_ref()
+        .is_some_and(|marker| clamped < marker.hidden_range.end())
+    {
+        return index as i32 - 1;
     }
     nearest_line_for_offset(result, clamped)
 }
@@ -738,7 +763,7 @@ impl LayoutResult {
         if decoration_segments.is_empty() {
             return Vec::new();
         }
-        with_adjacent_same_style_clearance(trim_outer_punctuation_glue(self, &decoration_segments))
+        finalize_paint_segments(self, trim_outer_punctuation_glue(self, &decoration_segments))
     }
 
     /// Returns one continuous paint box per visual line for background roles. The horizontal box keeps
@@ -784,7 +809,7 @@ impl LayoutResult {
             .into_iter()
             .map(|segment| self.background_segment_padding_and_metrics(segment, positioned))
             .collect();
-        with_adjacent_same_style_clearance(segments)
+        finalize_paint_segments(self, segments)
     }
 
     /// 应用背景 layer 的水平与垂直内边距，以及其 `metric_policy` 决定的纵向范围。
@@ -966,7 +991,7 @@ impl LayoutResult {
                 .collect();
             for (index, segment) in background_indices
                 .into_iter()
-                .zip(with_adjacent_same_style_clearance(backgrounds))
+                .zip(finalize_paint_segments(self, backgrounds))
             {
                 finalized[index] = Some(segment);
             }
@@ -975,7 +1000,7 @@ impl LayoutResult {
             let trimmed = trim_outer_punctuation_glue(self, &family(&decoration_indices));
             for (index, segment) in decoration_indices
                 .into_iter()
-                .zip(with_adjacent_same_style_clearance(trimmed))
+                .zip(finalize_paint_segments(self, trimmed))
             {
                 finalized[index] = Some(segment);
             }
@@ -1034,9 +1059,21 @@ impl LayoutResult {
 /// paint share one explicit gap. Each side yields half of the configured clearance. Different
 /// roles or paints remain untouched; in particular, a highlight beside an underline is not a
 /// cross-style avoidance case.
-fn with_adjacent_same_style_clearance(
-    segments: Vec<RichTextLineSegment>,
+fn finalize_paint_segments(
+    result: &LayoutResult,
+    mut segments: Vec<RichTextLineSegment>,
 ) -> Vec<RichTextLineSegment> {
+    // 只延长最终绘制层，保留链接、选区使用的正文范围与占用框。
+    for segment in &mut segments {
+        let line = &result.lines[segment.line_index as usize];
+        if let Some(ellipsis) = &line.ellipsis
+            && ellipsis.marker.advance > 0.0
+            && let Some(source) = ellipsis.style_source
+            && segment.range.start() <= source && source < segment.range.end()
+        {
+            segment.right = line.indent + line.visual_width;
+        }
+    }
     if segments.len() < 2 {
         return segments;
     }
@@ -1524,7 +1561,7 @@ pub(crate) fn selection_box_for_line<'a>(
             right = Some(content_right);
         }
     }
-    if let Some(break_range) = selected_explicit_line_break(line, positioned)
+    if let Some(break_range) = explicit_line_break_range(line, positioned)
         && start < break_range.end()
         && end > break_range.start()
     {
@@ -1545,11 +1582,11 @@ pub(crate) fn selection_box_for_line<'a>(
     })
 }
 
-fn selected_explicit_line_break(
+pub(crate) fn explicit_line_break_range(
     line: &LineBox,
     positioned: &[PositionedCluster],
 ) -> Option<TextRange> {
-    if line.end_reason != LineEndReason::MandatoryBreak {
+    if line.end_reason != LineEndReason::MandatoryBreak || line.ellipsis.is_some() {
         return None;
     }
     let last = positioned.last()?;
@@ -1735,15 +1772,16 @@ pub fn get_selection_word_boundary_for_position(
     let line_index = nearest_line_for_position(result, y);
     let positioned =
         positioned_clusters_for_line(result, line_index as i32, &result.lines[line_index]);
-    word_range_for_position_in_line(&positioned, &text_index, x)
+    word_range_for_position_in_line(&result.lines[line_index], &positioned, &text_index, x)
 }
 
 pub(crate) fn word_range_for_position_in_line(
+    line: &LineBox,
     positioned: &[PositionedCluster],
     text_index: &TextInteractionIndex,
     x: f32,
 ) -> Option<TextRange> {
-    if positioned.is_empty() {
+    if positioned.is_empty() || line.ellipsis.is_some() && x >= positioned.last()?.right {
         return None;
     }
     let cluster = cluster_at_or_nearest(positioned, x);
@@ -1752,7 +1790,12 @@ pub(crate) fn word_range_for_position_in_line(
     }
     let source_unit_offset =
         offset_for_x(cluster, x).clamp(cluster.range.start(), cluster.range.end() - 1);
-    Some(text_index.word_range(source_unit_offset))
+    let word = text_index.word_range(source_unit_offset);
+    Some(if line.ellipsis.is_some() {
+        TextRange::new(word.start(), word.end().min(line.range.end()))
+    } else {
+        word
+    })
 }
 
 pub(crate) fn cluster_at_or_nearest(

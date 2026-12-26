@@ -59,24 +59,17 @@ impl<'a> DemoRenderer<'a> {
             let Some(glyphs) = replay_index.glyphs_by_cluster_range.get(&position.range) else {
                 continue;
             };
+            let font_size = text_style_at(
+                &result.input.content.spans,
+                &result.input.text_style,
+                position.range.start(),
+            ).font_size;
+            let colors = text_fill_colors(result, Some(position.range.start()));
             for glyph in glyphs {
-                let font_size = text_style_at(
-                    &result.input.content.spans,
-                    &result.input.text_style,
-                    glyph.cluster_range.start(),
-                )
-                .font_size;
-                for color in text_fill_colors(result, glyph.cluster_range) {
-                    self.catalog.paint_glyph(
+                for &color in &colors {
+                    self.paint_positioned_glyph(
                         scene,
-                        self.transform(),
-                        glyph.render_font_face.as_ref().ok_or_else(|| {
-                            format!(
-                                "glyph {:?} has no render font identity",
-                                glyph.cluster_range
-                            )
-                        })?,
-                        glyph.id,
+                        glyph,
                         font_size,
                         position.draw_x + glyph.x,
                         position.baseline + glyph.y,
@@ -86,21 +79,22 @@ impl<'a> DemoRenderer<'a> {
             }
         }
         for line in &result.lines {
+            if let Some(ellipsis) = &line.ellipsis {
+                let colors = text_fill_colors(result, ellipsis.style_source);
+                for (glyph, x, y) in line.ellipsis_glyphs() {
+                    for &color in &colors {
+                        self.paint_positioned_glyph(scene, glyph, ellipsis.font_size, x, y, color)?;
+                    }
+                }
+            }
             for glyph in &line.hyphen_glyphs {
                 for color in text_fill_colors(
                     result,
-                    result.clusters[line.cluster_range.last() as usize].range,
+                    Some(result.clusters[line.cluster_range.last() as usize].range.start()),
                 ) {
-                    self.catalog.paint_glyph(
+                    self.paint_positioned_glyph(
                         scene,
-                        self.transform(),
-                        glyph.render_font_face.as_ref().ok_or_else(|| {
-                            format!(
-                                "line-end hyphen {:?} has no render font identity",
-                                glyph.cluster_range
-                            )
-                        })?,
-                        glyph.id,
+                        glyph,
                         result.input.text_style.font_size,
                         line.indent + line.visual_width + glyph.x,
                         line.baseline + glyph.y,
@@ -129,7 +123,7 @@ impl<'a> DemoRenderer<'a> {
                     cluster_advance = 0.0;
                 }
                 for color in annotation_fill_colors(result, ruby.base_range, RubyKind::Pinyin) {
-                    self.paint_annotation_glyph(
+                    self.paint_positioned_glyph(
                         scene,
                         glyph,
                         ruby.font_size,
@@ -148,7 +142,7 @@ impl<'a> DemoRenderer<'a> {
                     for color in
                         annotation_fill_colors(result, bopomofo.base_range, RubyKind::Bopomofo)
                     {
-                        self.paint_annotation_glyph(
+                        self.paint_positioned_glyph(
                             scene,
                             glyph,
                             placement.font_size,
@@ -163,7 +157,7 @@ impl<'a> DemoRenderer<'a> {
         Ok(())
     }
 
-    fn paint_annotation_glyph(
+    fn paint_positioned_glyph(
         &self,
         scene: &mut Scene,
         glyph: &tiqian::core::layout_model::Glyph,
@@ -177,7 +171,7 @@ impl<'a> DemoRenderer<'a> {
             self.transform(),
             glyph.render_font_face.as_ref().ok_or_else(|| {
                 format!(
-                    "annotation glyph {:?} has no render font identity",
+                    "glyph {:?} has no render font identity",
                     glyph.cluster_range
                 )
             })?,
@@ -528,17 +522,20 @@ impl<'a> DemoRenderer<'a> {
             segment.range.start(),
         )
         .font_size;
-        kept_intervals(
-            segment.left,
-            segment.right,
-            line_ink_skip_intervals(
-                replay_index,
-                segment.line_index,
-                line_y - stroke_width.max(1.0),
-                line_y + stroke_width.max(1.0),
-            ),
-            browser_like_skip_ink_clearance(font_size, stroke_width),
-        )
+        let top = line_y - stroke_width.max(1.0);
+        let bottom = line_y + stroke_width.max(1.0);
+        let mut skips = line_ink_skip_intervals(replay_index, segment.line_index, top, bottom);
+        let line = &result.lines[segment.line_index as usize];
+        if line.ellipsis.is_some() {
+            skips.extend(line.ellipsis_glyphs().filter_map(|(glyph, x, y)| {
+                let bounds = glyph.bounds?;
+                (y + bounds.top < bottom && y + bounds.bottom > top)
+                    .then_some((x + bounds.left, x + bounds.right))
+            }));
+            skips.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
+        kept_intervals(segment.left, segment.right, skips,
+            browser_like_skip_ink_clearance(font_size, stroke_width))
     }
 
     fn stroke_horizontal_line(
@@ -792,12 +789,12 @@ fn default_text_color() -> AlphaColor<Srgb> {
     }
 }
 
-fn text_fill_colors(result: &LayoutResult, range: TextRange) -> Vec<AlphaColor<Srgb>> {
+fn text_fill_colors(result: &LayoutResult, source: Option<ScalarOffset>) -> Vec<AlphaColor<Srgb>> {
     let colors: Vec<_> = result
         .input
         .rich_text
         .iter()
-        .filter(|span| span.range.start() <= range.start() && span.range.end() > range.start())
+        .filter(|span| source.is_some_and(|i| span.range.start() <= i && i < span.range.end()))
         .flat_map(|span| span.layers.iter())
         .filter(|layer| matches!(layer.kind, RichTextLayerKind::Text))
         .flat_map(layer_fill_colors)
@@ -1069,6 +1066,70 @@ mod tests {
                     .flat_map(|placement| &placement.glyphs)
                     .count(),
         );
+    }
+
+    #[test]
+    fn body_replays_mixed_ellipsis_with_reserved_space_and_negative_offset() {
+        use tiqian::core::text_model::{Ellipsis, TextWrapMode, WhiteSpaceMode};
+        let catalog = DemoFontCatalog::load().unwrap();
+        let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(catalog.clone())).build();
+        for (width, offset, size) in [(200.0, 60.0, 24.0), (56.0, -32.0, 18.0)] {
+            let mut content = TiqianTextContent::new(Text::from("中文中文中文中文中文中文\n后文"));
+            content.spans.push(TextSpan {
+                range: text_range(0, 12),
+                style: TextStyle::builder().font_size(size).baseline_shift(2.0).build(),
+            });
+            let result = engine.layout(LayoutInput::builder(
+                content, LayoutConstraints::with_max_lines(width, 1),
+            ).paragraph_style(ParagraphStyle::builder()
+                .first_line_indent(Some(Ic::ZERO))
+                .line_length_grid(LineLengthGrid::with_enabled(false))
+                .white_space(WhiteSpaceMode::PreserveBreaks)
+                .text_wrap(TextWrapMode::NoWrap)
+                .block_ellipsis(Ellipsis::new("中A").offset(offset)).build())
+                .build());
+            let line = &result.lines[0];
+            let marker = line.ellipsis.as_ref().unwrap();
+            let bounds = line.ellipsis_bounds().unwrap();
+            assert_eq!(size, marker.font_size);
+            assert!(marker.marker.glyph_runs.len() >= 2);
+            assert!(bounds.right <= width - offset + 0.001);
+            if offset < 0.0 {
+                assert!(bounds.right > width);
+            }
+            let index = tiqian::core::layout_result_replay_index::to_replay_index(&result);
+            let mut scene = Scene::new();
+            DemoRenderer::new(&catalog, 1.0).paint_body(&mut scene, &result, &index).unwrap();
+            let glyphs = &scene.encoding().resources.glyphs;
+            let body_count = index.glyphs_by_cluster_range.values().map(Vec::len).sum::<usize>();
+            let expected: Vec<_> = marker.marker.glyph_runs.iter().flat_map(|run| &run.glyphs).collect();
+            assert_eq!(body_count + expected.len(), glyphs.len());
+            for (glyph, source) in glyphs[body_count..].iter().zip(expected) {
+                assert_eq!(source.id, glyph.id);
+                assert_eq!(bounds.left + source.x, glyph.x);
+                assert_eq!(line.baseline + 2.0 + source.y, glyph.y);
+            }
+        }
+    }
+
+    #[test]
+    fn marker_only_replay_does_not_inherit_hidden_text_layers() {
+        use tiqian::core::text_model::TextWrapMode;
+        let catalog = DemoFontCatalog::load().unwrap();
+        let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(catalog.clone())).build();
+        let result = engine.layout(LayoutInput::builder(
+            TiqianTextContent::new(Text::from("中文")), LayoutConstraints::with_defaults(16.0),
+        ).paragraph_style(ParagraphStyle::builder()
+            .first_line_indent(Some(Ic::ZERO)).text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("中").build())
+            .rich_text(vec![span(text_range(0, 2), vec![
+                layer(RichTextLayerKind::Text, -1), layer(RichTextLayerKind::Text, -2),
+            ])]).build());
+        let index = tiqian::core::layout_result_replay_index::to_replay_index(&result);
+        assert!(index.interaction.positioned_clusters.is_empty());
+        let mut scene = Scene::new();
+        DemoRenderer::new(&catalog, 1.0).paint_body(&mut scene, &result, &index).unwrap();
+        assert_eq!(1, scene.encoding().resources.glyphs.len());
     }
 
     #[test]

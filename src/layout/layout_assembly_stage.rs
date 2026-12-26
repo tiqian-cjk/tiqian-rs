@@ -78,7 +78,7 @@ pub struct LayoutAssemblyRequest<'a> {
     pub font_backend: &'a dyn FontBackend,
     /// P3 在调整前已按原始行解算出的行高几何，避免截断改变行高或重复整段测量。
     pub(crate) vertical_geometry: Option<LineVerticalGeometryStageResult>,
-    /// 与行索引对齐的内部省略几何；公开消费留待 P4。
+    /// 与行索引对齐，装配时将省略几何移入对应的行盒。
     pub(crate) ellipsis_lines: Vec<Option<Box<LineEllipsisGeometry>>>,
     /// 只覆盖本次截断重塑的簇，段落共享的字形索引保持不变。
     pub(crate) partial_glyphs: &'a HashMap<TextRange, Vec<Glyph>>,

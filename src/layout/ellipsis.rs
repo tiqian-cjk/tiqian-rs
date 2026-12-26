@@ -33,18 +33,21 @@ pub enum EllipsisDirection {
     Block,
 }
 
-/// P3 内部暂存的合成省略几何，随目标行保存；公开结果与查询消费留待 P4。
+/// 合成行尾。字形以标记左端和偏移后的行基线为原点，不占用原文坐标。
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct LineEllipsisGeometry {
+pub struct LineEllipsisGeometry {
     pub direction: EllipsisDirection,
-    pub end: ScalarOffset,
+    /// 起点即截断位置。行内省略到原行末，块省略到段末。
+    pub hidden_range: TextRange,
+    /// 继承样式的原文位置；只剩标记时使用段落默认样式。
     pub style_source: Option<ScalarOffset>,
-    pub partial_cluster: Option<i32>,
+    pub font_size: f32,
+    pub baseline_shift: f32,
     pub marker: MeasuredEllipsis,
     /// 正文与标记之间的自动间距，不属于标记字形或预留区。
     pub leading_gap: f32,
+    /// 已计入预算的行尾预留量，不属于标记占用范围。
     pub offset: f32,
-    pub base_indent: f32,
 }
 
 /// `end` 是保留前缀的排他末端。落在排版簇内部时，行调整阶段须重新塑造保留部分。
@@ -222,6 +225,8 @@ pub(crate) fn select_ellipsis_prefix<T>(
 /// 字形的 x 相对标记起点，y 相对继承样式的基线；字形范围只索引标记文本。
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasuredEllipsis {
+    /// 硬换行序列已替换为空格，字形范围只索引这份文本。
+    pub text: Text,
     pub advance: f32,
     pub glyph_runs: Arc<[GlyphRun]>,
 }
@@ -425,7 +430,7 @@ fn shape_marker(
     left_role: Option<FontRole>,
 ) -> MeasuredEllipsis {
     if text.is_empty() {
-        return MeasuredEllipsis { advance: 0.0, glyph_runs: Arc::default() };
+        return MeasuredEllipsis { text: text.clone(), advance: 0.0, glyph_runs: Arc::default() };
     }
     let mut advance = 0.0;
     let mut glyph_runs = Vec::new();
@@ -480,5 +485,5 @@ fn shape_marker(
             append(TextRange::new(start, range.end()));
         }
     }
-    MeasuredEllipsis { advance, glyph_runs: glyph_runs.into() }
+    MeasuredEllipsis { text: text.clone(), advance, glyph_runs: glyph_runs.into() }
 }

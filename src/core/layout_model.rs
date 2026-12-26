@@ -302,10 +302,32 @@ pub struct LineBox {
     pub hyphen_advance: f32,
     /// 在 `indent + visual_width` 重放的 synthetic line-end hyphen shape-once glyph。
     pub hyphen_glyphs: Vec<Glyph>,
-    /// P3 内部保留的行尾省略几何；公开结果与查询消费留待 P4。
-    pub(crate) ellipsis: Option<alloc::boxed::Box<crate::layout::ellipsis::LineEllipsisGeometry>>,
+    /// 合成行尾已计入视觉宽度，正文范围和簇索引不包含标记。
+    pub ellipsis: Option<alloc::boxed::Box<crate::layout::ellipsis::LineEllipsisGeometry>>,
 }
 impl LineBox {
+    /// 标记的行内占用框，不包含前置间距和预留区。显式空标记的宽度为零。
+    pub fn ellipsis_bounds(&self) -> Option<Rect> {
+        let ellipsis = self.ellipsis.as_ref()?;
+        let right = self.indent + self.visual_width;
+        Some(Rect {
+            left: right - ellipsis.marker.advance,
+            right,
+            top: self.top,
+            bottom: self.bottom,
+        })
+    }
+
+    /// 按重放顺序返回合成字形和布局坐标系下的字形原点，已计入基线偏移。
+    pub fn ellipsis_glyphs(&self) -> impl Iterator<Item = (&Glyph, f32, f32)> {
+        self.ellipsis.iter().flat_map(move |ellipsis| {
+            let x = self.indent + self.visual_width - ellipsis.marker.advance;
+            let y = self.baseline + ellipsis.baseline_shift;
+            ellipsis.marker.glyph_runs.iter().flat_map(|run| &run.glyphs)
+                .map(move |glyph| (glyph, x + glyph.x, y + glyph.y))
+        })
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn builder(
         range: TextRange,
@@ -366,7 +388,7 @@ impl LineBoxBuilder {
         self.line.hyphen_glyphs = value;
         self
     }
-    pub(crate) fn ellipsis(
+    pub fn ellipsis(
         mut self,
         value: Option<alloc::boxed::Box<crate::layout::ellipsis::LineEllipsisGeometry>>,
     ) -> Self {

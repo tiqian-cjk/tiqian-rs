@@ -920,6 +920,11 @@ fn plan_ellipsis_adjustment(
         });
         if let Some((candidate, partial, body, gap, measured)) = selected {
             let range = candidate.cluster_range;
+            let hidden_end = match direction {
+                EllipsisDirection::Inline => line.source_range.end(),
+                EllipsisDirection::Block => prep.text.scalar_len(),
+            };
+            let marker_style = markers.style(&candidate);
             line.source_range = TextRange::new(line.source_range.start(), candidate.end);
             line.cluster_range = range;
             line.natural_width = body.natural + gap + measured.advance;
@@ -934,13 +939,13 @@ fn plan_ellipsis_adjustment(
             adjustment.lines.resize(index + 1, None);
             adjustment.lines[index] = Some(Box::new(LineEllipsisGeometry {
                 direction,
-                end: candidate.end,
+                hidden_range: TextRange::new(candidate.end, hidden_end),
                 style_source: candidate.style_source,
-                partial_cluster: candidate.partial_cluster,
+                font_size: marker_style.font_size,
+                baseline_shift: marker_style.baseline_shift,
                 marker: measured,
                 leading_gap: gap,
                 offset: marker.offset,
-                base_indent: if index == 0 { plan.first_line_indent } else { plan.block_indent },
             }));
             if let Some(partial) = partial {
                 adjustment.partial_glyphs.insert(partial.cluster.range, partial.glyphs);
