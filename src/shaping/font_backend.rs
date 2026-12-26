@@ -175,6 +175,7 @@ impl FontBackendShapingResult {
 
 /// 段落布局所需的字体选择、shaping、metrics 和回放标识。
 pub trait FontBackend: ReplayableFontCatalog + Send + Sync {
+    /// 横排时，单次返回的所有簇的 `advance` 之和须非负。单个字形可有负偏移或负推进量。
     fn shape(&self, request: &FontBackendRequest) -> FontBackendShapingResult;
 
     fn metrics(&self, request: &FontMetricsRequest) -> RawFontMetrics;

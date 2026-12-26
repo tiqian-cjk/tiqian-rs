@@ -1003,6 +1003,61 @@ fn p3_long_cluster_checks_nearby_non_monotone_prefixes() {
 }
 
 #[test]
+fn p5_over_budget_words_are_not_reshaped() {
+    let calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let backend = stub_backend_with_transform(
+        move |req: &FontBackendRequest, result: FontBackendShapingResult| {
+            if req.range.start() > scalar_offset(0) {
+                counter.fetch_add(1, Ordering::Relaxed);
+            }
+            result
+        },
+    );
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend))
+        .hyphenator(&NO_P3_HYPHENATOR)
+        .build();
+    let mut request = input("office layout rendering selection typography");
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .first_line_indent(Some(Ic { count: 72.0 }))
+        .build();
+    let original = engine.layout(request.clone());
+    assert!(original.clusters.len() > 1);
+    assert!(calls.swap(0, Ordering::Relaxed) > 0);
+    request.paragraph_style.inline_ellipsis = Some(Ellipsis::new("…"));
+    let result = engine.layout(request);
+    assert_eq!(text_range(0, 2), result.lines[0].range);
+    assert_eq!(48.0, result.lines[0].visual_width);
+    assert_eq!(0, calls.load(Ordering::Relaxed));
+}
+
+#[test]
+fn p5_zero_advance_prefix_can_fill_the_exact_budget_with_auto_space() {
+    let backend = stub_backend_with_transform(
+        |req: &FontBackendRequest, mut result: FontBackendShapingResult| {
+            if req.display_text == "o" {
+                result.shaping.clusters[0].advance = 0.0;
+            }
+            result
+        },
+    );
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend))
+        .hyphenator(&NO_P3_HYPHENATOR)
+        .build();
+    let mut request = input("甲office");
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .first_line_indent(Some(Ic { count: 71.0 }))
+        .inline_ellipsis(Ellipsis::new("").offset(46.0))
+        .build();
+    let result = engine.layout(request);
+    assert_eq!(text_range(0, 2), result.lines[0].range);
+    assert_eq!(18.0, result.lines[0].visual_width);
+    assert_eq!(2.0, result.clusters[1].leading_layout_advance);
+}
+
+#[test]
 fn p4_line_markers_keep_disjoint_source_ranges_and_local_glyphs() {
     let result = p3_layout(
         "甲乙丙丁\n戊己庚辛\n壬癸", 30.0, f32::INFINITY, 2, 10.0,

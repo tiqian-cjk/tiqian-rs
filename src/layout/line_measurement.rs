@@ -865,22 +865,8 @@ impl LineMeasurement {
         }
     }
 
-    /// 标记前的保留空白占用行宽，不能再按软断点悬挂。重塑的末簇单独计宽，
-    /// 避免把它前面的空白当作行尾，或把原簇的间距扣到新簇上。
-    pub(crate) fn measure_ellipsis_prefix(
-        &self,
-        range: IntRange,
-        partial: Option<&mut Cluster>,
-    ) -> MeasuredLine {
-        if range.is_empty() {
-            return MeasuredLine {
-                natural: 0.0,
-                adjusted: 0.0,
-            };
-        }
-        let Some(cluster) = partial else {
-            return self.measure(range, LineEndReason::ParagraphEnd, f32::INFINITY, &[]);
-        };
+    /// 测量待重塑末簇之前的正文及末簇的前置间距。簇前空白仍在行内，不能按行尾裁掉。
+    pub(crate) fn measure_before_partial_cluster(&self, range: IntRange) -> (MeasuredLine, f32) {
         let start = range.first() as usize;
         let last = range.last() as usize;
         let head = if matches!(self.mode, WhiteSpaceMode::Collapse | WhiteSpaceMode::PreserveBreaks) {
@@ -888,16 +874,16 @@ impl LineMeasurement {
         } else {
             start
         };
-        // 末簇重塑只替换字形，保留它与前一个可见簇之间已经确定的间距。
-        if self.prefixes[head].next_visible < last {
-            let gap = self.clusters[last].leading_gap;
-            cluster.advance += gap;
-            cluster.leading_layout_advance += gap;
-        }
-        MeasuredLine {
-            natural: self.width(start, last, true, &[]) + cluster.advance,
-            adjusted: self.width(head, last, false, &[]) + cluster.advance,
-        }
+        let gap = if self.prefixes[head].next_visible < last {
+            self.clusters[last].leading_gap
+        } else {
+            0.0
+        };
+        let prefix = MeasuredLine {
+            natural: self.width(start, last, true, &[]),
+            adjusted: self.width(head, last, false, &[]),
+        };
+        (prefix, gap)
     }
 
     /// 候选探测只计算调整后宽度。

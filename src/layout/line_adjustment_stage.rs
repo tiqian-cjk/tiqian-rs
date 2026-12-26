@@ -28,6 +28,7 @@ use super::layout_debug_assembly::LayoutDebugStageInput;
 use super::line_break_planning_stage::{LineBreakPlanningStageResult, LinePlanningScratch, ParagraphLayoutPrep};
 use super::line_breaker::LineBreakerConfig;
 use super::line_geometry_stage::resolve_line_vertical_geometry;
+use super::line_measurement::MeasuredLine;
 use super::line_optimization::{LineCandidate, RepairOption};
 use super::paragraph_shaping_stage::shape_text_segment;
 use super::progressive_break_decisions::{ProgressiveBreakTier, ShrinkChannel};
@@ -902,18 +903,28 @@ fn plan_ellipsis_adjustment(
         let candidates = markers.candidates(line, config, direction);
         let selected = select_ellipsis_prefix(&candidates, |candidate| {
             let range = candidate.cluster_range;
-            let mut partial = candidate.partial_cluster.map(|i| {
-                shape_partial_cluster(prep, backend, i, candidate.end)
-            });
-            let body = measurement.measure_ellipsis_prefix(
-                range,
-                partial.as_mut().map(|p| &mut p.cluster),
-            );
             let retained = measurement.ellipsis_body_range(range);
             let gap = if retained.is_empty() {
                 0.0
             } else {
                 markers.leading_gap(candidate, retained.last())
+            };
+            let (body, partial) = if let Some(i) = candidate.partial_cluster {
+                let (mut prefix, leading) = measurement.measure_before_partial_cluster(range);
+                // 重塑片段的总推进量非负；剩余宽度为零时仍可能容纳零宽片段。
+                if budget - (prefix.adjusted + leading) - gap < 0.0 {
+                    return None;
+                }
+                let mut partial = shape_partial_cluster(prep, backend, i, candidate.end);
+                partial.cluster.advance += leading;
+                partial.cluster.leading_layout_advance += leading;
+                prefix.natural += partial.cluster.advance;
+                prefix.adjusted += partial.cluster.advance;
+                (prefix, Some(partial))
+            } else if range.is_empty() {
+                (MeasuredLine { natural: 0.0, adjusted: 0.0 }, None)
+            } else {
+                (measurement.measure(range, LineEndReason::ParagraphEnd, f32::INFINITY, &[]), None)
             };
             let measured = markers.measure_if_fits(candidate, budget - body.adjusted - gap)?;
             Some((*candidate, partial, body, gap, measured.clone()))
