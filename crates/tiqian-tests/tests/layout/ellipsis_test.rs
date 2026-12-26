@@ -9,13 +9,13 @@ use tiqian::api::{ParagraphBuilder, ParagraphLayoutEngineBuilder};
 use tiqian::clreq::clreq_profile::BuiltInClreqProfileResolver;
 use tiqian::common::HashMap;
 use tiqian::core::font_face::FontFaceId;
-use tiqian::core::geometry::{LayoutConstraints, scalar_offset, text_range};
+use tiqian::core::geometry::{BlockContinuation, LayoutConstraints, scalar_offset, text_range};
 use tiqian::core::int_range::IntRange;
 use tiqian::core::layout_model::{Cluster, Glyph, LayoutResult, LineEndReason};
 use tiqian::core::layout_queries::{
     get_bounding_boxes, get_cursor_rect, get_offset_for_position,
     get_selection_offset_for_position, get_selection_word_boundary_for_position, glyph_ink_bounds,
-    occupied_bounds, positioned_clusters,
+    get_text_for_copy, occupied_bounds, positioned_clusters,
 };
 use tiqian::core::layout_result_replay_index::to_replay_index;
 use tiqian::core::text::Text;
@@ -468,6 +468,183 @@ fn p3_block_targets_last_visible_line_even_when_short_with_hidden_continuation()
     assert_eq!(1, by_height.lines.len());
     assert_eq!(LineEndReason::MandatoryBreak, by_height.lines[0].end_reason);
     assert_eq!(32.0, by_height.lines[0].visual_width);
+}
+
+#[test]
+fn block_continuation_distinguishes_external_and_local_overflow() {
+    use BlockContinuation::{Following, Hidden, None};
+    let body_calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let calls = body_calls.clone();
+    let backend = stub_backend_with_transform(move |req: &FontBackendRequest, result| {
+        if req.text == "甲乙" {
+            calls.fetch_add(1, Ordering::Relaxed);
+        }
+        result
+    });
+    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(backend)).build();
+    let mut request = input("甲乙");
+    assert_eq!(None, request.constraints.block_continuation());
+    request.paragraph_style = p3_style().block_ellipsis("…").build();
+    let key = to_width_independent_annotation_key(&request, HashMap::new());
+    let mut result = engine.layout(request.clone());
+    let cold_calls = body_calls.load(Ordering::Relaxed);
+    assert!(cold_calls > 0);
+    for (continuation, height, lines, marked) in [
+        (None, 24.0, 1, false),
+        (Following, 25.0, 2, false),
+        (Following, 24.0, 2, true),
+        (Following, f32::INFINITY, 1, true),
+        (Hidden, 25.0, 2, true),
+        (None, 25.0, 2, false),
+    ] {
+        request.constraints = LayoutConstraints::new(64.0, height, lines)
+            .with_block_continuation(continuation);
+        assert_eq!(key, to_width_independent_annotation_key(&request, HashMap::new()));
+        engine.layout_into(request.clone(), &mut result);
+        assert_eq!(result, engine.layout(request.clone()));
+        assert!(!result.layout.has_hidden_lines);
+        assert!(result.debug.max_lines_decision.is_none());
+        let line = &result.lines[0];
+        assert_eq!(marked, line.ellipsis.is_some(), "{:?}", request.constraints);
+        if let Some(marker) = &line.ellipsis {
+            assert_eq!(Block, marker.direction);
+            assert_eq!(text_range(2, 2), marker.hidden_range);
+            assert_eq!(text_range(0, 2), line.range);
+            assert_eq!(scalar_offset(2), get_offset_for_position(&result, 40.0, line.baseline));
+        }
+    }
+    assert_eq!(cold_calls, body_calls.load(Ordering::Relaxed));
+    request = input("甲\n乙");
+    request.constraints = LayoutConstraints::with_max_lines(32.0, 1);
+    for (marker, marked) in [
+        (Ellipsis::new("………"), false),
+        (Ellipsis::new("…").offset(33.0), false),
+        (Ellipsis::new(""), true),
+    ] {
+        request.paragraph_style = p3_style().block_ellipsis(marker).build();
+        engine.layout_into(request.clone(), &mut result);
+        assert!(result.layout.has_hidden_lines);
+        assert_eq!(marked, result.lines[0].ellipsis.is_some());
+    }
+    engine.layout_into(input("甲"), &mut result);
+    assert!(!result.layout.has_hidden_lines);
+}
+
+#[test]
+fn block_continuation_replaces_inline_marker_from_original_input() {
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
+    let mut request = input("office");
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .inline_ellipsis("…")
+        .block_ellipsis("……")
+        .build();
+    request.constraints = LayoutConstraints::with_defaults(48.0)
+        .with_block_continuation(BlockContinuation::Following);
+    let mut result = engine.layout(request.clone());
+    assert_eq!(Inline, result.lines[0].ellipsis.as_ref().unwrap().direction);
+    assert_eq!(text_range(0, 2), result.lines[0].range);
+    request.constraints = request.constraints.with_block_continuation(BlockContinuation::Hidden);
+    engine.layout_into(request, &mut result);
+    let line = &result.lines[0];
+    let marker = line.ellipsis.as_ref().unwrap();
+    assert_eq!(Block, marker.direction);
+    assert_eq!(text_range(1, 6), marker.hidden_range);
+    assert!(!result.layout.has_hidden_lines);
+    assert_eq!(scalar_offset(1), get_offset_for_position(&result, 40.0, line.baseline));
+    assert_eq!("office", get_text_for_copy(&result, text_range(0, 6)).as_str());
+    let replay = to_replay_index(&result);
+    assert_eq!(1, replay.glyphs_by_cluster_range.len());
+    assert!(replay.glyphs_by_cluster_range.contains_key(&text_range(0, 1)));
+}
+
+#[test]
+fn block_continuation_terminal_empty_line_uses_grid_and_block_indent() {
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
+    let mut request = input("甲\n");
+    request.constraints = LayoutConstraints::with_max_lines(71.0, 2)
+        .with_block_continuation(BlockContinuation::Following);
+    // 网格宽 64，整段缩进 16，末行宽 48。首行额外缩进不应扣第二次。
+    for (offset, left) in [(17.0, None), (16.0, Some(23.0)), (-8.0, Some(47.0))] {
+        request.paragraph_style = p3_style()
+            .block_indent(Ic { count: 1.0 })
+            .first_line_indent(Some(Ic { count: 1.0 }))
+            .line_length_grid(LineLengthGrid::default())
+            .last_line_alignment(LastLineAlignment::End)
+            .block_ellipsis(Ellipsis::new("……").offset(offset))
+            .build();
+        let result = engine.layout(request.clone());
+        assert!(!result.layout.has_hidden_lines);
+        assert!(result.lines[0].ellipsis.is_none());
+        let line = &result.lines[1];
+        assert_eq!(text_range(2, 2), line.range);
+        assert_eq!(left, line.ellipsis_bounds().map(|rect| rect.left));
+        if let Some(marker) = &line.ellipsis {
+            assert_eq!(None, marker.style_source);
+            assert_eq!(text_range(2, 2), marker.hidden_range);
+            assert_eq!(2, line.ellipsis_glyphs().count());
+            assert_eq!(scalar_offset(2), get_offset_for_position(&result, line.indent + 1.0, line.baseline));
+        }
+    }
+}
+
+#[test]
+fn block_continuation_empty_paragraph_reuses_only_the_empty_line_box() {
+    use BlockContinuation::{Following, Hidden, None};
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
+    let mut request = input("");
+    request.text_style = TextStyle::builder().font_size(16.0).baseline_shift(2.0).build();
+    let mut result = engine.layout(request.clone());
+    // 网格宽 64，居中余量 3，扣除段首与整段缩进后可用 32。
+    for (continuation, height, lines, offset, marked) in [
+        (None, 24.0, 1, 0.0, false),
+        (Following, 25.0, 2, 0.0, false),
+        (Following, 25.0, 1, 16.0, true),
+        (Following, 24.0, 2, -8.0, true),
+        (Hidden, 25.0, 2, 0.0, true),
+        (Hidden, 25.0, 2, 17.0, false),
+        (Hidden, 23.0, 2, 0.0, false),
+        (Hidden, 25.0, 0, 0.0, false),
+    ] {
+        request.constraints = LayoutConstraints::new(70.0, height, lines)
+            .with_block_continuation(continuation);
+        request.paragraph_style = p3_style()
+            .block_indent(Ic { count: 1.0 })
+            .first_line_indent(Some(Ic { count: 1.0 }))
+            .line_length_grid(LineLengthGrid::default())
+            .last_line_alignment(LastLineAlignment::Center)
+            .block_ellipsis(Ellipsis::new("…").offset(offset))
+            .build();
+        engine.layout_into(request.clone(), &mut result);
+        assert_eq!(result, engine.layout(request.clone()));
+        assert!(result.lines.is_empty());
+        assert!(!result.layout.has_hidden_lines);
+        assert_eq!(0.0, result.size.height);
+        let line = result.layout.empty_line.as_ref().unwrap();
+        assert_eq!(24.0, line.bottom);
+        assert_eq!(marked, line.ellipsis.is_some(), "{:?}", request.constraints);
+        if let Some(marker) = &line.ellipsis {
+            assert_eq!(text_range(0, 0), marker.hidden_range);
+            assert_eq!(Option::None, marker.style_source);
+            assert_eq!(Block, marker.direction);
+            assert_eq!(16.0, line.visual_width);
+            let left = 35.0 + (16.0 - offset) * 0.5;
+            assert_eq!(left, line.ellipsis_bounds().unwrap().left);
+            let (_, x, y) = line.ellipsis_glyphs().next().unwrap();
+            assert_eq!((left, line.baseline + 2.0), (x, y));
+            assert_eq!(left, get_cursor_rect(&result, scalar_offset(0)).left);
+        } else {
+            assert_eq!(51.0, line.indent);
+            assert_eq!(0.0, line.visual_width);
+        }
+    }
 }
 
 #[test]
@@ -1268,6 +1445,16 @@ fn p4_marker_ink_uses_its_own_origin_and_inherited_baseline() {
         glyph_ink_bounds(&result)
     );
     assert_eq!(2.0, visible_paint_overhang(&result, 36.0, 24.0, None).right);
+
+    let mut empty = input("");
+    empty.constraints = LayoutConstraints::with_defaults(36.0)
+        .with_block_continuation(BlockContinuation::Hidden);
+    empty.paragraph_style = p3_style().block_ellipsis("…").build();
+    let empty = engine.layout(empty);
+    let line = empty.layout.empty_line.as_ref().unwrap();
+    assert_eq!(line.ellipsis_bounds(), occupied_bounds(&empty));
+    assert_eq!(22.0, glyph_ink_bounds(&empty).unwrap().right);
+    assert_eq!(6.0, visible_paint_overhang(&empty, 36.0, 24.0, None).right);
 }
 
 #[test]
@@ -1486,6 +1673,17 @@ fn p4_technical_retry_reuses_only_the_final_block_marker() {
     let mut reused = engine.layout(input(""));
     engine.layout_into(request.clone(), &mut reused);
     assert_eq!(first, reused);
+    request.constraints = LayoutConstraints::with_defaults(96.0)
+        .with_block_continuation(BlockContinuation::Hidden);
+    engine.layout_into(request.clone(), &mut reused);
+    assert!(!reused.layout.has_hidden_lines);
+    assert!(reused.debug.emergency_tracking_eligibility_decisions.iter().any(|d| matches!(
+        d.reason,
+        EmergencyTrackingReason::CurrentLineTechnicalTierRejection(_)
+    )));
+    assert_eq!(1, reused.lines.iter().filter(|line| line.ellipsis.is_some()).count());
+    assert_eq!(Block, reused.lines.last().unwrap().ellipsis.as_ref().unwrap().direction);
+    assert_eq!(engine.layout(request.clone()), reused);
     request.constraints = LayoutConstraints::with_max_height(96.0, first.lines[0].bottom - 1.0);
     engine.layout_into(request, &mut reused);
     assert!(reused.lines.is_empty());

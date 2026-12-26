@@ -417,6 +417,8 @@ pub enum LineEndReason {
 /// 放在 `LayoutResult` 的平级字段，使功能路径不依赖诊断记录。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LayoutOutput {
+    /// 本段有行因高度或行数限制未能完整显示。外部续文与行内截短不计入。
+    pub has_hidden_lines: bool,
     /// 每个 font resolution 范围解析出的字体角色。
     pub font_roles: Vec<ResolvedFontRole>,
     /// 每个 font resolution 范围解析出的行内度量。

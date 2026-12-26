@@ -23,7 +23,7 @@ use super::annotation_geometry_stage::{
     AnnotationGeometryRequest, AnnotationGeometryStageResult,
     resolve_annotation_geometry_with_bopomofo_cache,
 };
-use super::ellipsis::LineEllipsisGeometry;
+use super::ellipsis::{LineEllipsisGeometry, empty_paragraph_ellipsis};
 #[cfg(feature = "debug-info")]
 use super::layout_debug_assembly::{LayoutDebugStageInput, build_layout_debug_info};
 use super::line_break_planning_stage::{LineBreakPlanningStageResult, ParagraphLayoutPrep};
@@ -262,7 +262,7 @@ pub(crate) fn assemble_paragraph_parts(
         core::mem::take(&mut reuse.layout),
     );
     if prep.text.is_empty() {
-        layout.empty_line = Some(build_empty_paragraph_line(prep, plan, input_ref));
+        layout.empty_line = Some(build_empty_paragraph_line(prep, plan, font_backend));
     }
     #[cfg(feature = "debug-info")]
     let debug = build_paragraph_debug(
@@ -296,14 +296,17 @@ pub(crate) fn assemble_paragraph_parts(
 fn build_empty_paragraph_line(
     prep: &ParagraphLayoutPrep,
     plan: &LineBreakPlanningStageResult,
-    input_ref: &LayoutInput,
+    font_backend: &dyn FontBackend,
 ) -> LineBox {
     let base_indent = plan.first_line_indent;
     let limit = prep.measure - base_indent;
-    let alignment_inset = match input_ref.paragraph_style.last_line_alignment {
+    let marker = empty_paragraph_ellipsis(prep, font_backend, limit, plan.base_line_metrics.height);
+    let width = marker.as_ref().map_or(0.0, |m| m.marker.advance);
+    let remaining = marker.as_ref().map_or(limit, |m| limit - m.offset - width);
+    let alignment_inset = match prep.input.paragraph_style.last_line_alignment {
         LastLineAlignment::Start => 0.0,
-        LastLineAlignment::Center => (limit / 2.0).max(0.0),
-        LastLineAlignment::End => limit.max(0.0),
+        LastLineAlignment::Center => (remaining / 2.0).max(0.0),
+        LastLineAlignment::End => remaining.max(0.0),
     };
     LineBox::builder(
         TextRange::new(ScalarOffset::ZERO, ScalarOffset::ZERO),
@@ -311,10 +314,11 @@ fn build_empty_paragraph_line(
         plan.base_line_metrics.baseline,
         0.0,
         plan.base_line_metrics.height,
-        0.0,
-        0.0,
-        0.0,
+        width,
+        width,
+        width,
     )
+    .ellipsis(marker.map(Box::new))
     .indent(prep.grid_body_offset + base_indent + alignment_inset)
     .end_reason(LineEndReason::ParagraphEnd)
     .build()
@@ -449,6 +453,10 @@ fn build_layout_output(
         .auto_space
         .extend_from_slice(&prep.auto_space_decisions);
     LayoutOutput {
+        has_hidden_lines: visible_lines.len() < plan.line_solution.lines.len()
+            || visible_lines
+                .last()
+                .is_some_and(|line| line.bottom > prep.input.constraints.max_height()),
         font_roles,
         font_metrics,
         clusters: resolved_clusters,

@@ -408,10 +408,12 @@ pub fn line_occupied_bounds(line: &LineBox) -> Rect {
     }
 }
 
-/// 返回所有行占用边界的并集；没有行时返回 `None`。
+/// 返回可见行的占用并集。独立空段只有在显示标记时才有占用框。
 pub fn occupied_bounds(result: &LayoutResult) -> Option<Rect> {
     let mut lines = result.lines.iter();
-    let first = lines.next()?;
+    let Some(first) = lines.next() else {
+        return empty_line_box(result)?.ellipsis_bounds();
+    };
     let mut bounds = line_occupied_bounds(first);
     for line in lines {
         let line_bounds = line_occupied_bounds(line);
@@ -482,7 +484,7 @@ pub(crate) fn for_each_glyph_ink(
             );
         }
     }
-    for line in &result.lines {
+    for line in result.lines.iter().chain(&result.layout.empty_line) {
         if let Some(rect) = line.ellipsis_bounds() {
             for (glyph, x, y) in line.ellipsis_glyphs() {
                 include(rect, x, y, glyph);

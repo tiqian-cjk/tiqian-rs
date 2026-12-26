@@ -59,14 +59,19 @@ pub struct ResolvedLineMetrics {
     pub extra_leading: f32,
 }
 
-/// 行盒底边按排版顺序递增。只需查到行数上限后的第一行，便能区分两个限制同时生效的情况。
-fn resolve_height_line_limit(input: &LayoutInput, line_bottom: &[f32]) -> usize {
+/// 块省略只取完整行，否则保留与容器相交的末行供渲染器裁剪。
+/// 只需查到行数上限后的第一行，便能区分两个限制同时生效的情况。
+fn resolve_height_line_limit(input: &LayoutInput, line_top: &[f32], line_bottom: &[f32]) -> usize {
     let max_height = input.constraints.max_height();
     if max_height.is_finite() {
         let end = line_bottom
             .len()
             .min(input.constraints.max_lines() as usize + 1);
-        line_bottom[..end].partition_point(|&bottom| bottom <= max_height)
+        if input.paragraph_style.block_ellipsis.is_some() {
+            line_bottom[..end].partition_point(|&bottom| bottom <= max_height)
+        } else {
+            line_top[..end].partition_point(|&top| top < max_height)
+        }
     } else {
         line_bottom.len()
     }
@@ -105,7 +110,7 @@ pub fn build_line_boxes(
         line_baseline,
         line_top,
         line_bottom,
-        resolve_height_line_limit(input, &line_bottom[..line_solution.lines.len()]),
+        resolve_height_line_limit(input, line_top, &line_bottom[..line_solution.lines.len()]),
         line_hyphen_advance_at,
         hyphen_glyphs,
         &mut [],
@@ -354,8 +359,8 @@ pub fn resolve_line_vertical_geometry(
             ruby_line_height_decision: None,
             inline_object_line_height_decision: None,
             line_baseline,
+            height_limit: resolve_height_line_limit(input, &line_top, &line_bottom),
             line_top,
-            height_limit: resolve_height_line_limit(input, &line_bottom),
             line_bottom,
         };
     }
@@ -552,8 +557,8 @@ pub fn resolve_line_vertical_geometry(
         ruby_line_height_decision,
         inline_object_line_height_decision,
         line_baseline,
+        height_limit: resolve_height_line_limit(input, &line_top, &line_bottom),
         line_top,
-        height_limit: resolve_height_line_limit(input, &line_bottom),
         line_bottom,
     }
 }

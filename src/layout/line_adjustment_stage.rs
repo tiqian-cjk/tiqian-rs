@@ -29,7 +29,7 @@ use super::line_break_planning_stage::{
     LineBreakPlanningStageResult, LinePlanningScratch, ParagraphLayoutPrep,
 };
 use super::line_breaker::LineBreakerConfig;
-use super::line_geometry_stage::resolve_line_vertical_geometry;
+use super::line_geometry_stage::{LineVerticalGeometryStageResult, resolve_line_vertical_geometry};
 use super::line_measurement::MeasuredLine;
 use super::line_optimization::{LineCandidate, RepairOption};
 use super::paragraph_shaping_stage::shape_text_segment;
@@ -108,15 +108,12 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
             plan.base_ascent,
             plan.base_descent,
         );
-        let visible_count = vertical_geometry
-            .height_limit
-            .min(request.prep.input.constraints.max_lines() as usize);
         ellipsis_adjustment = plan_ellipsis_adjustment(
             &request.prep,
             request.font_backend,
             plan,
             &config,
-            visible_count,
+            &vertical_geometry,
         );
         scratch.planning.recycle(config);
         precomputed_vertical_geometry = Some(vertical_geometry);
@@ -896,20 +893,26 @@ fn plan_ellipsis_adjustment(
     backend: &dyn FontBackend,
     plan: &mut LineBreakPlanningStageResult,
     config: &LineBreakerConfig,
-    visible_count: usize,
+    vertical: &LineVerticalGeometryStageResult,
 ) -> EllipsisAdjustment {
     let style = &prep.input.paragraph_style;
+    let constraints = prep.input.constraints;
+    let visible_count = vertical.height_limit.min(constraints.max_lines() as usize);
     let mut adjustment = EllipsisAdjustment::default();
+    if visible_count == 0 {
+        return adjustment;
+    }
     let Some(measurement) = &config.measurement else {
         return adjustment;
     };
     let lines = &mut plan.line_solution.lines;
-    let has_hidden_lines = visible_count < lines.len();
+    let has_hidden_content = visible_count < lines.len()
+        || constraints.hides_continuation(visible_count, vertical.line_bottom[visible_count - 1]);
     let mut inline = None;
     let mut block = None;
     for (index, line) in lines.iter_mut().take(visible_count).enumerate() {
         let (direction, marker, cache) = if index + 1 == visible_count
-            && has_hidden_lines
+            && has_hidden_content
             && let Some(marker) = &style.block_ellipsis
         {
             (EllipsisDirection::Block, marker, &mut block)
@@ -921,7 +924,13 @@ fn plan_ellipsis_adjustment(
         } else {
             continue;
         };
-        let budget = line.measurement_limit - marker.offset;
+        // 硬换行后的末尾空行没有正文测量记录，沿用网格内的非首行宽度。
+        let limit = if line.cluster_range.is_empty() {
+            prep.measure - plan.block_indent
+        } else {
+            line.measurement_limit
+        };
+        let budget = limit - marker.offset;
         if budget < 0.0 {
             continue;
         }

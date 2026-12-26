@@ -151,13 +151,26 @@ impl Rect {
     }
 }
 
-/// 段落宽度与可见行限制。按完整文本断行和对齐，保留行数不超过 `max_lines`、
-/// 行盒底边不超过 `max_height` 的最长前缀。截断原因记录在 `LayoutDebugInfo.max_lines_decision`。
+/// 段落以外的续文状态，只参与块省略判断，不占用本段原文坐标。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BlockContinuation {
+    /// 文档到此结束。
+    #[default]
+    None,
+    /// 后面还有段落；本段用完行数或高度时省略。
+    Following,
+    /// 后段首行已确定放不下，即使仍有余高也要省略。
+    Hidden,
+}
+
+/// 段落宽度与可见行限制。最多输出 `max_lines` 行。开启块省略时只输出完整行，
+/// 否则保留顶边低于 `max_height` 的末行及其完整几何，由渲染器裁剪。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LayoutConstraints {
     max_width: f32,
     max_height: f32,
     max_lines: i32,
+    block_continuation: BlockContinuation,
 }
 
 impl LayoutConstraints {
@@ -198,6 +211,27 @@ impl LayoutConstraints {
             max_width,
             max_height,
             max_lines,
+            block_continuation: BlockContinuation::None,
+        }
+    }
+
+    pub fn with_block_continuation(mut self, continuation: BlockContinuation) -> Self {
+        self.block_continuation = continuation;
+        self
+    }
+
+    pub fn block_continuation(self) -> BlockContinuation {
+        self.block_continuation
+    }
+
+    /// 当前段已全部放下时，判断后段是否仍有可用的行数和高度。
+    pub(crate) fn hides_continuation(self, lines: usize, bottom: f32) -> bool {
+        match self.block_continuation {
+            BlockContinuation::None => false,
+            BlockContinuation::Following => {
+                lines >= self.max_lines as usize || bottom >= self.max_height
+            }
+            BlockContinuation::Hidden => true,
         }
     }
 

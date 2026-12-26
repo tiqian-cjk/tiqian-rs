@@ -255,31 +255,67 @@ struct ShapeKey<'a> {
     left_role: Option<FontRole>,
 }
 
+fn single_line_marker(text: &Text) -> Text {
+    if !text
+        .chars()
+        .any(|ch| is_mandatory_break_code_point(ch as i32))
+    {
+        return text.clone();
+    }
+    let mut single = String::with_capacity(text.byte_len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\r' && chars.peek() == Some(&'\n') {
+            chars.next();
+        }
+        single.push(if is_mandatory_break_code_point(ch as i32) {
+            ' '
+        } else {
+            ch
+        });
+    }
+    Text::from(single)
+}
+
+/// 独立空段只可能在段落边界显示块标记，无需建立正文候选、样式索引或测量缓存。
+pub(crate) fn empty_paragraph_ellipsis(
+    prep: &ParagraphLayoutPrep,
+    backend: &dyn FontBackend,
+    limit: f32,
+    height: f32,
+) -> Option<LineEllipsisGeometry> {
+    let marker = prep.input.paragraph_style.block_ellipsis.as_ref()?;
+    let constraints = prep.input.constraints;
+    let budget = limit - marker.offset;
+    if constraints.max_lines() == 0
+        || height > constraints.max_height()
+        || !constraints.hides_continuation(1, height)
+        || budget < 0.0
+    {
+        return None;
+    }
+    let style = &prep.input.text_style;
+    let text = single_line_marker(&marker.text);
+    let measured = shape_marker(prep, backend, &text, style, None);
+    (measured.advance <= budget).then_some(LineEllipsisGeometry {
+        direction: EllipsisDirection::Block,
+        hidden_range: TextRange::new(ScalarOffset::ZERO, ScalarOffset::ZERO),
+        style_source: None,
+        font_size: style.font_size,
+        baseline_shift: style.baseline_shift,
+        marker: measured,
+        leading_gap: 0.0,
+        offset: marker.offset,
+    })
+}
+
 impl<'a> EllipsisMeasurement<'a> {
     pub fn new(
         prep: &'a ParagraphLayoutPrep,
         backend: &'a dyn FontBackend,
         marker: &Ellipsis,
     ) -> Self {
-        let mut text = marker.text.clone();
-        if text
-            .chars()
-            .any(|ch| is_mandatory_break_code_point(ch as i32))
-        {
-            let mut single = String::with_capacity(text.byte_len());
-            let mut chars = text.chars().peekable();
-            while let Some(ch) = chars.next() {
-                if ch == '\r' && chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                single.push(if is_mandatory_break_code_point(ch as i32) {
-                    ' '
-                } else {
-                    ch
-                });
-            }
-            text = Text::from(single);
-        }
+        let text = single_line_marker(&marker.text);
         // 在一段中可能有多行需要省略。按起点维护最远的基文终点，兼容相交范围。
         let mut bases: Vec<_> = prep
             .input

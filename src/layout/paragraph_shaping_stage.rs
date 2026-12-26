@@ -1920,6 +1920,36 @@ mod tests {
     }
 
     #[test]
+    fn cached_cjk_shaping_keeps_continuation_and_height_local_to_each_layout() {
+        use crate::api::ParagraphLayoutEngineBuilder;
+        use crate::core::geometry::BlockContinuation;
+        use crate::core::text_model::ParagraphStyle;
+        use alloc::boxed::Box;
+
+        let mut engine =
+            ParagraphLayoutEngineBuilder::new(Box::new(CjkBatchTestBackend::new(true, None)))
+                .build();
+        let mut request = LayoutInput::builder(
+            TiqianTextContent::new(Text::from("中文")),
+            LayoutConstraints::with_max_height(160.0, 23.0),
+        )
+        .paragraph_style(ParagraphStyle::builder().line_height(Some(24.0)).build())
+        .build();
+        let mut result = engine.layout(request.clone());
+        assert!(result.layout.has_hidden_lines);
+        assert_eq!(24.0, result.lines[0].bottom);
+        request.paragraph_style.block_ellipsis = Some("…".into());
+        engine.layout_into(request.clone(), &mut result);
+        assert!(result.layout.has_hidden_lines);
+        assert!(result.lines.is_empty());
+        request.constraints = LayoutConstraints::with_max_height(160.0, 24.0)
+            .with_block_continuation(BlockContinuation::Following);
+        engine.layout_into(request, &mut result);
+        assert!(!result.layout.has_hidden_lines);
+        assert_eq!(1, result.lines[0].ellipsis_glyphs().count());
+    }
+
+    #[test]
     fn cjk_batches_stop_at_hangul_script_changes() {
         let backend = CjkBatchTestBackend::new(true, None);
         let result = run_cjk_batch_shape(&backend, "中文한글");
