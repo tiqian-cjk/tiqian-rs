@@ -21,6 +21,7 @@ The current focus is simplified Chinese horizontal writing.
 
 - Chinese line breaking and adjustment: kinsoku rules, punctuation compression and expansion, hanging punctuation, justification, tracking, grid quantization, first-line indent
 - Three line breakers: greedy, lookahead, and paragraph-wide dynamic programming
+- Overflow: line and height limits, custom ellipses for overwide lines and multiline summaries
 - Whitespace and spacing: CSS-style white space modes, automatic CJK/Latin spacing, tab stops, English hyphenation
 - Fonts: font fallback, shaping, metrics, and synthetic bold and oblique; font roles and shaping interfaces for CJK, Latin, digits, punctuation, and emoji
 - Ruby and decorations: pinyin, bopomofo, emphasis dots, mourning marks, proper-noun marks, book-title marks
