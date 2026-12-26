@@ -114,7 +114,7 @@ fn paint_fill_rect(scene: &mut Scene, rect: Rect, color: AlphaColor<Srgb>) {
 }
 
 impl DesktopParagraphDemo {
-    pub fn new(catalog: DemoFontCatalog) -> Self {
+    pub fn new(catalog: DemoFontCatalog, rich: RichEditor) -> Self {
         let engine = ParagraphLayoutEngineBuilder::new(Box::new(catalog.clone())).build();
         Self {
             catalog,
@@ -124,7 +124,7 @@ impl DesktopParagraphDemo {
             state: RenderState::Suspended(None),
             scene: Scene::new(),
             mode: DemoMode::RichDocument,
-            rich: RichEditor::new(),
+            rich,
             plain: PlainEditorDemo::new(),
             scroll_y: 0,
             plain_scroll_y: 0,
@@ -700,6 +700,24 @@ impl DesktopParagraphDemo {
         selection_rects: &[Rect],
     ) -> Result<(), String> {
         let renderer = renderer.translated(x as f32, y as f32);
+        // 版心参考线与预留区只用于观察截断，不加入正文或选区。
+        if layout.input.paragraph_style.inline_ellipsis.is_some()
+            || layout.input.paragraph_style.block_ellipsis.is_some()
+        {
+            let right = x as f32 + layout.input.constraints.max_width();
+            for line in &layout.lines {
+                let Some(ellipsis) = &line.ellipsis else { continue };
+                let edge = Rect {
+                    left: right - 1.0, right,
+                    top: y as f32 + line.top, bottom: y as f32 + line.bottom,
+                };
+                if ellipsis.offset > 0.0 {
+                    paint_fill_rect(scene, Rect { left: right - ellipsis.offset, ..edge },
+                        AlphaColor::<Srgb>::from_rgba8(224, 242, 234, 255));
+                }
+                paint_fill_rect(scene, edge, AlphaColor::<Srgb>::from_rgba8(191, 94, 68, 255));
+            }
+        }
         renderer.paint_rich_text_backgrounds(scene, layout, replay_index)?;
         for rect in selection_rects {
             paint_fill_rect(

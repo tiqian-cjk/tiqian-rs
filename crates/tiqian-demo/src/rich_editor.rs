@@ -118,8 +118,12 @@ impl RichPageBlock {
 
 impl RichEditor {
     pub fn new() -> Self {
+        Self::with_document(build_sample_document())
+    }
+
+    pub fn with_document(document: DemoRichDocument) -> Self {
         Self {
-            document: build_sample_document(),
+            document,
             active_block: None,
             selection: Selection::default(),
             preedit: None,
@@ -1202,6 +1206,41 @@ mod tests {
             | DemoRichBlock::NarrowParagraph { paragraph, .. } => paragraph.text.clone(),
             DemoRichBlock::ListItem { body, .. } => body.text.clone(),
             DemoRichBlock::Section { .. } => String::new(),
+        }
+    }
+
+    #[test]
+    fn ellipsis_sample_reflows_and_hits_the_visible_end() {
+        use tiqian::layout::ellipsis::EllipsisDirection::{Block, Inline};
+        let mut engine = engine();
+        let mut editor = RichEditor::with_document(crate::rich_document::build_ellipsis_document());
+        for (width, scale) in [(672.0, 1.0), (540.0, 1.5)] {
+            editor.sync_layout(&mut engine, width, scale);
+            let examples: Vec<_> = editor.page_blocks().iter().filter_map(|block| {
+                let (layout, replay, _) = block.editable_views()?;
+                let line = layout.lines.last()?;
+                Some((block.y, layout, replay, line, line.ellipsis.as_deref()?))
+            }).collect();
+            assert_eq!(5, examples.len());
+            for ((_, layout, _, _, marker), direction) in examples.iter().zip([Inline, Block, Inline, Inline, Block]) {
+                assert_eq!(direction, marker.direction);
+                assert_eq!(if direction == Block { 2 } else { 1 }, layout.lines.len());
+                assert!(!marker.hidden_range.is_empty());
+            }
+            let (_, _, replay, line, mixed) = examples[2];
+            assert_eq!(18.0 * scale, mixed.font_size);
+            assert!(mixed.marker.glyph_runs.len() > 1);
+            assert_eq!(line.ellipsis_bounds().unwrap().right, replay.rich_text_background_segments[0].right);
+            let overflow = examples[3].3.ellipsis_bounds().unwrap().right;
+            assert!(overflow > width && overflow <= width + 16.0 * scale + 0.01);
+            let (top, _, _, line, marker) = examples[4];
+            let bounds = line.ellipsis_bounds().unwrap();
+            assert_eq!(60.0 * scale, marker.offset);
+            assert!(bounds.right <= width - marker.offset + 0.01);
+            let end = marker.hidden_range.start();
+            let (x, y) = ((bounds.left + bounds.right) / 2.0, top + line.baseline);
+            editor.pointer_down(&mut engine, width, scale, x, y, 1, false);
+            assert_eq!(end, editor.selection.focus().offset());
         }
     }
 

@@ -73,6 +73,8 @@ block 样张累计申请减少 45412 字节，窗口净存活增加 3040 字节�
 
 验证：省略与高度专项 42 项。默认及 `no-std` 下主库 36 项、集成 1465 项、空白 40 项、57 份 golden 通过。仅 `std`、`no-std` 编译检查及主库 release 构建通过。`cargo check --workspace --all-targets`、`cargo test --workspace --all-targets` 和 `cargo build -p tiqian-demo --release` 通过。demo 使用仓库字体检查混排标记的字形 ID、坐标、两种字号、60px 预留和负 offset，以及正文全部隐藏时的绘制。未启动桌面窗口。
 
+P4 桌面验收样张：用 `--ellipsis` 选择独立富文本文档，复用编辑、布局和绘制路径。展示行内与块省略、样式继承、负 offset 越界及「展开」预留区。右侧参考线和预留底色由 demo 绘制，不参与排版或命中。使用仓库字体在内容宽度 672px、缩放 1 和内容宽度 540px、缩放 1.5 下验证五组样张及点击截断边界。demo 库 18 项、二进制 32 项、工作区全目标检查和 demo release 构建通过。默认样张宽度 672px 时仍为 47 次布局、82 行、1890 个簇和 2579 个正文字形。
+
 ### P1 性能对照
 
 执行任务清单中的 `paragraph-layout-bench` 参数，release / greedy / x86_64，按每页 `layout` 最小值记录，单位 ms。A 为修改前，B 为 P1。同一时段交替运行两个二进制，第一轮 B 较慢、第二轮 B 较快，未观察到同方向的持续变化。此处测量既有无限高度样张，有限高度路径由回归用例验证。

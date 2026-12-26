@@ -19,7 +19,12 @@ fn main() -> Result<(), String> {
     catalog.validate_demo_faces()?;
     let event_loop = winit::event_loop::EventLoop::new()
         .map_err(|error| format!("paragraph-demo event loop creation failed: {error}"))?;
-    let mut app = app::DesktopParagraphDemo::new(catalog);
+    let rich = if std::env::args_os().skip(1).any(|arg| arg == "--ellipsis") {
+        rich_editor::RichEditor::with_document(rich_document::build_ellipsis_document())
+    } else {
+        rich_editor::RichEditor::new()
+    };
+    let mut app = app::DesktopParagraphDemo::new(catalog, rich);
     event_loop
         .run_app(&mut app)
         .map_err(|error| format!("paragraph-demo event loop failed: {error}"))
