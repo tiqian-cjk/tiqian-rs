@@ -145,6 +145,18 @@ cargo run -p tiqian-bench --release --bin paragraph-layout-bench -- --fresh-engi
 专项工具：`crates/tiqian-bench/src/white-space-bench.rs` 测量空白策略的耗时与累计分配；
 `tools/text-autospace-probe.html` 用于浏览器空白与自动间距对照。具体测量条件和结果保存在对应迭代记录中。
 
+### 常规回归与数据记录
+
+测量条件：默认关闭 `debug-info`，`--widths 672`，每页 47 次布局（82 行、2,057 clusters）。耗时取无计数运行的 `layout min` / `median`（`warmup=30, iterations=300`）；内存分配取 `--count-allocations` 运行的中位数（`warmup=10, iterations=30`，确定性结果）。
+
+示例表格：
+
+| 阶段 | layout min (ms/页) | layout median (ms/页) | result_drop min (ms/页) | alloc_calls | realloc_calls | allocated_bytes (B) | window_live_bytes (B) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 基线 | 0.592 | 0.610 | 0.051 | 8,892 | 727 | 2,103,892 | 612,007 |
+| 第一轮优化 | 0.522 (-11.8%) | 0.536 (-12.1%) | 0.051 | 6,844 (-23.0%) | 536 (-26.3%) | 1,944,503 (-7.6%) | 612,007 |
+| 第二轮优化 | 0.469 (-20.8%) | 0.481 (-21.1%) | 0.051 | 6,494 (-27.0%) | 494 (-32.0%) | 1,869,119 (-11.2%) | 606,439 (-0.9%) |
+
 ### 与 Parley 的直接对照
 
 `parley-compare-bench` 与 `parley-compare-count` 在同一输入、字体和宽度配置下直接比较 `tiqian` 与 crates.io `parley 0.11.1`。计时与分配统计分成两个二进制，避免计数分配器影响耗时：

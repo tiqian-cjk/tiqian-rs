@@ -212,6 +212,12 @@ tiqian-rs 当前没有对应的 Web 或 FFI 消费者，也没有外部调用者
 删除记录见
 [`2026-09-19-feat-remove-unused-prepared-paragraph-json.md`](iteration/2026-09-19-feat-remove-unused-prepared-paragraph-json.md)。
 
+### 完整行高度限制与行尾省略
+
+Rust 在整段断行后按实际行盒底边执行 `max_height`，与 `max_lines` 共同限制完整可见行。即使关闭省略，有限高度仍会影响输出。非空段落放不下首行时返回零高度；空原文的编辑行盒沿用 R0016。
+
+Rust 本地的 `inline_ellipsis` 与 `block_ellipsis` 分别处理超宽行和被截短的段落。标记只附着在可见行上，原文坐标不变。重放索引和交互几何只包含可见正文；标记有独立的字形位置，命中映射到截断边界。同步时保留这两类配置及行级隐藏范围，约定见 [R0018](adr/R0018-line-end-ellipsis.md)。
+
 ### 空输入段落几何
 
 Kotlin 上游对空文本不产出任何行盒或光标几何，空输入的光标查询退化为零矩形。Rust 在
