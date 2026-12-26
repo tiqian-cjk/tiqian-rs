@@ -186,9 +186,9 @@ pub(crate) fn select_ellipsis_prefix<T>(
 ) -> Option<T> {
     const EXACT_LIMIT: usize = 32;
     const RECHECK: usize = 4;
-    for group in candidates.chunk_by(|a, b| {
-        a.partial_cluster == b.partial_cluster && a.left_role == b.left_role
-    }) {
+    for group in candidates
+        .chunk_by(|a, b| a.partial_cluster == b.partial_cluster && a.left_role == b.left_role)
+    {
         if group[0].partial_cluster.is_none() || group.len() <= EXACT_LIMIT {
             if let Some(found) = group.iter().find_map(&mut probe) {
                 return Some(found);
@@ -212,7 +212,9 @@ pub(crate) fn select_ellipsis_prefix<T>(
         }
         // 分界前一项已测过且放不下，复核更长的相邻前缀以处理局部非单调宽度。
         let start = hi.saturating_sub(RECHECK).max(1);
-        if start < hi - 1 && let Some(found) = group[start..hi - 1].iter().find_map(&mut probe) {
+        if start < hi - 1
+            && let Some(found) = group[start..hi - 1].iter().find_map(&mut probe)
+        {
             return Some(found);
         }
         if best.is_some() {
@@ -294,7 +296,11 @@ impl<'a> EllipsisMeasurement<'a> {
         Self {
             prep,
             backend,
-            leading_edge: unicode_east_asian_spacing::resolved_edges(&text, &prep.input.text_style.locale).leading,
+            leading_edge: unicode_east_asian_spacing::resolved_edges(
+                &text,
+                &prep.input.text_style.locale,
+            )
+            .leading,
             text,
             bases,
             styles: style_boundaries(&prep.input.content.spans),
@@ -331,9 +337,14 @@ impl<'a> EllipsisMeasurement<'a> {
     pub(crate) fn leading_gap(&self, candidate: &EllipsisCandidate, last: i32) -> f32 {
         use EastAsianSpacingValue::{Narrow, Wide};
         let policy = self.prep.clreq_profile.auto_space;
-        let narrow = match (self.prep.east_asian_spacing_edges[last as usize].trailing, self.leading_edge) {
+        let narrow = match (
+            self.prep.east_asian_spacing_edges[last as usize].trailing,
+            self.leading_edge,
+        ) {
             (Wide, Narrow) => self.text.chars().next(),
-            (Narrow, Wide) => candidate.style_source.and_then(|i| self.prep.text.char_at_or_none(i)),
+            (Narrow, Wide) => candidate
+                .style_source
+                .and_then(|i| self.prep.text.char_at_or_none(i)),
             _ => return 0.0,
         };
         if mode_for_narrow(narrow, policy).is_some_and(|mode| mode != AutoSpaceMode::Disabled) {
@@ -430,7 +441,11 @@ fn shape_marker(
     left_role: Option<FontRole>,
 ) -> MeasuredEllipsis {
     if text.is_empty() {
-        return MeasuredEllipsis { text: text.clone(), advance: 0.0, glyph_runs: Arc::default() };
+        return MeasuredEllipsis {
+            text: text.clone(),
+            advance: 0.0,
+            glyph_runs: Arc::default(),
+        };
     }
     let mut advance = 0.0;
     let mut glyph_runs = Vec::new();
@@ -485,5 +500,9 @@ fn shape_marker(
             append(TextRange::new(start, range.end()));
         }
     }
-    MeasuredEllipsis { text: text.clone(), advance, glyph_runs: glyph_runs.into() }
+    MeasuredEllipsis {
+        text: text.clone(),
+        advance,
+        glyph_runs: glyph_runs.into(),
+    }
 }

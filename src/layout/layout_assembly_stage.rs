@@ -12,9 +12,10 @@ use super::super::core::int_range::IntRange;
 #[cfg(feature = "debug-info")]
 use super::super::core::layout_model::LayoutDebugInfo;
 use super::super::core::layout_model::{
-    Cluster, ClusterGeometryDecisionInfo, EmphasisDotGeometry, Glyph, GlyphRun, InlineObjectGeometry,
-    LayoutOutput, LayoutResult, LineBox, LineEdgeTrimDecisionInfo, LineEndReason,
-    LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry, ResolvedFontMetrics, ResolvedFontRole,
+    Cluster, ClusterGeometryDecisionInfo, EmphasisDotGeometry, Glyph, GlyphRun,
+    InlineObjectGeometry, LayoutOutput, LayoutResult, LineBox, LineEdgeTrimDecisionInfo,
+    LineEndReason, LineWhiteSpaceDecisionInfo, ResolvedClusterGeometry, ResolvedFontMetrics,
+    ResolvedFontRole,
 };
 use super::super::core::text_model::{LastLineAlignment, LayoutInput};
 use super::super::shaping::font_backend::FontBackend;
@@ -498,7 +499,10 @@ fn resolve_line_white_space_into(
                 adjustment,
             });
         }
-        if visible_lines.get(index).is_some_and(|line| line.ellipsis.is_some()) {
+        if visible_lines
+            .get(index)
+            .is_some_and(|line| line.ellipsis.is_some())
+        {
             continue;
         }
         if let Some(measurement) = &line.measurement {

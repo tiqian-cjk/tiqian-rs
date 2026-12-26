@@ -869,7 +869,10 @@ impl LineMeasurement {
     pub(crate) fn measure_before_partial_cluster(&self, range: IntRange) -> (MeasuredLine, f32) {
         let start = range.first() as usize;
         let last = range.last() as usize;
-        let head = if matches!(self.mode, WhiteSpaceMode::Collapse | WhiteSpaceMode::PreserveBreaks) {
+        let head = if matches!(
+            self.mode,
+            WhiteSpaceMode::Collapse | WhiteSpaceMode::PreserveBreaks
+        ) {
             self.prefixes[start].run_end.min(last)
         } else {
             start

@@ -63,7 +63,9 @@ pub struct ResolvedLineMetrics {
 fn resolve_height_line_limit(input: &LayoutInput, line_bottom: &[f32]) -> usize {
     let max_height = input.constraints.max_height();
     if max_height.is_finite() {
-        let end = line_bottom.len().min(input.constraints.max_lines() as usize + 1);
+        let end = line_bottom
+            .len()
+            .min(input.constraints.max_lines() as usize + 1);
         line_bottom[..end].partition_point(|&bottom| bottom <= max_height)
     } else {
         line_bottom.len()

@@ -577,7 +577,8 @@ impl LinePlanningScratch {
         self.shrink_opportunities = config.shrink_opportunities;
         self.hangable_clusters = config.hangable_clusters;
         self.extendable_hang_ranges = config.extendable_hang_ranges;
-        self.forbidden_line_start_clusters = config.forbidden_line_start_clusters.unwrap_or_default();
+        self.forbidden_line_start_clusters =
+            config.forbidden_line_start_clusters.unwrap_or_default();
         self.forbidden_line_end_clusters = config.forbidden_line_end_clusters;
         self.hyphen_break_clusters = config.hyphen_break_clusters;
         self.cjk_inter_char_boundaries = config.cjk_inter_char_boundaries;

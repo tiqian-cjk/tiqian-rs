@@ -63,7 +63,8 @@ impl<'a> DemoRenderer<'a> {
                 &result.input.content.spans,
                 &result.input.text_style,
                 position.range.start(),
-            ).font_size;
+            )
+            .font_size;
             let colors = text_fill_colors(result, Some(position.range.start()));
             for glyph in glyphs {
                 for &color in &colors {
@@ -90,7 +91,11 @@ impl<'a> DemoRenderer<'a> {
             for glyph in &line.hyphen_glyphs {
                 for color in text_fill_colors(
                     result,
-                    Some(result.clusters[line.cluster_range.last() as usize].range.start()),
+                    Some(
+                        result.clusters[line.cluster_range.last() as usize]
+                            .range
+                            .start(),
+                    ),
                 ) {
                     self.paint_positioned_glyph(
                         scene,
@@ -534,8 +539,12 @@ impl<'a> DemoRenderer<'a> {
             }));
             skips.sort_by(|a, b| a.0.total_cmp(&b.0));
         }
-        kept_intervals(segment.left, segment.right, skips,
-            browser_like_skip_ink_clearance(font_size, stroke_width))
+        kept_intervals(
+            segment.left,
+            segment.right,
+            skips,
+            browser_like_skip_ink_clearance(font_size, stroke_width),
+        )
     }
 
     fn stroke_horizontal_line(
@@ -1077,17 +1086,24 @@ mod tests {
             let mut content = TiqianTextContent::new(Text::from("中文中文中文中文中文中文\n后文"));
             content.spans.push(TextSpan {
                 range: text_range(0, 12),
-                style: TextStyle::builder().font_size(size).baseline_shift(2.0).build(),
+                style: TextStyle::builder()
+                    .font_size(size)
+                    .baseline_shift(2.0)
+                    .build(),
             });
-            let result = engine.layout(LayoutInput::builder(
-                content, LayoutConstraints::with_max_lines(width, 1),
-            ).paragraph_style(ParagraphStyle::builder()
-                .first_line_indent(Some(Ic::ZERO))
-                .line_length_grid(LineLengthGrid::with_enabled(false))
-                .white_space(WhiteSpaceMode::PreserveBreaks)
-                .text_wrap(TextWrapMode::NoWrap)
-                .block_ellipsis(Ellipsis::new("中A").offset(offset)).build())
-                .build());
+            let result = engine.layout(
+                LayoutInput::builder(content, LayoutConstraints::with_max_lines(width, 1))
+                    .paragraph_style(
+                        ParagraphStyle::builder()
+                            .first_line_indent(Some(Ic::ZERO))
+                            .line_length_grid(LineLengthGrid::with_enabled(false))
+                            .white_space(WhiteSpaceMode::PreserveBreaks)
+                            .text_wrap(TextWrapMode::NoWrap)
+                            .block_ellipsis(Ellipsis::new("中A").offset(offset))
+                            .build(),
+                    )
+                    .build(),
+            );
             let line = &result.lines[0];
             let marker = line.ellipsis.as_ref().unwrap();
             let bounds = line.ellipsis_bounds().unwrap();
@@ -1099,10 +1115,21 @@ mod tests {
             }
             let index = tiqian::core::layout_result_replay_index::to_replay_index(&result);
             let mut scene = Scene::new();
-            DemoRenderer::new(&catalog, 1.0).paint_body(&mut scene, &result, &index).unwrap();
+            DemoRenderer::new(&catalog, 1.0)
+                .paint_body(&mut scene, &result, &index)
+                .unwrap();
             let glyphs = &scene.encoding().resources.glyphs;
-            let body_count = index.glyphs_by_cluster_range.values().map(Vec::len).sum::<usize>();
-            let expected: Vec<_> = marker.marker.glyph_runs.iter().flat_map(|run| &run.glyphs).collect();
+            let body_count = index
+                .glyphs_by_cluster_range
+                .values()
+                .map(Vec::len)
+                .sum::<usize>();
+            let expected: Vec<_> = marker
+                .marker
+                .glyph_runs
+                .iter()
+                .flat_map(|run| &run.glyphs)
+                .collect();
             assert_eq!(body_count + expected.len(), glyphs.len());
             for (glyph, source) in glyphs[body_count..].iter().zip(expected) {
                 assert_eq!(source.id, glyph.id);
@@ -1117,18 +1144,33 @@ mod tests {
         use tiqian::core::text_model::TextWrapMode;
         let catalog = DemoFontCatalog::load().unwrap();
         let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(catalog.clone())).build();
-        let result = engine.layout(LayoutInput::builder(
-            TiqianTextContent::new(Text::from("中文")), LayoutConstraints::with_defaults(16.0),
-        ).paragraph_style(ParagraphStyle::builder()
-            .first_line_indent(Some(Ic::ZERO)).text_wrap(TextWrapMode::NoWrap)
-            .inline_ellipsis("中").build())
-            .rich_text(vec![span(text_range(0, 2), vec![
-                layer(RichTextLayerKind::Text, -1), layer(RichTextLayerKind::Text, -2),
-            ])]).build());
+        let result = engine.layout(
+            LayoutInput::builder(
+                TiqianTextContent::new(Text::from("中文")),
+                LayoutConstraints::with_defaults(16.0),
+            )
+            .paragraph_style(
+                ParagraphStyle::builder()
+                    .first_line_indent(Some(Ic::ZERO))
+                    .text_wrap(TextWrapMode::NoWrap)
+                    .inline_ellipsis("中")
+                    .build(),
+            )
+            .rich_text(vec![span(
+                text_range(0, 2),
+                vec![
+                    layer(RichTextLayerKind::Text, -1),
+                    layer(RichTextLayerKind::Text, -2),
+                ],
+            )])
+            .build(),
+        );
         let index = tiqian::core::layout_result_replay_index::to_replay_index(&result);
         assert!(index.interaction.positioned_clusters.is_empty());
         let mut scene = Scene::new();
-        DemoRenderer::new(&catalog, 1.0).paint_body(&mut scene, &result, &index).unwrap();
+        DemoRenderer::new(&catalog, 1.0)
+            .paint_body(&mut scene, &result, &index)
+            .unwrap();
         assert_eq!(1, scene.encoding().resources.glyphs.len());
     }
 

@@ -358,7 +358,10 @@ impl StrongScriptContextIndex {
     }
 }
 
-pub(crate) fn next_strong_script_role(character: char, current_role: Option<FontRole>) -> Option<FontRole> {
+pub(crate) fn next_strong_script_role(
+    character: char,
+    current_role: Option<FontRole>,
+) -> Option<FontRole> {
     if is_mandatory_break_code_point(character as i32) {
         return None;
     }

@@ -461,17 +461,25 @@ pub(crate) fn for_each_glyph_ink(
 ) {
     let mut include = |occupied: Rect, x: f32, y: f32, glyph: &Glyph| {
         if let Some(bounds) = glyph.bounds {
-            visit(occupied, Rect {
-                left: x + bounds.left,
-                top: y + bounds.top,
-                right: x + bounds.right,
-                bottom: y + bounds.bottom,
-            });
+            visit(
+                occupied,
+                Rect {
+                    left: x + bounds.left,
+                    top: y + bounds.top,
+                    right: x + bounds.right,
+                    bottom: y + bounds.bottom,
+                },
+            );
         }
     };
     for glyph in result.glyph_runs.iter().flat_map(|run| &run.glyphs) {
         if let Some(cluster) = positions.get(&glyph.cluster_range) {
-            include(cluster.rect(), cluster.draw_x + glyph.x, cluster.baseline + glyph.y, glyph);
+            include(
+                cluster.rect(),
+                cluster.draw_x + glyph.x,
+                cluster.baseline + glyph.y,
+                glyph,
+            );
         }
     }
     for line in &result.lines {
@@ -519,8 +527,11 @@ pub(crate) fn line_index_for_clamped_offset(result: &LayoutResult, clamped: Scal
     {
         return index as i32;
     }
-    if index > 0 && result.lines[index - 1].ellipsis.as_ref()
-        .is_some_and(|marker| clamped < marker.hidden_range.end())
+    if index > 0
+        && result.lines[index - 1]
+            .ellipsis
+            .as_ref()
+            .is_some_and(|marker| clamped < marker.hidden_range.end())
     {
         return index as i32 - 1;
     }
@@ -763,7 +774,10 @@ impl LayoutResult {
         if decoration_segments.is_empty() {
             return Vec::new();
         }
-        finalize_paint_segments(self, trim_outer_punctuation_glue(self, &decoration_segments))
+        finalize_paint_segments(
+            self,
+            trim_outer_punctuation_glue(self, &decoration_segments),
+        )
     }
 
     /// Returns one continuous paint box per visual line for background roles. The horizontal box keeps
@@ -1069,7 +1083,8 @@ fn finalize_paint_segments(
         if let Some(ellipsis) = &line.ellipsis
             && ellipsis.marker.advance > 0.0
             && let Some(source) = ellipsis.style_source
-            && segment.range.start() <= source && source < segment.range.end()
+            && segment.range.start() <= source
+            && source < segment.range.end()
         {
             segment.right = line.indent + line.visual_width;
         }

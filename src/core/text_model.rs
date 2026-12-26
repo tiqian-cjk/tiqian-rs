@@ -959,7 +959,10 @@ pub struct Ellipsis {
 
 impl Ellipsis {
     pub fn new(text: impl Into<Text>) -> Self {
-        Self { text: text.into(), offset: 0.0 }
+        Self {
+            text: text.into(),
+            offset: 0.0,
+        }
     }
 
     pub fn offset(mut self, offset: f32) -> Self {

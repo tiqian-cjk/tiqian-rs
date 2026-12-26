@@ -1,7 +1,9 @@
 use crate::core::geometry::{Rect, ScalarOffset};
 use crate::core::layout_interaction_index::LayoutInteractionIndex;
 use crate::core::layout_model::{LayoutResult, LineEndReason};
-use crate::core::layout_queries::{cursor_rect_for_line, explicit_line_break_range, selection_offset_in_line};
+use crate::core::layout_queries::{
+    cursor_rect_for_line, explicit_line_break_range, selection_offset_in_line,
+};
 use crate::core::source_interaction_boundaries::SourceBoundaryBias;
 
 /// 光标在同一个 source offset 上的附着方向。
@@ -400,8 +402,8 @@ fn cursor_at_line_x(
     if positioned.is_empty() {
         return line_start_cursor(result, index, line_index);
     }
-    let content_end = explicit_line_break_range(line, positioned)
-        .map_or(line.range.end(), |range| range.start());
+    let content_end =
+        explicit_line_break_range(line, positioned).map_or(line.range.end(), |range| range.start());
     let offset = selection_offset_in_line(line, positioned, &index.text, x, |offset| {
         index.cursor_rect(result, offset, 1.0).left
     });

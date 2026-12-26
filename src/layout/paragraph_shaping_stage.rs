@@ -185,7 +185,12 @@ pub fn shape_paragraph(
             style.italic = true;
         }
         let (result, _display, _rollback) = shape_text_segment(
-            font_backend, text, range, style, role, punctuation_glyph_substitutor,
+            font_backend,
+            text,
+            range,
+            style,
+            role,
+            punctuation_glyph_substitutor,
         );
         #[cfg(feature = "debug-info")]
         if let Some(cause) = _rollback {
@@ -878,10 +883,17 @@ pub(crate) fn shape_text_segment(
         it.capability_issue.as_deref() == Some(UNVERIFIED_DISPLAY_SUBSTITUTION_COVERAGE_ISSUE)
     }) {
         Some("SubstitutionRollbackOnUnverifiedGlyphCoverage")
-    } else if shaped.shaping.decisions.iter().any(|it| it.missing_glyphs > 0) {
+    } else if shaped
+        .shaping
+        .decisions
+        .iter()
+        .any(|it| it.missing_glyphs > 0)
+    {
         Some("SubstitutionRollbackOnMissingGlyph")
     } else if dash_ink_coverage_deficient(
-        &shaped.shaping, &request.display_text, request.style.font_size,
+        &shaped.shaping,
+        &request.display_text,
+        request.style.font_size,
     ) {
         Some("DashSubstitutionInkCoverageRollback")
     } else {

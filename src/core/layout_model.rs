@@ -323,7 +323,11 @@ impl LineBox {
         self.ellipsis.iter().flat_map(move |ellipsis| {
             let x = self.indent + self.visual_width - ellipsis.marker.advance;
             let y = self.baseline + ellipsis.baseline_shift;
-            ellipsis.marker.glyph_runs.iter().flat_map(|run| &run.glyphs)
+            ellipsis
+                .marker
+                .glyph_runs
+                .iter()
+                .flat_map(|run| &run.glyphs)
                 .map(move |glyph| (glyph, x + glyph.x, y + glyph.y))
         })
     }

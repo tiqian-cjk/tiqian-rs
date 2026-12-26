@@ -13,8 +13,9 @@ use tiqian::core::geometry::{LayoutConstraints, scalar_offset, text_range};
 use tiqian::core::int_range::IntRange;
 use tiqian::core::layout_model::{Cluster, Glyph, LayoutResult, LineEndReason};
 use tiqian::core::layout_queries::{
-    get_bounding_boxes, get_cursor_rect, get_offset_for_position, get_selection_offset_for_position,
-    get_selection_word_boundary_for_position, glyph_ink_bounds, occupied_bounds, positioned_clusters,
+    get_bounding_boxes, get_cursor_rect, get_offset_for_position,
+    get_selection_offset_for_position, get_selection_word_boundary_for_position, glyph_ink_bounds,
+    occupied_bounds, positioned_clusters,
 };
 use tiqian::core::layout_result_replay_index::to_replay_index;
 use tiqian::core::text::Text;
@@ -673,14 +674,28 @@ fn p3_truncation_removes_synthetic_hyphen() {
 #[test]
 fn p3_legal_hanging_does_not_trigger_inline_ellipsis() {
     let mut hung_punctuation = false;
-    for (text, width) in [("a   b", 24.0), ("中文，中文。", 32.0), ("中文，中文。", 40.0)] {
+    for (text, width) in [
+        ("a   b", 24.0),
+        ("中文，中文。", 32.0),
+        ("中文，中文。", 40.0),
+    ] {
         let style = p3_style().white_space(WhiteSpaceMode::Preserve);
         let baseline = p3_layout(text, width, f32::INFINITY, i32::MAX, 16.0, style.build());
         let marked = p3_layout(
-            text, width, f32::INFINITY, i32::MAX, 16.0,
-            p3_style().white_space(WhiteSpaceMode::Preserve).inline_ellipsis("…").build(),
+            text,
+            width,
+            f32::INFINITY,
+            i32::MAX,
+            16.0,
+            p3_style()
+                .white_space(WhiteSpaceMode::Preserve)
+                .inline_ellipsis("…")
+                .build(),
         );
-        hung_punctuation |= baseline.lines.iter().any(|line| line.hanging_punctuation_advance > 0.0);
+        hung_punctuation |= baseline
+            .lines
+            .iter()
+            .any(|line| line.hanging_punctuation_advance > 0.0);
         assert_eq!(marked.lines, baseline.lines, "{text} @ {width}");
         assert_eq!(marked.layout.white_space, baseline.layout.white_space);
     }
@@ -691,7 +706,11 @@ fn p3_legal_hanging_does_not_trigger_inline_ellipsis() {
 fn p3_block_budget_counts_preserved_spaces_and_tab_stops_before_marker() {
     for (text, width, end, body) in [("a   b", 44.0, 2, 24.0), ("a\tbc", 52.0, 2, 32.0)] {
         let result = p3_layout(
-            text, width, f32::INFINITY, 1, 16.0,
+            text,
+            width,
+            f32::INFINITY,
+            1,
+            16.0,
             p3_style()
                 .white_space(WhiteSpaceMode::Preserve)
                 .tab_size(TabSize::LayoutUnits(32.0))
@@ -703,16 +722,33 @@ fn p3_block_budget_counts_preserved_spaces_and_tab_stops_before_marker() {
         assert_eq!(body_advance(&result, 0), body);
         assert_eq!(line.visual_width, width - 4.0);
         assert_eq!(line.alignment_width, line.visual_width);
-        assert_eq!(result.layout.white_space.line_adjustments, result.debug.line_white_space_adjustments);
-        assert!(result.layout.white_space.line_adjustments.iter().all(|d| d.adjustment.hanging_advance == 0.0));
+        assert_eq!(
+            result.layout.white_space.line_adjustments,
+            result.debug.line_white_space_adjustments
+        );
+        assert!(
+            result
+                .layout
+                .white_space
+                .line_adjustments
+                .iter()
+                .all(|d| d.adjustment.hanging_advance == 0.0)
+        );
     }
 }
 
 #[test]
 fn p3_partial_punctuation_geometry_matches_final_clusters() {
     let result = p3_layout(
-        "甲……乙丙\n丁。", 48.0, f32::INFINITY, i32::MAX, 16.0,
-        p3_style().text_wrap(TextWrapMode::NoWrap).inline_ellipsis("…").build(),
+        "甲……乙丙\n丁。",
+        48.0,
+        f32::INFINITY,
+        i32::MAX,
+        16.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("…")
+            .build(),
     );
     assert_eq!(result.lines[0].range, text_range(0, 2));
     assert_eq!(result.clusters[1].range, text_range(1, 2));
@@ -722,11 +758,19 @@ fn p3_partial_punctuation_geometry_matches_final_clusters() {
     assert_eq!(result.debug.geometry_decisions[0].debug.source_text, "…");
     for record in &result.layout.clusters {
         let cluster = result.clusters.iter().find(|c| c.range == record.range);
-        assert_eq!(cluster.map(|c| c.advance), Some(record.resolved_advance), "{record:?}");
+        assert_eq!(
+            cluster.map(|c| c.advance),
+            Some(record.resolved_advance),
+            "{record:?}"
+        );
     }
     for record in &result.debug.geometry_decisions {
         let cluster = result.clusters.iter().find(|c| c.range == record.range);
-        assert_eq!(cluster.map(|c| c.advance), Some(record.resolved_advance), "{record:?}");
+        assert_eq!(
+            cluster.map(|c| c.advance),
+            Some(record.resolved_advance),
+            "{record:?}"
+        );
     }
 }
 
@@ -765,7 +809,9 @@ fn p3_justification_and_diagnostics_exclude_reserved_space_and_marker_gap() {
         f32::INFINITY,
         1,
         16.0,
-        p3_style().block_ellipsis(Ellipsis::new("A").offset(12.0)).build(),
+        p3_style()
+            .block_ellipsis(Ellipsis::new("A").offset(12.0))
+            .build(),
     );
     let line = &result.lines[0];
     assert_eq!(line.end_reason, LineEndReason::AutoWrap);
@@ -783,7 +829,11 @@ fn p3_marker_boundary_spacing_counts_toward_offset_and_alignment() {
     for (text, marker) in [("甲\n乙", "A"), ("A\n乙", "甲")] {
         for (budget, expected_end, width) in [(34.0, 1, 34.0), (33.0, 0, 16.0)] {
             let result = p3_layout(
-                text, 64.0, f32::INFINITY, 1, 16.0,
+                text,
+                64.0,
+                f32::INFINITY,
+                1,
+                16.0,
                 p3_style()
                     .last_line_alignment(LastLineAlignment::End)
                     .block_ellipsis(Ellipsis::new(marker).offset(64.0 - budget))
@@ -805,10 +855,11 @@ fn p3_partial_western_cluster_keeps_leading_auto_space() {
         .first_line_indent(Some(Ic { count: 71.0 }))
         .inline_ellipsis("…")
         .build();
-    let result = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
-        .hyphenator(&NO_P3_HYPHENATOR)
-        .build()
-        .layout(request);
+    let result =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build()
+            .layout(request);
     assert_eq!(result.lines[0].range, text_range(0, 2));
     assert_eq!(result.clusters[1].advance, 18.0);
     let positioned = positioned_clusters(&result);
@@ -922,7 +973,10 @@ fn p3_partial_cluster_preserves_fallback_face_and_subcluster_origins() {
                 run.font_face = face;
                 run.glyphs = vec![
                     Glyph::builder(41, text_range(0, 1), 13.0).x(0.25).build(),
-                    Glyph::builder(42, text_range(1, 2), 19.0).x(-0.5).y(1.0).build(),
+                    Glyph::builder(42, text_range(1, 2), 19.0)
+                        .x(-0.5)
+                        .y(1.0)
+                        .build(),
                 ];
             }
             result
@@ -940,11 +994,21 @@ fn p3_partial_cluster_preserves_fallback_face_and_subcluster_origins() {
     let result = engine.layout(request);
     let run = &result.glyph_runs[0];
     assert_eq!(run.range, text_range(0, 2));
-    assert_eq!(run.font_face, FontFaceId::with_resource_id("prefix-fallback"));
+    assert_eq!(
+        run.font_face,
+        FontFaceId::with_resource_id("prefix-fallback")
+    );
     assert_eq!(run.glyphs.len(), 2);
-    assert!(run.glyphs.iter().all(|glyph| glyph.cluster_range == run.range));
+    assert!(
+        run.glyphs
+            .iter()
+            .all(|glyph| glyph.cluster_range == run.range)
+    );
     assert_eq!((41, 0.25), (run.glyphs[0].id, run.glyphs[0].x));
-    assert_eq!((42, 12.5, 1.0), (run.glyphs[1].id, run.glyphs[1].x, run.glyphs[1].y));
+    assert_eq!(
+        (42, 12.5, 1.0),
+        (run.glyphs[1].id, run.glyphs[1].x, run.glyphs[1].y)
+    );
 }
 
 #[test]
@@ -955,7 +1019,10 @@ fn p3_long_cluster_limits_reshaping_work_and_keeps_the_fitting_prefix() {
         let backend = stub_backend_with_transform(
             move |req: &FontBackendRequest, result: FontBackendShapingResult| {
                 if req.display_text != "…" {
-                    counter.fetch_add(req.display_text.scalar_len().value() as usize, Ordering::Relaxed);
+                    counter.fetch_add(
+                        req.display_text.scalar_len().value() as usize,
+                        Ordering::Relaxed,
+                    );
                 }
                 result
             },
@@ -967,7 +1034,9 @@ fn p3_long_cluster_limits_reshaping_work_and_keeps_the_fitting_prefix() {
         request.constraints = LayoutConstraints::with_defaults((n + 4) as f32 * 16.0);
         request.paragraph_style = p3_style()
             .text_wrap(TextWrapMode::NoWrap)
-            .first_line_indent(Some(Ic { count: (n + 1) as f32 }))
+            .first_line_indent(Some(Ic {
+                count: (n + 1) as f32,
+            }))
             .build();
         assert_eq!(1, engine.layout(request.clone()).clusters.len());
         work.store(0, Ordering::Relaxed);
@@ -976,7 +1045,10 @@ fn p3_long_cluster_limits_reshaping_work_and_keeps_the_fitting_prefix() {
         assert_eq!(text_range(0, 2), result.lines[0].range);
         assert_eq!(48.0, result.lines[0].visual_width);
         let total = work.load(Ordering::Relaxed);
-        assert!(total <= n * (n.ilog2() as usize + 6), "n={n}, shaped={total}");
+        assert!(
+            total <= n * (n.ilog2() as usize + 6),
+            "n={n}, shaped={total}"
+        );
     }
 }
 
@@ -1060,11 +1132,21 @@ fn p5_zero_advance_prefix_can_fill_the_exact_budget_with_auto_space() {
 #[test]
 fn p4_line_markers_keep_disjoint_source_ranges_and_local_glyphs() {
     let result = p3_layout(
-        "甲乙丙丁\n戊己庚辛\n壬癸", 30.0, f32::INFINITY, 2, 10.0,
-        p3_style().text_wrap(TextWrapMode::NoWrap)
-            .inline_ellipsis("…").block_ellipsis("……").build(),
+        "甲乙丙丁\n戊己庚辛\n壬癸",
+        30.0,
+        f32::INFINITY,
+        2,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("…")
+            .block_ellipsis("……")
+            .build(),
     );
-    assert_eq!("甲乙丙丁\n戊己庚辛\n壬癸", result.input.content.text.as_str());
+    assert_eq!(
+        "甲乙丙丁\n戊己庚辛\n壬癸",
+        result.input.content.text.as_str()
+    );
     for (index, direction, start, end, hidden_end) in [(0, Inline, 0, 2, 5), (1, Block, 5, 6, 12)] {
         let line = &result.lines[index];
         let ellipsis = line.ellipsis.as_ref().unwrap();
@@ -1076,16 +1158,29 @@ fn p4_line_markers_keep_disjoint_source_ranges_and_local_glyphs() {
         let bounds = line.ellipsis_bounds().unwrap();
         assert_eq!(body_advance(&result, index), bounds.left);
         assert_eq!(30.0, bounds.right);
-        assert_eq!(scalar_offset(0), ellipsis.marker.glyph_runs[0].range.start());
-        assert_eq!(ellipsis.marker.text.scalar_len(), ellipsis.marker.glyph_runs.last().unwrap().range.end());
+        assert_eq!(
+            scalar_offset(0),
+            ellipsis.marker.glyph_runs[0].range.start()
+        );
+        assert_eq!(
+            ellipsis.marker.text.scalar_len(),
+            ellipsis.marker.glyph_runs.last().unwrap().range.end()
+        );
     }
 }
 
 #[test]
 fn p4_hit_selection_and_replay_exclude_multiple_hidden_ranges() {
     let result = p3_layout(
-        "甲乙丙丁戊己\n庚辛壬癸", 20.0, f32::INFINITY, 3, 10.0,
-        p3_style().text_wrap(TextWrapMode::NoWrap).inline_ellipsis("…").build(),
+        "甲乙丙丁戊己\n庚辛壬癸",
+        20.0,
+        f32::INFINITY,
+        3,
+        10.0,
+        p3_style()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("…")
+            .build(),
     );
     let replay = to_replay_index(&result);
     let index = &replay.interaction;
@@ -1104,10 +1199,19 @@ fn p4_hit_selection_and_replay_exclude_multiple_hidden_ranges() {
             assert_eq!(end, cursor.offset());
             assert_eq!(end, cursor.line_end(&result, index).offset());
         }
-        assert_eq!(None, get_selection_word_boundary_for_position(&result, 15.0, y));
-        assert_eq!(None, index.selection_word_range_for_position(&result, 15.0, y));
+        assert_eq!(
+            None,
+            get_selection_word_boundary_for_position(&result, 15.0, y)
+        );
+        assert_eq!(
+            None,
+            index.selection_word_range_for_position(&result, 15.0, y)
+        );
         assert_eq!(i as i32, index.line_for_offset(&result, hidden.end() - 1));
-        assert_eq!(get_cursor_rect(&result, end), index.cursor_rect(&result, hidden.end() - 1, 1.0));
+        assert_eq!(
+            get_cursor_rect(&result, end),
+            index.cursor_rect(&result, hidden.end() - 1, 1.0)
+        );
         assert_eq!(10.0, get_cursor_rect(&result, end).left);
         assert!(get_bounding_boxes(&result, hidden).is_empty());
         assert!(index.selection_boxes(&result, hidden).is_empty());
@@ -1125,7 +1229,12 @@ fn p4_marker_ink_uses_its_own_origin_and_inherited_baseline() {
                 let glyph = &mut result.shaping.glyph_runs[0].glyphs[0];
                 glyph.x = 1.0;
                 glyph.y = -2.0;
-                glyph.bounds = Some(Rect { left: -1.0, top: -8.0, right: 21.0, bottom: 2.0 });
+                glyph.bounds = Some(Rect {
+                    left: -1.0,
+                    top: -8.0,
+                    right: 21.0,
+                    bottom: 2.0,
+                });
             }
             result
         },
@@ -1134,19 +1243,30 @@ fn p4_marker_ink_uses_its_own_origin_and_inherited_baseline() {
     let mut request = input("甲乙丙丁");
     request.content.spans.push(TextSpan {
         range: text_range(0, 1),
-        style: TextStyle::builder().font_size(20.0).baseline_shift(3.0).build(),
+        style: TextStyle::builder()
+            .font_size(20.0)
+            .baseline_shift(3.0)
+            .build(),
     });
     request.constraints = LayoutConstraints::with_defaults(36.0);
-    request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap)
-        .inline_ellipsis(Ellipsis::new("…").offset(-4.0)).build();
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .inline_ellipsis(Ellipsis::new("…").offset(-4.0))
+        .build();
     let result = engine.layout(request);
     let line = &result.lines[0];
     let marker = line.ellipsis.as_ref().unwrap();
     assert_eq!((20.0, 3.0), (marker.font_size, marker.baseline_shift));
     assert_eq!(40.0, occupied_bounds(&result).unwrap().right);
-    assert_eq!(Some(Rect {
-        left: 20.0, top: line.baseline - 7.0, right: 42.0, bottom: line.baseline + 3.0,
-    }), glyph_ink_bounds(&result));
+    assert_eq!(
+        Some(Rect {
+            left: 20.0,
+            top: line.baseline - 7.0,
+            right: 42.0,
+            bottom: line.baseline + 3.0,
+        }),
+        glyph_ink_bounds(&result)
+    );
     assert_eq!(2.0, visible_paint_overhang(&result, 36.0, 24.0, None).right);
 }
 
@@ -1157,34 +1277,74 @@ fn p4_only_paint_layers_extend_to_marker_not_link_or_selection() {
     };
     let mut request = input("甲乙丙丁戊");
     request.constraints = LayoutConstraints::with_defaults(64.0);
-    request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap)
-        .inline_ellipsis(Ellipsis::new("…").offset(16.0)).build();
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .inline_ellipsis(Ellipsis::new("…").offset(16.0))
+        .build();
     request.rich_text.push(RichTextSpan {
         range: text_range(1, 5),
         layers: [
             RichTextLayerKind::Text,
-            RichTextLayerKind::Background { background: Default::default() },
-            RichTextLayerKind::Underline { line: Default::default() },
-            RichTextLayerKind::LineThrough { line: Default::default() },
-        ].into_iter().map(|kind| RichTextLayer {
-            kind, paints: vec![RichTextPaint::default()], id: None,
-        }).collect(),
-        semantics: vec![RichTextSemantic::Link { id: None, target: "https://example.org".into() }],
+            RichTextLayerKind::Background {
+                background: Default::default(),
+            },
+            RichTextLayerKind::Underline {
+                line: Default::default(),
+            },
+            RichTextLayerKind::LineThrough {
+                line: Default::default(),
+            },
+        ]
+        .into_iter()
+        .map(|kind| RichTextLayer {
+            kind,
+            paints: vec![RichTextPaint::default()],
+            id: None,
+        })
+        .collect(),
+        semantics: vec![RichTextSemantic::Link {
+            id: None,
+            target: "https://example.org".into(),
+        }],
     });
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     let result = engine.layout(request);
     let replay = to_replay_index(&result);
     assert_eq!(text_range(0, 2), result.lines[0].range);
-    assert_eq!(32.0, replay.interaction.selection_boxes(&result, text_range(1, 5))[0].right);
+    assert_eq!(
+        32.0,
+        replay
+            .interaction
+            .selection_boxes(&result, text_range(1, 5))[0]
+            .right
+    );
     assert_eq!(32.0, get_bounding_boxes(&result, text_range(1, 5))[0].right);
     assert!(replay.rich_text_segments.iter().all(|s| s.right == 32.0));
     assert_eq!(48.0, replay.rich_text_background_segments[0].right);
     assert_eq!(2, replay.rich_text_decoration_segments.len());
-    assert!(replay.rich_text_decoration_segments.iter().all(|s| s.right == 48.0));
+    assert!(
+        replay
+            .rich_text_decoration_segments
+            .iter()
+            .all(|s| s.right == 48.0)
+    );
     assert_eq!(3, replay.rich_text_layer_cluster_segments.len());
-    assert!(replay.rich_text_layer_cluster_segments.iter().all(|s| s.right == 48.0));
-    assert_eq!(result.rich_text_background_segments(), replay.rich_text_background_segments);
-    assert_eq!(result.rich_text_decoration_segments(), replay.rich_text_decoration_segments);
+    assert!(
+        replay
+            .rich_text_layer_cluster_segments
+            .iter()
+            .all(|s| s.right == 48.0)
+    );
+    assert_eq!(
+        result.rich_text_background_segments(),
+        replay.rich_text_background_segments
+    );
+    assert_eq!(
+        result.rich_text_decoration_segments(),
+        replay.rich_text_decoration_segments
+    );
 }
 
 #[test]
@@ -1192,34 +1352,64 @@ fn p4_hidden_annotations_objects_and_dots_have_no_geometry() {
     use tiqian::core::text_model::{DecorationKind, DecorationSpan, RubyKind};
     let mut request = input("甲乙丙丁戊");
     request.constraints = LayoutConstraints::with_defaults(32.0);
-    request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap).inline_ellipsis("…").build();
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .inline_ellipsis("…")
+        .build();
     request.ruby_spans = vec![
         RubySpan::new(text_range(1, 2), Text::from("yǐ")),
         RubySpan::with_kind(text_range(2, 3), Text::from("ㄅㄧㄥˇ"), RubyKind::Bopomofo),
     ];
-    request.inline_objects.push(InlineObjectSpan::with_fixed_boundaries(text_range(3, 4), 20.0, 15.0, 5.0));
-    request.decorations.push(DecorationSpan { range: text_range(0, 5), kind: DecorationKind::Emphasis, id: None });
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    request
+        .inline_objects
+        .push(InlineObjectSpan::with_fixed_boundaries(
+            text_range(3, 4),
+            20.0,
+            15.0,
+            5.0,
+        ));
+    request.decorations.push(DecorationSpan {
+        range: text_range(0, 5),
+        kind: DecorationKind::Emphasis,
+        id: None,
+    });
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     let result = engine.layout(request);
     assert_eq!(text_range(0, 1), result.lines[0].range);
     assert!(result.layout.annotations.ruby.is_empty());
     assert!(result.layout.annotations.bopomofo.is_empty());
     assert!(result.layout.inline_objects.is_empty());
     assert_eq!(1, result.layout.decorations.emphasis_dots.len());
-    assert_eq!(text_range(0, 1), result.layout.decorations.emphasis_dots[0].cluster_range);
+    assert_eq!(
+        text_range(0, 1),
+        result.layout.decorations.emphasis_dots[0].cluster_range
+    );
 }
 
 #[test]
 fn p4_word_at_partial_cluster_does_not_select_hidden_suffix() {
     let mut request = input("office");
-    request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap)
-        .first_line_indent(Some(Ic { count: 72.0 })).inline_ellipsis("…").build();
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
-        .hyphenator(&NO_P3_HYPHENATOR).build();
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .first_line_indent(Some(Ic { count: 72.0 }))
+        .inline_ellipsis("…")
+        .build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
     let result = engine.layout(request);
     let index = to_replay_index(&result).interaction;
-    assert_eq!(Some(text_range(0, 2)), index.selection_word_range_for_position(&result, 1160.0, 10.0));
-    assert_eq!(None, index.selection_word_range_for_position(&result, 1190.0, 10.0));
+    assert_eq!(
+        Some(text_range(0, 2)),
+        index.selection_word_range_for_position(&result, 1160.0, 10.0)
+    );
+    assert_eq!(
+        None,
+        index.selection_word_range_for_position(&result, 1190.0, 10.0)
+    );
 }
 
 #[test]
@@ -1228,10 +1418,18 @@ fn p4_marker_only_uses_default_style_and_has_one_caret() {
     request.constraints = LayoutConstraints::with_defaults(16.0);
     request.content.spans.push(TextSpan {
         range: text_range(0, 3),
-        style: TextStyle::builder().font_size(32.0).baseline_shift(5.0).build(),
+        style: TextStyle::builder()
+            .font_size(32.0)
+            .baseline_shift(5.0)
+            .build(),
     });
-    request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap).inline_ellipsis("…").build();
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    request.paragraph_style = p3_style()
+        .text_wrap(TextWrapMode::NoWrap)
+        .inline_ellipsis("…")
+        .build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     let result = engine.layout(request);
     let line = &result.lines[0];
     let ellipsis = line.ellipsis.as_ref().unwrap();
@@ -1242,9 +1440,20 @@ fn p4_marker_only_uses_default_style_and_has_one_caret() {
     let replay = to_replay_index(&result);
     assert!(replay.glyphs_by_cluster_range.is_empty());
     assert!(replay.interaction.positioned_clusters.is_empty());
-    assert_eq!(scalar_offset(0), get_offset_for_position(&result, 15.0, line.baseline));
-    assert_eq!(get_cursor_rect(&result, scalar_offset(0)), get_cursor_rect(&result, scalar_offset(3)));
-    assert!(replay.interaction.selection_boxes(&result, ellipsis.hidden_range).is_empty());
+    assert_eq!(
+        scalar_offset(0),
+        get_offset_for_position(&result, 15.0, line.baseline)
+    );
+    assert_eq!(
+        get_cursor_rect(&result, scalar_offset(0)),
+        get_cursor_rect(&result, scalar_offset(3))
+    );
+    assert!(
+        replay
+            .interaction
+            .selection_boxes(&result, ellipsis.hidden_range)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -1258,10 +1467,20 @@ fn p4_technical_retry_reuses_only_the_final_block_marker() {
     });
     request.constraints = LayoutConstraints::with_max_lines(96.0, 2);
     request.paragraph_style = p3_style().block_ellipsis("…").build();
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default())).build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .build();
     let first = engine.layout(request.clone());
-    assert!(first.debug.emergency_tracking_eligibility_decisions.iter().any(|d|
-        matches!(d.reason, EmergencyTrackingReason::CurrentLineTechnicalTierRejection(_))));
+    assert!(
+        first
+            .debug
+            .emergency_tracking_eligibility_decisions
+            .iter()
+            .any(|d| matches!(
+                d.reason,
+                EmergencyTrackingReason::CurrentLineTechnicalTierRejection(_)
+            ))
+    );
     assert!(first.lines[0].ellipsis.is_none());
     assert_eq!(Block, first.lines[1].ellipsis.as_ref().unwrap().direction);
     let mut reused = engine.layout(input(""));
@@ -1275,9 +1494,10 @@ fn p4_technical_retry_reuses_only_the_final_block_marker() {
 
 #[test]
 fn p3_layout_into_clears_ellipsis_and_restores_original_clusters() {
-    let mut engine = ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
-        .hyphenator(&NO_P3_HYPHENATOR)
-        .build();
+    let mut engine =
+        ParagraphLayoutEngineBuilder::new(Box::new(DeterministicStubFontBackend::default()))
+            .hyphenator(&NO_P3_HYPHENATOR)
+            .build();
     let mut request = input("office\noffice\noffice");
     request.paragraph_style = p3_style().text_wrap(TextWrapMode::NoWrap).build();
     let mut result = engine.layout(request.clone());
@@ -1287,14 +1507,30 @@ fn p3_layout_into_clears_ellipsis_and_restores_original_clusters() {
     engine.layout_into(request.clone(), &mut result);
     assert_eq!(3, result.lines.len());
     assert!(result.lines.iter().all(|line| line.range.length() == 2));
-    let markers: Vec<_> = result.lines.iter().map(|line| &line.ellipsis.as_ref().unwrap().marker).collect();
-    assert!(std::sync::Arc::ptr_eq(&markers[0].glyph_runs, &markers[2].glyph_runs));
+    let markers: Vec<_> = result
+        .lines
+        .iter()
+        .map(|line| &line.ellipsis.as_ref().unwrap().marker)
+        .collect();
+    assert!(std::sync::Arc::ptr_eq(
+        &markers[0].glyph_runs,
+        &markers[2].glyph_runs
+    ));
     request.constraints = LayoutConstraints::with_max_lines(1200.0, 1);
     request.paragraph_style.block_ellipsis = Some(Ellipsis::new("..."));
     engine.layout_into(request.clone(), &mut result);
     assert_eq!(1, result.lines.len());
     assert!(result.lines[0].visual_width > full.lines[0].visual_width);
-    assert_eq!("...", result.lines[0].ellipsis.as_ref().unwrap().marker.text.as_str());
+    assert_eq!(
+        "...",
+        result.lines[0]
+            .ellipsis
+            .as_ref()
+            .unwrap()
+            .marker
+            .text
+            .as_str()
+    );
     engine.layout_into(input(""), &mut result);
     assert!(result.lines.is_empty());
     engine.layout_into(full.input.clone(), &mut result);

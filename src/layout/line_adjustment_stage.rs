@@ -25,7 +25,9 @@ use super::layout_assembly_stage::{
 };
 #[cfg(feature = "debug-info")]
 use super::layout_debug_assembly::LayoutDebugStageInput;
-use super::line_break_planning_stage::{LineBreakPlanningStageResult, LinePlanningScratch, ParagraphLayoutPrep};
+use super::line_break_planning_stage::{
+    LineBreakPlanningStageResult, LinePlanningScratch, ParagraphLayoutPrep,
+};
 use super::line_breaker::LineBreakerConfig;
 use super::line_geometry_stage::resolve_line_vertical_geometry;
 use super::line_measurement::MeasuredLine;
@@ -106,9 +108,15 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
             plan.base_ascent,
             plan.base_descent,
         );
-        let visible_count = vertical_geometry.height_limit.min(request.prep.input.constraints.max_lines() as usize);
+        let visible_count = vertical_geometry
+            .height_limit
+            .min(request.prep.input.constraints.max_lines() as usize);
         ellipsis_adjustment = plan_ellipsis_adjustment(
-            &request.prep, request.font_backend, plan, &config, visible_count,
+            &request.prep,
+            request.font_backend,
+            plan,
+            &config,
+            visible_count,
         );
         scratch.planning.recycle(config);
         precomputed_vertical_geometry = Some(vertical_geometry);
@@ -236,7 +244,11 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
         }
     };
     let line_hyphen_advance_at = |index: usize| {
-        if ellipsis_adjustment.lines.get(index).is_some_and(Option::is_some) {
+        if ellipsis_adjustment
+            .lines
+            .get(index)
+            .is_some_and(Option::is_some)
+        {
             0.0
         } else {
             original_hyphen_advance_at(index)
@@ -419,7 +431,10 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                             })
                             .collect()
                     });
-                let ellipsis = ellipsis_adjustment.lines.get(line_index).and_then(Option::as_ref);
+                let ellipsis = ellipsis_adjustment
+                    .lines
+                    .get(line_index)
+                    .and_then(Option::as_ref);
                 let mut range = line.in_measure_cluster_range();
                 if let Some(measurement) = &line.measurement {
                     range = if ellipsis.is_some() {
@@ -438,7 +453,9 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                     } else {
                         prep.measure - plan.block_indent
                     }) - line_hyphen_advance_at(line_index)
-                        - ellipsis.map_or(0.0, |value| value.offset + value.leading_gap + value.marker.advance),
+                        - ellipsis.map_or(0.0, |value| {
+                            value.offset + value.leading_gap + value.marker.advance
+                        }),
                     font_size: prep.font_size,
                     skip: false,
                     #[cfg(feature = "debug-info")]
@@ -724,15 +741,22 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                 .filter(|index| !line.hanging_cluster_indices.contains(index))
                 .map(|index| final_clusters[index as usize].advance)
                 .sum();
-            let ellipsis = ellipsis_adjustment.lines.get(index).and_then(Option::as_ref);
-            let hanging = line.measurement.as_ref().filter(|_| ellipsis.is_none()).map_or(0.0, |measurement| {
-                measurement.final_hanging_advance(
-                    line.cluster_range,
-                    line.end_reason,
-                    line.measurement_limit,
-                    &final_clusters,
-                )
-            });
+            let ellipsis = ellipsis_adjustment
+                .lines
+                .get(index)
+                .and_then(Option::as_ref);
+            let hanging = line
+                .measurement
+                .as_ref()
+                .filter(|_| ellipsis.is_none())
+                .map_or(0.0, |measurement| {
+                    measurement.final_hanging_advance(
+                        line.cluster_range,
+                        line.end_reason,
+                        line.measurement_limit,
+                        &final_clusters,
+                    )
+                });
             let target = prep.measure
                 - if line.cluster_range.first() == 0 {
                     plan.first_line_indent
@@ -740,7 +764,9 @@ pub(crate) fn finish_paragraph_layout_with_scratch(
                     plan.block_indent
                 }
                 - line_hyphen_advance_at(index)
-                - ellipsis.map_or(0.0, |value| value.offset + value.leading_gap + value.marker.advance);
+                - ellipsis.map_or(0.0, |value| {
+                    value.offset + value.leading_gap + value.marker.advance
+                });
             justification.unfilled_deficit = (target - (occupied - hanging)).max(0.0);
         }
     }
@@ -922,9 +948,18 @@ fn plan_ellipsis_adjustment(
                 prefix.adjusted += partial.cluster.advance;
                 (prefix, Some(partial))
             } else if range.is_empty() {
-                (MeasuredLine { natural: 0.0, adjusted: 0.0 }, None)
+                (
+                    MeasuredLine {
+                        natural: 0.0,
+                        adjusted: 0.0,
+                    },
+                    None,
+                )
             } else {
-                (measurement.measure(range, LineEndReason::ParagraphEnd, f32::INFINITY, &[]), None)
+                (
+                    measurement.measure(range, LineEndReason::ParagraphEnd, f32::INFINITY, &[]),
+                    None,
+                )
             };
             let measured = markers.measure_if_fits(candidate, budget - body.adjusted - gap)?;
             Some((*candidate, partial, body, gap, measured.clone()))
@@ -959,8 +994,12 @@ fn plan_ellipsis_adjustment(
                 offset: marker.offset,
             }));
             if let Some(partial) = partial {
-                adjustment.partial_glyphs.insert(partial.cluster.range, partial.glyphs);
-                adjustment.partial_overrides.push((range.last(), partial.cluster));
+                adjustment
+                    .partial_glyphs
+                    .insert(partial.cluster.range, partial.glyphs);
+                adjustment
+                    .partial_overrides
+                    .push((range.last(), partial.cluster));
             }
         }
     }

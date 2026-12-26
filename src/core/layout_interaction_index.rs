@@ -106,7 +106,10 @@ impl LayoutInteractionIndex {
         }
         let line_index = nearest_line_for_position(result, y);
         word_range_for_position_in_line(
-            &result.lines[line_index], self.clusters_for_line(line_index), &self.text, x,
+            &result.lines[line_index],
+            self.clusters_for_line(line_index),
+            &self.text,
+            x,
         )
     }
 

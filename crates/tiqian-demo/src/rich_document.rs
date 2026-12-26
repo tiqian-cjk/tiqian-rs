@@ -376,7 +376,10 @@ fn scaled_paragraph_style(style: &ParagraphStyle, physical_scale: f32) -> Paragr
     if let Some(line_height) = scaled.line_height {
         scaled.line_height = Some(line_height * physical_scale);
     }
-    for ellipsis in [&mut scaled.inline_ellipsis, &mut scaled.block_ellipsis].into_iter().flatten() {
+    for ellipsis in [&mut scaled.inline_ellipsis, &mut scaled.block_ellipsis]
+        .into_iter()
+        .flatten()
+    {
         ellipsis.offset *= physical_scale;
     }
     scaled
@@ -548,7 +551,8 @@ fn build_paragraph_input(
     physical_scale: f32,
 ) -> LayoutInput {
     let mut builder = ParagraphBuilder::new(LayoutConstraints::with_max_lines(
-        width.max(1.0), paragraph.max_lines,
+        width.max(1.0),
+        paragraph.max_lines,
     ));
     builder
         .text_style(scaled_text_style(
@@ -803,21 +807,34 @@ fn list_item(
 pub fn build_ellipsis_document() -> DemoRichDocument {
     use tiqian::core::text_model::{Ellipsis, LineLengthGrid, TextWrapMode};
     let body = body_text_style();
-    let base = || ParagraphStyle::builder()
-        .first_line_indent(Some(Ic::ZERO))
-        .line_length_grid(LineLengthGrid::with_enabled(false))
-        .line_height(Some(24.0));
-    let inline = |offset| base().text_wrap(TextWrapMode::NoWrap)
-        .inline_ellipsis(Ellipsis::new("……").offset(offset)).build();
+    let base = || {
+        ParagraphStyle::builder()
+            .first_line_indent(Some(Ic::ZERO))
+            .line_length_grid(LineLengthGrid::with_enabled(false))
+            .line_height(Some(24.0))
+    };
+    let inline = |offset| {
+        base()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis(Ellipsis::new("……").offset(offset))
+            .build()
+    };
     let passage = "从码头向北走，穿过旧书市和两座石桥，就到了一家临河的印刷所。木架上整齐地排着大小不同的铅字，窗边的长桌上摊着刚印好的校样。老师傅把纸举到窗前，对着光检查正反两面的行距，又用红铅笔在页边标出两处需要调整的标点。";
     let summary = |offset| {
-        let style = base().block_ellipsis(Ellipsis::new("……").offset(offset)).build();
+        let style = base()
+            .block_ellipsis(Ellipsis::new("……").offset(offset))
+            .build();
         let mut paragraph = plain_paragraph(&body, &style, passage);
         paragraph.max_lines = 2;
         paragraph
     };
-    let mut mixed = DemoRichParagraph::new(body.clone(), base().text_wrap(TextWrapMode::NoWrap)
-        .inline_ellipsis("… more").build());
+    let mut mixed = DemoRichParagraph::new(
+        body.clone(),
+        base()
+            .text_wrap(TextWrapMode::NoWrap)
+            .inline_ellipsis("… more")
+            .build(),
+    );
     mixed.push("校样旁的蓝色批注：");
     mixed.push_styled("请核对第二章的标题字号和行间距，并将末段的英文书名与初版目录逐一比对，确认无误后再交付印刷。", DemoStyle {
         foreground: Some(0xFF1958A6_u32 as i32),
@@ -827,19 +844,30 @@ pub fn build_ellipsis_document() -> DemoRichDocument {
         ..Default::default()
     });
     let mut blocks = vec![DemoRichBlock::Paragraph(styled_paragraph(
-        &body, &base().line_height(Some(32.0)).build(), DemoStyle::text(heading_style()),
+        &body,
+        &base().line_height(Some(32.0)).build(),
+        DemoStyle::text(heading_style()),
         "行尾省略　·　拖动窗口边缘，点击标记或拖选正文",
     ))];
     for (label, paragraph) in [
-        ("01　行内省略　/　单行不换行", plain_paragraph(&body, &inline(0.0), passage)),
+        (
+            "01　行内省略　/　单行不换行",
+            plain_paragraph(&body, &inline(0.0), passage),
+        ),
         ("02　块省略　/　最多两行", summary(0.0)),
         ("03　样式继承　/　混排标记跟随前一个字", mixed),
-        ("04　负偏移　/　允许越过右边界 16 px", plain_paragraph(&body, &inline(-16.0), passage)),
+        (
+            "04　负偏移　/　允许越过右边界 16 px",
+            plain_paragraph(&body, &inline(-16.0), passage),
+        ),
         ("05　摘要　/　为「展开」预留 60 px", summary(60.0)),
     ] {
         blocks.push(DemoRichBlock::Section { height_ems: 12.0 });
         blocks.push(DemoRichBlock::Paragraph(styled_paragraph(
-            &body, &base().build(), DemoStyle::foreground(0xFF53677D_u32 as i32), label,
+            &body,
+            &base().build(),
+            DemoStyle::foreground(0xFF53677D_u32 as i32),
+            label,
         )));
         blocks.push(DemoRichBlock::Paragraph(paragraph));
     }

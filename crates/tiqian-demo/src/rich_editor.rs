@@ -1216,13 +1216,19 @@ mod tests {
         let mut editor = RichEditor::with_document(crate::rich_document::build_ellipsis_document());
         for (width, scale) in [(672.0, 1.0), (540.0, 1.5)] {
             editor.sync_layout(&mut engine, width, scale);
-            let examples: Vec<_> = editor.page_blocks().iter().filter_map(|block| {
-                let (layout, replay, _) = block.editable_views()?;
-                let line = layout.lines.last()?;
-                Some((block.y, layout, replay, line, line.ellipsis.as_deref()?))
-            }).collect();
+            let examples: Vec<_> = editor
+                .page_blocks()
+                .iter()
+                .filter_map(|block| {
+                    let (layout, replay, _) = block.editable_views()?;
+                    let line = layout.lines.last()?;
+                    Some((block.y, layout, replay, line, line.ellipsis.as_deref()?))
+                })
+                .collect();
             assert_eq!(5, examples.len());
-            for ((_, layout, _, _, marker), direction) in examples.iter().zip([Inline, Block, Inline, Inline, Block]) {
+            for ((_, layout, _, _, marker), direction) in
+                examples.iter().zip([Inline, Block, Inline, Inline, Block])
+            {
                 assert_eq!(direction, marker.direction);
                 assert_eq!(if direction == Block { 2 } else { 1 }, layout.lines.len());
                 assert!(!marker.hidden_range.is_empty());
@@ -1230,7 +1236,10 @@ mod tests {
             let (_, _, replay, line, mixed) = examples[2];
             assert_eq!(18.0 * scale, mixed.font_size);
             assert!(mixed.marker.glyph_runs.len() > 1);
-            assert_eq!(line.ellipsis_bounds().unwrap().right, replay.rich_text_background_segments[0].right);
+            assert_eq!(
+                line.ellipsis_bounds().unwrap().right,
+                replay.rich_text_background_segments[0].right
+            );
             let overflow = examples[3].3.ellipsis_bounds().unwrap().right;
             assert!(overflow > width && overflow <= width + 16.0 * scale + 0.01);
             let (top, _, _, line, marker) = examples[4];

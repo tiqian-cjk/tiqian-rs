@@ -706,16 +706,30 @@ impl DesktopParagraphDemo {
         {
             let right = x as f32 + layout.input.constraints.max_width();
             for line in &layout.lines {
-                let Some(ellipsis) = &line.ellipsis else { continue };
+                let Some(ellipsis) = &line.ellipsis else {
+                    continue;
+                };
                 let edge = Rect {
-                    left: right - 1.0, right,
-                    top: y as f32 + line.top, bottom: y as f32 + line.bottom,
+                    left: right - 1.0,
+                    right,
+                    top: y as f32 + line.top,
+                    bottom: y as f32 + line.bottom,
                 };
                 if ellipsis.offset > 0.0 {
-                    paint_fill_rect(scene, Rect { left: right - ellipsis.offset, ..edge },
-                        AlphaColor::<Srgb>::from_rgba8(224, 242, 234, 255));
+                    paint_fill_rect(
+                        scene,
+                        Rect {
+                            left: right - ellipsis.offset,
+                            ..edge
+                        },
+                        AlphaColor::<Srgb>::from_rgba8(224, 242, 234, 255),
+                    );
                 }
-                paint_fill_rect(scene, edge, AlphaColor::<Srgb>::from_rgba8(191, 94, 68, 255));
+                paint_fill_rect(
+                    scene,
+                    edge,
+                    AlphaColor::<Srgb>::from_rgba8(191, 94, 68, 255),
+                );
             }
         }
         renderer.paint_rich_text_backgrounds(scene, layout, replay_index)?;
