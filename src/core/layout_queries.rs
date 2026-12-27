@@ -918,7 +918,10 @@ impl LayoutResult {
         self.rich_text_layer_cluster_segments_from_clusters(&positioned)
     }
 
-    pub(crate) fn rich_text_layer_cluster_segments_from_clusters(
+    /// 复用本次布局的完整 [`positioned_clusters`] 结果，返回与
+    /// [`Self::rich_text_layer_cluster_segments`] 相同的绘制层片段。
+    /// 传入的簇须保持原顺序与段落坐标，视口裁剪和文档平移留到查询之后。
+    pub fn rich_text_layer_cluster_segments_from_clusters(
         &self,
         positioned: &[PositionedCluster],
     ) -> Vec<RichTextLayerClusterSegment> {

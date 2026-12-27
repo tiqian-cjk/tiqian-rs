@@ -148,7 +148,8 @@ fn underline_cluster_segments_reuse_the_resolved_center_line() {
     let line_segments = result.rich_text_decoration_segments();
     assert_eq!(1, line_segments.len());
     let line_y = result.rich_text_decoration_line_y(&line_segments[0], 1.5);
-    let segments = result.rich_text_layer_cluster_segments();
+    let positioned = positioned_clusters(&result);
+    let segments = result.rich_text_layer_cluster_segments_from_clusters(&positioned);
 
     assert_eq!(4, segments.len());
     assert!(
