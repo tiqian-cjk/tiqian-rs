@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.13.0 (2026-12-27)
+
+### New Features
+
+ - <csr-id-c0a1d7bb03a52b04a2ce6cf91eb0d4e05ba6b464/> expose positioned-cluster rich text query
+ - <csr-id-fcb4b9154b41101d58cf24f107fd8657757ff5f4/> support continuation-aware block ellipsis
+ - <csr-id-cb4e226c8918815a4986001b1ae85ac7d6e0202b/> expose ellipsis geometry to rendering and queries
+ - <csr-id-4451286b38e56982d599b1c7142c7762e7557af6/> apply ellipsis offsets and truncate target lines
+ - <csr-id-d847381fd5aaaca7b628daba031445854864ae7c/> add ellipsis configuration and measurement
+
+### Bug Fixes
+
+ - <csr-id-5e3dcf5fa9dd4b08303cf50280fff53b3f9da486/> respect max_height when selecting visible lines
+
+### Performance
+
+ - <csr-id-a85a79184291c592f8bc24e8c20dff1fa8ae4a1e/> avoid reshaping over-budget ellipsis prefixes
+
+### Style
+
+ - <csr-id-ef489ce1a1323d1d16312b05505f535980fd0ccd/> format ellipsis implementation and tests
+
+### Commit Statistics
+
+<csr-read-only-do-not-edit/>
+
+ - 8 commits contributed to the release over the course of 1 calendar day.
+ - 6 days passed between releases.
+ - 8 commits were understood as [conventional](https://www.conventionalcommits.org).
+ - 0 issues like '(#ID)' were seen in commit messages
+
+### Commit Details
+
+<csr-read-only-do-not-edit/>
+
+<details><summary>view details</summary>
+
+ * **Uncategorized**
+    - Expose positioned-cluster rich text query ([`c0a1d7b`](https://github.com/tiqian-cjk/tiqian-rs/commit/c0a1d7bb03a52b04a2ce6cf91eb0d4e05ba6b464))
+    - Support continuation-aware block ellipsis ([`fcb4b91`](https://github.com/tiqian-cjk/tiqian-rs/commit/fcb4b9154b41101d58cf24f107fd8657757ff5f4))
+    - Format ellipsis implementation and tests ([`ef489ce`](https://github.com/tiqian-cjk/tiqian-rs/commit/ef489ce1a1323d1d16312b05505f535980fd0ccd))
+    - Avoid reshaping over-budget ellipsis prefixes ([`a85a791`](https://github.com/tiqian-cjk/tiqian-rs/commit/a85a79184291c592f8bc24e8c20dff1fa8ae4a1e))
+    - Expose ellipsis geometry to rendering and queries ([`cb4e226`](https://github.com/tiqian-cjk/tiqian-rs/commit/cb4e226c8918815a4986001b1ae85ac7d6e0202b))
+    - Apply ellipsis offsets and truncate target lines ([`4451286`](https://github.com/tiqian-cjk/tiqian-rs/commit/4451286b38e56982d599b1c7142c7762e7557af6))
+    - Add ellipsis configuration and measurement ([`d847381`](https://github.com/tiqian-cjk/tiqian-rs/commit/d847381fd5aaaca7b628daba031445854864ae7c))
+    - Respect max_height when selecting visible lines ([`5e3dcf5`](https://github.com/tiqian-cjk/tiqian-rs/commit/5e3dcf5fa9dd4b08303cf50280fff53b3f9da486))
+</details>
+
 ## 0.12.0 (2026-12-21)
 
 ### Chore
