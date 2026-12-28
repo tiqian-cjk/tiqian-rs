@@ -1,7 +1,7 @@
 # 跨段续文与高度不足时的行尾省略
 
 - 日期：2026-12-27
-- 状态：P1 已完成，提椠尚未发布含此扩展的版本。
+- 状态：已完成。
 - 起点：`ef489ce`。既有行为见 [R0018](../adr/R0018-line-end-ellipsis.md) 和 [R0016](../adr/R0016-empty-paragraph-geometry.md)。
 - 跨仓库路线由活字维护：[设计](../../../huozi-rs/docs/roadmap/2026-12-26-ellipsis.md) · [验证矩阵](../../../huozi-rs/docs/roadmap/2026-12-26-ellipsis-tasks.md)。相对路径假设两仓库并列检出。
 
@@ -32,4 +32,8 @@ P0：在活字 `7713962` 执行 `cargo tree --locked -i tiqian`，结合锁文�
 - 相同「甲乙」输入交替调用 `layout` 与 `layout_into`，切换宽度、行数、高度和续文状态后，正文塑形调用数没有增加。技术断行重试后只重放最终的块标记。
 - V1：省略与高度专项 49 项通过。默认和 `no-std` 各通过主库 37 项、集成主套件 1472 项、空白 40 项及 57 份 golden。`debug-info`、仅 `std`、`no-std` 检查和主库 release 构建通过。仅 `std` 另跑 `cached_cjk_shaping`，无编辑与诊断功能时也能读取隐藏行状态和标记。集成测试保留原有的 `unused dependency` 提示。
 
-长期行为见 R0016、R0018。活字尚未接入，可单独撤销提椠扩展和对应测试，恢复原有完整行筛选。接入后先解除活字对新增接口的依赖。
+### 正式版复验（2026-12-27）
+
+提椠 0.13.0（`19f75a4`）包含续文接口和 `LayoutResult::rich_text_layer_cluster_segments_from_clusters`。发布后按 V1 重跑专项、默认与 `no-std` 回归，结果与 P1 一致。各功能组合检查与 release 构建通过。活字 0.31.0（`26d5629`）从 crates.io 解析提椠 0.13.0，[正式版复验](../../../huozi-rs/docs/iteration/2026-12-27-feat-ellipsis.md#正式版复验)通过。
+
+长期行为见 R0016、R0018。回退提椠扩展前，先解除活字对新增接口的依赖。
